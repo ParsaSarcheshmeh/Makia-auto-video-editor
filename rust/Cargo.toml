@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["crates/server", "crates/desktop"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+# Speed first (the user's priority), then size: one codegen unit and fat LTO let the compiler inline across crates,
+# `strip` drops symbols nobody reads at run time.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+# Debug builds of the dependencies are optimised so tests that stream real video stay quick.
+[profile.dev.package."*"]
+opt-level = 2

@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#7cc8ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Magic Crayons</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/*
+  Magic Crayons: a drawing toy for a five-year-old. Nothing on screen needs reading: every button is a big picture, every
+  action makes a sound. Layers, bottom to top, all SIZE x SIZE pixels and shown at whatever size fits the screen:
+    #base   the paper, a photo, or the last magic picture
+    #ink    the crayon strokes
+    #mark   pink "this thing" paint for the poof (remove) and move tools
+    #fx     the moving ghost while dragging a thing, and the sparkles
+*/
+:root {
+  --sky1: #8fd3ff; --sky2: #c9b6ff; --sky3: #ffd1ec;
+  --ink: #3b2a5a; --paper: #fffdf7;
+  --yellow: #ffd23f; --pink: #ff5fa2; --green: #3ddc84; --blue: #4aa8ff; --purple: #9b6bff; --orange: #ff9f1c; --red: #ff4b4b;
+  --shadow: 0 6px 0 rgba(59, 42, 90, .25);
+  --r: 26px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  font-family: "Baloo 2", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(160deg, var(--sky1), var(--sky2) 55%, var(--sky3));
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+
+/* Floating clouds and bubbles behind everything */
+.sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.cloud { position: absolute; font-size: 90px; opacity: .55; animation: drift linear infinite; filter: drop-shadow(0 4px 0 rgba(255,255,255,.4)); }
+@keyframes drift { from { transform: translateX(-160px); } to { transform: translateX(calc(100vw + 160px)); } }
+.bubble { position: absolute; bottom: -60px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff, rgba(255,255,255,.15) 60%);
+  border: 2px solid rgba(255,255,255,.6); animation: rise linear infinite; }
+@keyframes rise { to { transform: translateY(-115vh) translateX(30px); } }
+
+/* Layout: board + tools. Landscape puts tools on the right, portrait below. */
+.app { position: relative; z-index: 1; height: 100%; display: grid; gap: 12px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; grid-template-areas: "top top" "board tools"; }
+@media (orientation: portrait) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: "top" "board" "tools"; }
+}
+.top { grid-area: top; display: flex; align-items: center; gap: 10px; }
+.logo { font-weight: 800; font-size: clamp(20px, 3.4vw, 32px); letter-spacing: .5px; color: #fff;
+  text-shadow: 0 3px 0 var(--purple), 0 6px 0 rgba(59,42,90,.25); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.logo span { display: inline-block; animation: bob 2.4s ease-in-out infinite; }
+.logo span:nth-child(odd) { animation-delay: -1.2s; }
+@keyframes bob { 50% { transform: translateY(-4px) rotate(-3deg); } }
+.spacer { flex: 1; }
+
+.chip { width: 54px; height: 54px; border-radius: 18px; background: #fff; box-shadow: var(--shadow); font-size: 28px;
+  display: grid; place-items: center; transition: transform .12s; }
+.chip:active, .tool:active, .go:active, .look:active { transform: translateY(4px) scale(.96); box-shadow: 0 2px 0 rgba(59,42,90,.25); }
+
+.board { grid-area: board; display: grid; place-items: center; min-height: 0; min-width: 0; }
+.frame { position: relative; border-radius: var(--r); background: var(--paper); box-shadow: 0 10px 0 rgba(59,42,90,.22), 0 0 0 8px #fff;
+  overflow: hidden; touch-action: none; }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#mark { opacity: .55; }
+.frame.wiggle #mark { animation: wiggle .5s ease-in-out infinite; }
+@keyframes wiggle { 25% { transform: rotate(.4deg); } 75% { transform: rotate(-.4deg); } }
+
+/* Tools */
+.tools { grid-area: tools; display: flex; gap: 12px; align-items: center; justify-content: center; }
+@media (orientation: landscape) { .tools { flex-direction: column; } .palette { grid-template-columns: repeat(2, 1fr); } }
+@media (orientation: portrait) { .tools { flex-direction: column; } .row { flex-direction: row; } }
+.row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+@media (orientation: landscape) { .row { flex-direction: column; } .row.tools-row { display: grid; grid-template-columns: repeat(2, auto); } }
+.tool { width: clamp(56px, 9vmin, 78px); height: clamp(56px, 9vmin, 78px); border-radius: 22px; background: #fff; box-shadow: var(--shadow);
+  font-size: clamp(28px, 4.6vmin, 40px); display: grid; place-items: center; position: relative; transition: transform .12s, background .2s; }
+.tool.on { background: var(--yellow); transform: translateY(-3px) rotate(-4deg); box-shadow: 0 9px 0 rgba(59,42,90,.25), 0 0 0 4px #fff inset; }
+.tool .badge { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; }
+
+.palette { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; }
+@media (orientation: portrait) and (max-width: 520px) { .palette { grid-template-columns: repeat(10, 1fr); gap: 5px; } }
+.color { width: clamp(30px, 6.4vmin, 46px); height: clamp(30px, 6.4vmin, 46px); border-radius: 50%; border: 4px solid #fff;
+  box-shadow: 0 4px 0 rgba(59,42,90,.25); transition: transform .15s; }
+.color.on { transform: scale(1.25); box-shadow: 0 0 0 4px var(--ink), 0 4px 0 rgba(59,42,90,.25); }
+.color.rainbow { background: conic-gradient(red, orange, yellow, lime, cyan, blue, violet, red); }
+.sizes { display: flex; gap: 8px; justify-content: center; }
+.size { width: 46px; height: 46px; border-radius: 16px; background: #fff; box-shadow: var(--shadow); display: grid; place-items: center; }
+.size i { display: block; border-radius: 50%; background: var(--ink); }
+.size.on { background: var(--yellow); }
+
+.magic { width: clamp(84px, 15vmin, 128px); height: clamp(84px, 15vmin, 128px); border-radius: 50%; font-size: clamp(44px, 8vmin, 66px);
+  background: radial-gradient(circle at 35% 30%, #fff6, transparent 40%), conic-gradient(from 0deg, var(--pink), var(--orange), var(--yellow), var(--green), var(--blue), var(--purple), var(--pink));
+  box-shadow: 0 8px 0 rgba(59,42,90,.3), 0 0 0 6px #fff; display: grid; place-items: center; animation: glow 2s ease-in-out infinite; }
+.magic:active { transform: scale(.94); }
+@keyframes glow { 50% { box-shadow: 0 8px 0 rgba(59,42,90,.3), 0 0 0 6px #fff, 0 0 34px 8px #fff9; transform: rotate(6deg) scale(1.04); } }
+
+/* The floating "do it!" buttons for poof and move */
+.go-wrap { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 18px; pointer-events: none; z-index: 5; }
+.go { pointer-events: auto; width: 88px; height: 88px; border-radius: 50%; font-size: 46px; display: grid; place-items: center;
+  box-shadow: 0 7px 0 rgba(59,42,90,.3), 0 0 0 6px #fff; animation: pulse 1s ease-in-out infinite; }
+.go.yes { background: var(--green); }
+.go.no { background: #fff; animation: none; width: 70px; height: 70px; font-size: 36px; align-self: center; }
+@keyframes pulse { 50% { transform: scale(1.1); } }
+[hidden] { display: none !important; }
+
+/* Hint finger shown over the board for a moment after a tool is picked */
+.hint { position: absolute; z-index: 4; font-size: 64px; pointer-events: none; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  animation: hint 1.8s ease-in-out forwards; filter: drop-shadow(0 4px 0 rgba(0,0,0,.2)); }
+@keyframes hint { 0% { opacity: 0; transform: translate(-80%, -30%) scale(.6); } 20% { opacity: 1; transform: translate(-60%, -50%) scale(1); }
+  60% { transform: translate(-20%, -60%) scale(1); } 100% { opacity: 0; transform: translate(0, -50%) scale(.8); } }
+
+/* Pop-up sheets (looks, gallery, waiting, result) */
+.sheet { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(59,42,90,.45); backdrop-filter: blur(6px);
+  animation: fade .25s ease; padding: 16px; }
+@keyframes fade { from { opacity: 0; } }
+.card { background: #fff; border-radius: 34px; padding: 22px; box-shadow: 0 12px 0 rgba(59,42,90,.3); max-width: min(94vw, 760px); max-height: 92vh; overflow: auto;
+  animation: pop .35s cubic-bezier(.3,1.6,.5,1); position: relative; }
+@keyframes pop { from { transform: scale(.6) rotate(-4deg); opacity: 0; } }
+.close { position: absolute; top: 10px; right: 10px; }
+.looks { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 16px; padding-top: 8px; }
+@media (min-width: 700px) and (orientation: landscape) { .looks { grid-template-columns: repeat(4, 1fr); } }
+.look { aspect-ratio: 1; border-radius: 30px; font-size: clamp(54px, 12vmin, 84px); display: grid; place-items: center; box-shadow: var(--shadow);
+  position: relative; overflow: hidden; transition: transform .12s; min-width: 120px; }
+.look::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 30% 25%, #fff8, transparent 45%); }
+.look span { animation: bob 2s ease-in-out infinite; position: relative; z-index: 1; }
+.look.cartoon { background: linear-gradient(135deg, #ffb86b, #ff6fb1); }
+.look.storybook { background: linear-gradient(135deg, #a0e7e5, #b4f8c8); }
+.look.real { background: linear-gradient(135deg, #8ec5fc, #e0c3fc); }
+.look.clay { background: linear-gradient(135deg, #fbc2eb, #fda085); }
+.look.surprise { background: conic-gradient(var(--pink), var(--yellow), var(--green), var(--blue), var(--purple), var(--pink)); }
+
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; padding-top: 50px; min-width: min(80vw, 600px); }
+.gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 20px; box-shadow: var(--shadow); background: #eee; }
+.empty { font-size: 80px; text-align: center; padding: 40px; }
+
+/* Waiting for the magic */
+.wait { text-align: center; color: #fff; }
+.cauldron { position: relative; width: min(70vmin, 360px); height: min(70vmin, 360px); margin: 0 auto; }
+.cauldron img { position: absolute; inset: 15%; width: 70%; height: 70%; object-fit: cover; border-radius: 30px; border: 8px solid #fff;
+  animation: spin 3s ease-in-out infinite; box-shadow: 0 10px 0 rgba(0,0,0,.2); }
+@keyframes spin { 0%, 100% { transform: rotate(-8deg) scale(.95); } 50% { transform: rotate(8deg) scale(1.03); } }
+.orbit { position: absolute; inset: 0; animation: orbit 4s linear infinite; }
+.orbit b { position: absolute; font-size: 44px; }
+.orbit b:nth-child(1) { left: 50%; top: -6px; } .orbit b:nth-child(2) { right: -6px; top: 50%; }
+.orbit b:nth-child(3) { left: 50%; bottom: -6px; } .orbit b:nth-child(4) { left: -6px; top: 50%; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+.mascot { font-size: 84px; animation: hop .6s ease-in-out infinite alternate; display: inline-block; margin-top: 8px; }
+@keyframes hop { to { transform: translateY(-22px) rotate(8deg); } }
+.bar { width: min(80vw, 420px); height: 30px; border-radius: 20px; background: rgba(255,255,255,.35); margin: 14px auto 0; overflow: hidden; border: 4px solid #fff; }
+.bar i { display: block; height: 100%; width: 0%; border-radius: 20px; transition: width .9s linear;
+  background: repeating-linear-gradient(-45deg, var(--pink) 0 18px, var(--yellow) 18px 36px); background-size: 51px 51px; animation: stripes 1s linear infinite; }
+@keyframes stripes { to { background-position: 51px 0; } }
+.why { font-size: 14px; opacity: .85; margin-top: 10px; font-family: system-ui, sans-serif; max-width: 520px; }
+
+/* The reveal */
+.reveal { position: relative; width: min(86vmin, 640px); aspect-ratio: 1; border-radius: 34px; overflow: hidden; border: 10px solid #fff;
+  box-shadow: 0 14px 0 rgba(0,0,0,.25); background: #fff; }
+.reveal img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.reveal .after { animation: wipe 1.4s cubic-bezier(.6,.1,.3,1) forwards; }
+@keyframes wipe { from { clip-path: circle(0% at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }
+.reveal.peek .after { opacity: 0; }
+.actions { display: flex; justify-content: center; gap: 16px; margin-top: 18px; }
+#confetti { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+.sad { font-size: 110px; animation: hop .8s ease-in-out infinite alternate; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="sky" id="sky"></div>
+
+<div class="app">
+  <div class="top">
+    <div class="logo" aria-label="Magic Crayons"><span>🖍️</span><span>M</span><span>a</span><span>g</span><span>i</span><span>c</span><span>✨</span></div>
+    <div class="spacer"></div>
+    <button class="chip" id="soundBtn" aria-label="Sound on or off">🔊</button>
+    <button class="chip" id="galleryBtn" aria-label="My pictures">🖼️</button>
+    <button class="chip" id="saveBtn" aria-label="Save picture">💾</button>
+    <button class="chip" id="newBtn" aria-label="New paper">📄</button>
+  </div>
+
+  <div class="board" id="board">
+    <div class="frame" id="frame">
+      <canvas id="base"></canvas>
+      <canvas id="ink"></canvas>
+      <canvas id="mark"></canvas>
+      <canvas id="fx"></canvas>
+      <div class="go-wrap" id="goWrap" hidden>
+        <button class="go no" id="noBtn" aria-label="Cancel">✖️</button>
+        <button class="go yes" id="goBtn" aria-label="Do it">💥</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tools">
+    <div class="row tools-row">
+      <button class="tool on" data-tool="crayon" aria-label="Crayon">🖍️<span class="badge" id="crayonBadge"></span></button>
+      <button class="tool" data-tool="eraser" aria-label="Rubber">🧽</button>
+      <button class="tool" data-tool="poof" aria-label="Make a thing disappear">🫧</button>
+      <button class="tool" data-tool="move" aria-label="Move a thing">✋</button>
+      <button class="tool" id="photoBtn" aria-label="Use a photo">📷</button>
+      <button class="tool" id="undoBtn" aria-label="Undo">↩️</button>
+    </div>
+    <div class="palette" id="palette"></div>
+    <div class="sizes" id="sizes"></div>
+    <button class="magic" id="magicBtn" aria-label="Magic!">🪄</button>
+  </div>
+</div>
+
+<input type="file" id="fileIn" accept="image/*" hidden>
+<canvas id="confetti"></canvas>
+
+<script>
+"use strict";
+// ───────────────────────── Setup ─────────────────────────
+const SIZE = 768;                       // must match kids/magic.py SIZE: every layer is this many pixels square
+const $ = (id) => document.getElementById(id);
+const layers = { base: $("base"), ink: $("ink"), mark: $("mark"), fx: $("fx") };
+const ctx = {};
+for (const [k, c] of Object.entries(layers)) { c.width = c.height = SIZE; ctx[k] = c.getContext("2d", { willReadFrequently: k !== "fx" }); }
+
+const COLORS = ["#ff4b4b", "#ff9f1c", "#ffd23f", "#3ddc84", "#4aa8ff", "#9b6bff", "#ff5fa2", "#8b5a2b", "#222222", "rainbow"];
+const SIZES = [10, 22, 42];
+const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1567.98, 1760];   // pentatonic, one per colour
+const state = {
+  tool: "crayon", color: COLORS[4], size: SIZES[1], hasPicture: false,
+  drawing: false, last: null, hue: 0, dragging: false, dragFrom: null, offset: { x: 0, y: 0 }, moveReady: false,
+  undo: [], sound: true, busy: false,
+};
+let audio = null;
+
+// ───────────────────────── Sounds (all made here, no files) ─────────────────────────
+function ac() {
+  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+  if (audio.state === "suspended") audio.resume();
+  return audio;
+}
+function tone(freq, dur = 0.15, type = "sine", vol = 0.25, when = 0, slideTo = null) {
+  const a = state.sound && ac(); if (!a) return;
+  const t = a.currentTime + when, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur = 0.3, vol = 0.3, from = 3000, to = 300, when = 0) {
+  const a = state.sound && ac(); if (!a) return;
+  const t = a.currentTime + when, buf = a.createBuffer(1, a.sampleRate * dur, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; f.type = "bandpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(a.destination); s.start(t);
+}
+const sfx = {
+  pop: () => tone(700, 0.12, "sine", 0.3, 0, 300),
+  note: (i) => { tone(NOTES[i % NOTES.length], 0.35, "triangle", 0.25); tone(NOTES[i % NOTES.length] * 2, 0.2, "sine", 0.06); },
+  boing: () => tone(500, 0.35, "square", 0.08, 0, 120),
+  poof: () => { noise(0.45, 0.5, 4000, 200); tone(900, 0.3, "sine", 0.15, 0.05, 1800); },
+  whoosh: () => noise(0.35, 0.35, 400, 3000),
+  magic: () => { [0, 2, 4, 5, 7, 9].forEach((n, i) => tone(NOTES[n], 0.4, "triangle", 0.18, i * 0.07)); },
+  tada: () => { [0, 2, 4, 7].forEach((n, i) => tone(NOTES[n] / 2, 0.5, "square", 0.08, i * 0.12));
+    [0, 4, 7, 9].forEach((n, i) => tone(NOTES[n], 0.9, "triangle", 0.2, 0.5 + i * 0.05)); noise(0.6, 0.15, 6000, 8000, 0.5); },
+  sad: () => { tone(392, 0.4, "sawtooth", 0.08, 0, 370); tone(370, 0.4, "sawtooth", 0.08, 0.4, 349); tone(349, 0.9, "sawtooth", 0.08, 0.8, 300); },
+  snap: () => { tone(1200, 0.06, "square", 0.08); tone(1600, 0.08, "sine", 0.1, 0.05); },
+};
+// The crayon scratch: filtered noise whose loudness follows how fast the finger moves.
+let scratch = null;
+function scratchStart() {
+  const a = state.sound && ac(); if (!a || scratch) return;
+  const buf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; s.loop = true; f.type = "highpass"; f.frequency.value = state.tool === "eraser" ? 900 : 2500; g.gain.value = 0;
+  s.connect(f).connect(g).connect(a.destination); s.start(); scratch = { s, g };
+}
+function scratchSpeed(v) { if (scratch && audio) scratch.g.gain.setTargetAtTime(Math.min(0.12, v * 0.004), audio.currentTime, 0.03); }
+function scratchStop() { if (scratch) { const { s, g } = scratch; scratch = null; g.gain.setTargetAtTime(0, audio.currentTime, 0.03); setTimeout(() => s.stop(), 200); } }
+// A soft music box while the magic works.
+let musicTimer = null;
+function musicStart() {
+  musicStop(); let i = 0; const tune = [0, 2, 4, 2, 5, 4, 2, 0, 4, 5, 7, 5, 4, 2, 4, 0];
+  musicTimer = setInterval(() => { tone(NOTES[tune[i % tune.length]], 0.6, "sine", 0.1); if (i % 4 === 0) tone(NOTES[tune[i % tune.length]] / 2, 0.8, "triangle", 0.05); i++; }, 330);
+}
+function musicStop() { clearInterval(musicTimer); musicTimer = null; }
+
+// ───────────────────────── Board sizing ─────────────────────────
+function fit() {
+  const b = $("board").getBoundingClientRect(), side = Math.max(160, Math.floor(Math.min(b.width, b.height) - 22));
+  $("frame").style.width = $("frame").style.height = side + "px";
+}
+new ResizeObserver(fit).observe($("board"));
+window.addEventListener("resize", fit);
+
+// ───────────────────────── Paper, history ─────────────────────────
+function paper() { ctx.base.fillStyle = "#fffdf7"; ctx.base.fillRect(0, 0, SIZE, SIZE); }
+function snapshot() {
+  return { base: ctx.base.getImageData(0, 0, SIZE, SIZE), ink: ctx.ink.getImageData(0, 0, SIZE, SIZE), hasPicture: state.hasPicture };
+}
+function remember() { state.undo.push(snapshot()); if (state.undo.length > 20) state.undo.shift(); }
+function undo() {
+  clearMark();
+  const s = state.undo.pop(); if (!s) { sfx.boing(); shake(); return; }
+  ctx.base.putImageData(s.base, 0, 0); ctx.ink.putImageData(s.ink, 0, 0); state.hasPicture = s.hasPicture; sfx.boing();
+}
+function inkEmpty(c = ctx.ink) {
+  const d = c.getImageData(0, 0, SIZE, SIZE).data;
+  for (let i = 3; i < d.length; i += 16) if (d[i] > 10) return false;
+  return true;
+}
+function flat() {
+  const c = document.createElement("canvas"); c.width = c.height = SIZE; const x = c.getContext("2d");
+  x.drawImage(layers.base, 0, 0); x.drawImage(layers.ink, 0, 0); return c;
+}
+function shake() { $("frame").animate([{ transform: "translateX(0)" }, { transform: "translateX(-10px)" }, { transform: "translateX(10px)" }, { transform: "translateX(0)" }], { duration: 300 }); }
+
+// ───────────────────────── Tools and palette ─────────────────────────
+COLORS.forEach((c, i) => {
+  const b = document.createElement("button"); b.className = "color" + (c === "rainbow" ? " rainbow" : ""); b.setAttribute("aria-label", "Colour " + (i + 1));
+  if (c !== "rainbow") b.style.background = c;
+  if (c === state.color) b.classList.add("on");
+  b.onclick = () => { state.color = c; document.querySelectorAll(".color").forEach((x) => x.classList.toggle("on", x === b)); sfx.note(i); setTool("crayon", true); paintBadge(); };
+  $("palette").appendChild(b);
+});
+SIZES.forEach((s, i) => {
+  const b = document.createElement("button"); b.className = "size" + (s === state.size ? " on" : ""); b.setAttribute("aria-label", "Size " + (i + 1));
+  const dot = document.createElement("i"); dot.style.width = dot.style.height = (8 + i * 9) + "px"; b.appendChild(dot);
+  b.onclick = () => { state.size = s; document.querySelectorAll(".size").forEach((x) => x.classList.toggle("on", x === b)); tone(300 + i * 200, 0.12, "sine", 0.25); };
+  $("sizes").appendChild(b);
+});
+function paintBadge() { $("crayonBadge").style.background = state.color === "rainbow" ? "conic-gradient(red,yellow,lime,cyan,blue,violet,red)" : state.color; }
+paintBadge();
+
+function setTool(t, quiet = false) {
+  if (t === state.tool) return;
+  state.tool = t; clearMark();
+  document.querySelectorAll(".tool[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
+  if (!quiet) sfx.pop();
+  if ((t === "poof" || t === "move") && !quiet) showHint(t === "poof" ? "👆🫧" : "👆✋");
+}
+document.querySelectorAll(".tool[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool)));
+function showHint(text) {
+  const h = document.createElement("div"); h.className = "hint"; h.textContent = text; $("frame").appendChild(h); setTimeout(() => h.remove(), 1900);
+}
+
+// ───────────────────────── Drawing ─────────────────────────
+function point(e) {
+  const r = layers.fx.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * SIZE, y: (e.clientY - r.top) / r.height * SIZE, t: performance.now(), p: e.pressure || 0.5 };
+}
+function crayonColor() {
+  if (state.color !== "rainbow") return state.color;
+  state.hue = (state.hue + 4) % 360; return `hsl(${state.hue} 95% 55%)`;
+}
+// A crayon line: a solid core plus a few thinner, slightly shifted passes, so the edge looks waxy instead of digital.
+function stroke(c, a, b, width, color, erase = false) {
+  c.save(); c.lineCap = c.lineJoin = "round";
+  if (erase) { c.globalCompositeOperation = "destination-out"; c.lineWidth = width * 1.6; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.restore(); return; }
+  c.strokeStyle = color; c.globalAlpha = 0.95; c.lineWidth = width; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+  c.globalAlpha = 0.35; c.lineWidth = Math.max(2, width * 0.3);
+  for (let k = 0; k < 3; k++) {
+    const j = () => (Math.random() - 0.5) * width * 0.7;
+    c.beginPath(); c.moveTo(a.x + j(), a.y + j()); c.lineTo(b.x + j(), b.y + j()); c.stroke();
+  }
+  c.restore();
+}
+function markStroke(a, b) { stroke(ctx.mark, a, b, Math.max(34, state.size * 1.6), "#ff2bd6"); }
+function hasMarkAt(p) {
+  const r = 14, d = ctx.mark.getImageData(Math.max(0, p.x - r) | 0, Math.max(0, p.y - r) | 0, r * 2, r * 2).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 20) return true;
+  return false;
+}
+function clearMark() {
+  ctx.mark.clearRect(0, 0, SIZE, SIZE); ctx.fx.clearRect(0, 0, SIZE, SIZE);
+  state.offset = { x: 0, y: 0 }; state.moveReady = false; state.ghost = null;
+  layers.mark.style.transform = ""; $("frame").classList.remove("wiggle"); $("goWrap").hidden = true;
+}
+// While dragging: the marked part of the picture, cut out, follows the finger; its old place shows through dimmed.
+function makeGhost() {
+  const g = document.createElement("canvas"); g.width = g.height = SIZE; const x = g.getContext("2d");
+  x.drawImage(flat(), 0, 0); x.globalCompositeOperation = "destination-in"; x.drawImage(layers.mark, 0, 0); state.ghost = g;
+}
+function drawGhost() {
+  const f = ctx.fx; f.clearRect(0, 0, SIZE, SIZE); if (!state.ghost) return;
+  f.save(); f.shadowColor = "rgba(59,42,90,.45)"; f.shadowBlur = 24; f.shadowOffsetY = 12;
+  f.drawImage(state.ghost, state.offset.x, state.offset.y); f.restore();
+  layers.mark.style.transform = "";
+}
+
+const fx = layers.fx;
+fx.addEventListener("pointerdown", (e) => {
+  if (state.busy) return;
+  e.preventDefault(); fx.setPointerCapture(e.pointerId); ac();
+  const p = point(e);
+  if (state.tool === "move" && state.moveReady && hasMarkAt({ x: p.x - state.offset.x, y: p.y - state.offset.y })) {
+    state.dragging = true; state.dragFrom = { x: p.x - state.offset.x, y: p.y - state.offset.y };
+    if (!state.ghost) makeGhost(); sfx.whoosh(); $("goWrap").hidden = true; return;
+  }
+  if (state.tool === "move" && state.moveReady && (state.offset.x || state.offset.y)) { state.dragging = false; return; }   // already moved: use the buttons
+  if (state.tool === "crayon" || state.tool === "eraser") remember();
+  state.drawing = true; state.last = p; scratchStart();
+  if (state.tool === "crayon") stroke(ctx.ink, p, { x: p.x + 0.1, y: p.y + 0.1 }, state.size, crayonColor());
+  else if (state.tool === "eraser") stroke(ctx.ink, p, p, state.size, "", true);
+  else markStroke(p, { x: p.x + 0.1, y: p.y });
+});
+fx.addEventListener("pointermove", (e) => {
+  if (state.dragging) {
+    const p = point(e); state.offset = { x: p.x - state.dragFrom.x, y: p.y - state.dragFrom.y }; drawGhost(); return;
+  }
+  if (!state.drawing) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of evs) {
+    const p = point(ev), a = state.last;
+    const v = Math.hypot(p.x - a.x, p.y - a.y) / Math.max(1, p.t - a.t) * 16;
+    if (state.tool === "crayon") stroke(ctx.ink, a, p, state.size, crayonColor());
+    else if (state.tool === "eraser") stroke(ctx.ink, a, p, state.size, "", true);
+    else markStroke(a, p);
+    scratchSpeed(v); state.last = p;
+  }
+});
+function endStroke() {
+  if (state.dragging) {
+    state.dragging = false; sfx.snap();
+    if (Math.hypot(state.offset.x, state.offset.y) > 8) { $("goBtn").textContent = "✅"; $("goWrap").hidden = false; }
+    return;
+  }
+  if (!state.drawing) return;
+  state.drawing = false; scratchStop();
+  if (state.tool === "poof" && !inkEmpty(ctx.mark)) { $("goBtn").textContent = "💥"; $("goWrap").hidden = false; }
+  if (state.tool === "move" && !inkEmpty(ctx.mark)) {
+    state.moveReady = true; state.ghost = null; $("frame").classList.add("wiggle"); tone(880, 0.15, "triangle", 0.2); tone(1320, 0.2, "triangle", 0.15, 0.1);
+  }
+}
+fx.addEventListener("pointerup", endStroke);
+fx.addEventListener("pointercancel", endStroke);
+fx.addEventListener("contextmenu", (e) => e.preventDefault());
+
+$("noBtn").onclick = () => { clearMark(); sfx.boing(); };
+$("goBtn").onclick = () => {
+  if (state.tool === "poof") run({ mode: "remove", picture: flat().toDataURL("image/png"), marks: layers.mark.toDataURL("image/png") }, "poof");
+  else if (state.tool === "move") run({ mode: "move", picture: flat().toDataURL("image/png"), marks: layers.mark.toDataURL("image/png"),
+    dx: state.offset.x / SIZE, dy: state.offset.y / SIZE }, "move");
+};
+
+// ───────────────────────── Top buttons ─────────────────────────
+$("undoBtn").onclick = undo;
+$("newBtn").onclick = () => { remember(); clearMark(); paper(); ctx.ink.clearRect(0, 0, SIZE, SIZE); state.hasPicture = false; sfx.whoosh(); };
+$("soundBtn").onclick = () => { state.sound = !state.sound; $("soundBtn").textContent = state.sound ? "🔊" : "🔇"; if (state.sound) sfx.pop(); };
+$("saveBtn").onclick = () => {
+  sfx.snap(); const a = document.createElement("a"); a.download = "magic-" + Date.now() + ".png"; a.href = flat().toDataURL("image/png"); a.click();
+};
+$("photoBtn").onclick = () => { sfx.pop(); $("fileIn").click(); };
+$("fileIn").onchange = async () => {
+  const f = $("fileIn").files[0]; $("fileIn").value = ""; if (!f) return;
+  try {
+    const img = await loadImage(URL.createObjectURL(f));
+    remember(); clearMark(); placeCover(img); ctx.ink.clearRect(0, 0, SIZE, SIZE); state.hasPicture = true; sfx.tada();
+  } catch { sfx.sad(); shake(); }
+};
+function loadImage(src) {
+  return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+}
+// Fill the square with the picture, cropping the longer side from the middle.
+function placeCover(img) {
+  const s = Math.min(img.naturalWidth, img.naturalHeight);
+  paper(); ctx.base.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, SIZE, SIZE);
+}
+
+// ───────────────────────── Magic ─────────────────────────
+const LOOKS = [["cartoon", "🦄"], ["storybook", "🎨"], ["real", "📸"], ["clay", "🧸"], ["surprise", "🎲"]];
+$("magicBtn").onclick = () => {
+  if (state.busy) return;
+  clearMark(); sfx.magic();
+  const blankPaper = !state.hasPicture;
+  if (blankPaper && inkEmpty()) { shake(); showHint("👆🖍️"); return; }
+  if (!blankPaper && !inkEmpty()) {          // crayon on a picture: the drawings come alive in it, no look to pick
+    run({ mode: "doodle", picture: flat().toDataURL("image/png"), marks: layers.ink.toDataURL("image/png") }, "magic");
+    return;
+  }
+  chooseLook((look) => run(blankPaper
+    ? { mode: "improve", picture: flat().toDataURL("image/png"), look }
+    : { mode: "doodle", picture: flat().toDataURL("image/png"), look }, "magic"));
+};
+function sheet(html, closable = true) {
+  const s = document.createElement("div"); s.className = "sheet"; s.innerHTML = `<div class="card">${html}</div>`; document.body.appendChild(s);
+  if (closable) s.addEventListener("click", (e) => { if (e.target === s) { s.remove(); sfx.pop(); } });
+  return s;
+}
+function chooseLook(then) {
+  const s = sheet(`<button class="chip close" aria-label="Close">✖️</button><div class="looks">${LOOKS.map(([k, e], i) =>
+    `<button class="look ${k}" data-look="${k}" aria-label="${k}" style="animation-delay:${i * 60}ms"><span style="animation-delay:-${i * 0.4}s">${e}</span></button>`).join("")}</div>`);
+  s.querySelector(".close").onclick = () => { s.remove(); sfx.pop(); };
+  s.querySelectorAll(".look").forEach((b, i) => {
+    b.onpointerenter = () => sfx.note(i * 2);
+    b.onclick = () => {
+      let look = b.dataset.look; if (look === "surprise") look = LOOKS[Math.floor(Math.random() * 4)][0];
+      s.remove(); then(look);
+    };
+  });
+}
+
+function avgSeconds() { try { return Number(localStorage.getItem("kids:secs")) || 8; } catch { return 8; } }
+function saveSeconds(v) { try { localStorage.setItem("kids:secs", String(Math.round(avgSeconds() * 0.5 + v * 0.5))); } catch {} }
+
+async function run(body, kind) {
+  state.busy = true; $("goWrap").hidden = true;
+  const preview = body.picture;
+  const mascot = { magic: "🧙", poof: "🐰", move: "🐘" }[kind] || "🧙";
+  const s = sheet(`<div class="wait"><div class="cauldron"><img src="${preview}" alt=""><div class="orbit"><b>✨</b><b>⭐</b><b>🌈</b><b>💫</b></div></div>
+    <div class="mascot">${mascot}</div><div class="bar"><i></i></div></div>`, false);
+  s.querySelector(".card").style.background = "transparent"; s.querySelector(".card").style.boxShadow = "none";
+  const bar = s.querySelector(".bar i");
+  if (kind === "poof") sfx.poof(); else sfx.magic();
+  musicStart();
+  const t0 = performance.now(), expect = avgSeconds();
+  const tick = setInterval(() => { const e = (performance.now() - t0) / 1000; bar.style.width = Math.min(96, 100 * (1 - Math.exp(-e / (expect * 0.6)))) + "%"; }, 500);
+  const finish = () => { clearInterval(tick); musicStop(); s.remove(); state.busy = false; };
+  try {
+    const r = await fetch("/api/kids/magic", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || "The magic could not start");
+    let misses = 0, out;
+    while (true) {
+      await new Promise((ok) => setTimeout(ok, 1000));
+      try {
+        const q = await fetch("/api/kids/job/" + j.job); out = await q.json();
+        if (!q.ok) throw new Error(out.detail || "lost");
+        misses = 0;
+      } catch (err) { if (++misses > 20) throw err; continue; }
+      if (out.state === "done" || out.state === "failed") break;
+    }
+    if (out.state === "failed") throw new Error(out.why || "The magic did not work");
+    saveSeconds((performance.now() - t0) / 1000);
+    bar.style.width = "100%";
+    finish();
+    showResult(preview, out.picture);
+  } catch (err) {
+    finish(); sfx.sad();
+    const f = sheet(`<div style="text-align:center"><div class="sad">🙈</div><div class="why">${String(err.message || err).replace(/[<>&]/g, "")}</div>
+      <div class="actions"><button class="chip" aria-label="OK">👍</button></div></div>`);
+    f.querySelector(".chip").onclick = () => { f.remove(); sfx.pop(); };
+  }
+}
+
+function showResult(before, after) {
+  sfx.tada(); confetti();
+  const s = sheet(`<div class="reveal"><img class="before" src="${before}" alt=""><img class="after" src="${after}" alt=""></div>
+    <div class="actions"><button class="chip" id="rPeek" aria-label="Look at the old one">👀</button>
+    <button class="go yes" id="rKeep" aria-label="Keep it" style="animation:none">💖</button>
+    <button class="chip" id="rNo" aria-label="Throw away">🗑️</button></div>`, false);
+  const rev = s.querySelector(".reveal"), peek = s.querySelector("#rPeek");
+  const on = (e) => { e.preventDefault(); rev.classList.add("peek"); tone(440, 0.1, "sine", 0.15); }, off = () => rev.classList.remove("peek");
+  peek.addEventListener("pointerdown", on); peek.addEventListener("pointerup", off); peek.addEventListener("pointerleave", off);
+  s.querySelector("#rKeep").onclick = async () => {
+    const img = await loadImage(after); remember(); clearMark(); paper(); ctx.base.drawImage(img, 0, 0, SIZE, SIZE);
+    ctx.ink.clearRect(0, 0, SIZE, SIZE); state.hasPicture = true; setTool("crayon", true); s.remove(); sfx.note(5); sfx.note(7);
+  };
+  s.querySelector("#rNo").onclick = () => { s.remove(); clearMark(); sfx.poof(); };
+}
+
+// ───────────────────────── Gallery ─────────────────────────
+$("galleryBtn").onclick = async () => {
+  sfx.pop();
+  const s = sheet(`<button class="chip close" aria-label="Close">✖️</button><div class="gallery" id="gal"><div class="empty">⏳</div></div>`);
+  s.querySelector(".close").onclick = () => { s.remove(); sfx.pop(); };
+  try {
+    const j = await (await fetch("/api/kids/gallery")).json(), g = s.querySelector("#gal");
+    if (!j.pictures.length) { g.innerHTML = `<div class="empty">🌈</div>`; return; }
+    g.innerHTML = "";
+    j.pictures.forEach((p, i) => {
+      const img = document.createElement("img"); img.src = p.url; img.loading = "lazy"; img.alt = "";
+      img.onclick = async () => {
+        const im = await loadImage(p.url); remember(); clearMark(); paper(); ctx.base.drawImage(im, 0, 0, SIZE, SIZE);
+        ctx.ink.clearRect(0, 0, SIZE, SIZE); state.hasPicture = true; s.remove(); sfx.note(i);
+      };
+      g.appendChild(img);
+    });
+  } catch { s.querySelector("#gal").innerHTML = `<div class="empty">🙈</div>`; }
+};
+
+// ───────────────────────── Confetti and sky ─────────────────────────
+function confetti() {
+  const c = $("confetti"), x = c.getContext("2d"); c.width = innerWidth; c.height = innerHeight;
+  const bits = Array.from({ length: 140 }, () => ({ x: innerWidth / 2, y: innerHeight / 2, vx: (Math.random() - 0.5) * 18, vy: -Math.random() * 18 - 6,
+    r: 6 + Math.random() * 8, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, col: ["#ff4b4b", "#ffd23f", "#3ddc84", "#4aa8ff", "#9b6bff", "#ff5fa2"][Math.random() * 6 | 0] }));
+  let frames = 0;
+  (function step() {
+    x.clearRect(0, 0, c.width, c.height);
+    for (const b of bits) { b.vy += 0.45; b.vx *= 0.99; b.x += b.vx; b.y += b.vy; b.a += b.va;
+      x.save(); x.translate(b.x, b.y); x.rotate(b.a); x.fillStyle = b.col; x.fillRect(-b.r / 2, -b.r / 4, b.r, b.r / 2); x.restore(); }
+    if (++frames < 160) requestAnimationFrame(step); else x.clearRect(0, 0, c.width, c.height);
+  })();
+}
+(function sky() {
+  const s = $("sky");
+  ["☁️", "☁️", "☁️"].forEach((e, i) => { const d = document.createElement("div"); d.className = "cloud"; d.textContent = e;
+    d.style.top = (8 + i * 28) + "%"; d.style.animationDuration = (40 + i * 17) + "s"; d.style.animationDelay = -(i * 15) + "s"; s.appendChild(d); });
+  for (let i = 0; i < 10; i++) { const b = document.createElement("div"); b.className = "bubble"; const z = 14 + Math.random() * 36;
+    b.style.width = b.style.height = z + "px"; b.style.left = Math.random() * 100 + "%"; b.style.animationDuration = (12 + Math.random() * 14) + "s";
+    b.style.animationDelay = -Math.random() * 20 + "s"; s.appendChild(b); }
+})();
+
+// ───────────────────────── Start ─────────────────────────
+paper(); fit();
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+fetch("/api/kids/status").then((r) => r.json()).then((j) => {
+  if (!j.ready) {
+    const s = sheet(`<div style="text-align:center"><div class="sad">😴</div><div class="why">${String(j.why).replace(/[<>&]/g, "")}</div></div>`);
+    setTimeout(() => s.remove(), 6000);
+  }
+}).catch(() => {});
+setInterval(() => { if (!document.hidden) fetch("/api/kids/status").catch(() => {}); }, 60000);   // keeps the magic warm while open
+</script>
+</body>
+</html>

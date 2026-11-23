@@ -1,0 +1,321 @@
+{
+ "nodes": [
+  [
+   "bloom",
+   {
+    "name": "Bloom",
+    "group": "Light",
+    "hint": "Soft glow around bright areas",
+    "params": [
+     [
+      "amount",
+      [
+       0.0,
+       1.0,
+       0.5,
+       "Glow"
+      ]
+     ],
+     [
+      "radius",
+      [
+       4,
+       60,
+       24,
+       "Spread"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "halation",
+   {
+    "name": "Halation",
+    "group": "Light",
+    "hint": "Warm red film glow",
+    "params": [
+     [
+      "amount",
+      [
+       0.0,
+       1.0,
+       0.5,
+       "Glow"
+      ]
+     ],
+     [
+      "radius",
+      [
+       4,
+       60,
+       22,
+       "Spread"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "chromatic",
+   {
+    "name": "Chromatic aberration",
+    "group": "Lens",
+    "hint": "Red/blue fringes like a cheap lens",
+    "params": [
+     [
+      "amount",
+      [
+       0,
+       12,
+       3,
+       "Shift (px)"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "lens",
+   {
+    "name": "Lens bulge / pinch",
+    "group": "Lens",
+    "hint": "Fisheye bulge (+) or pinch (-)",
+    "params": [
+     [
+      "strength",
+      [
+       -1.0,
+       1.0,
+       0.4,
+       "Strength"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "duotone",
+   {
+    "name": "Duotone",
+    "group": "Colour",
+    "hint": "Two colours: one for shadows, one for light",
+    "params": [
+     [
+      "shadow",
+      [
+       "color",
+       "#1b1b3a"
+      ]
+     ],
+     [
+      "highlight",
+      [
+       "color",
+       "#ffb86b"
+      ]
+     ],
+     [
+      "amount",
+      [
+       0.0,
+       1.0,
+       1.0,
+       "Mix"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "split_tone",
+   {
+    "name": "Split tone",
+    "group": "Colour",
+    "hint": "Tint shadows and highlights separately",
+    "params": [
+     [
+      "shadow",
+      [
+       "color",
+       "#2a4d8f"
+      ]
+     ],
+     [
+      "highlight",
+      [
+       "color",
+       "#f2a65a"
+      ]
+     ],
+     [
+      "amount",
+      [
+       0.0,
+       1.0,
+       0.6,
+       "Strength"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "color_pop",
+   {
+    "name": "Colour pop",
+    "group": "Colour",
+    "hint": "Keep one colour, everything else black and white",
+    "params": [
+     [
+      "color",
+      [
+       "color",
+       "#e63946"
+      ]
+     ],
+     [
+      "tolerance",
+      [
+       0.05,
+       0.5,
+       0.2,
+       "Range"
+      ]
+     ],
+     [
+      "softness",
+      [
+       0.0,
+       0.5,
+       0.1,
+       "Softness"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "tone_curve",
+   {
+    "name": "Tone curve",
+    "group": "Colour",
+    "hint": "Contrast S-curve and faded blacks",
+    "params": [
+     [
+      "contrast",
+      [
+       -1.0,
+       1.0,
+       0.4,
+       "Contrast"
+      ]
+     ],
+     [
+      "lift",
+      [
+       0.0,
+       1.0,
+       0.2,
+       "Matte fade"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "clarity",
+   {
+    "name": "Clarity",
+    "group": "Detail",
+    "hint": "Local contrast, makes texture pop",
+    "params": [
+     [
+      "amount",
+      [
+       0.0,
+       1.0,
+       0.5,
+       "Amount"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "letterbox",
+   {
+    "name": "Cinema bars",
+    "group": "Frame",
+    "hint": "Black bars for a widescreen film look",
+    "params": [
+     [
+      "ratio",
+      [
+       1.78,
+       3.0,
+       2.39,
+       "Aspect ratio"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "scanlines",
+   {
+    "name": "Scanlines",
+    "group": "Retro",
+    "hint": "CRT / old TV lines",
+    "params": [
+     [
+      "strength",
+      [
+       0.0,
+       1.0,
+       0.6,
+       "Strength"
+      ]
+     ],
+     [
+      "spacing",
+      [
+       2,
+       8,
+       3,
+       "Line spacing"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "echo",
+   {
+    "name": "Motion echo",
+    "group": "Motion",
+    "hint": "Ghost trails behind moving things",
+    "params": [
+     [
+      "frames",
+      [
+       2,
+       8,
+       4,
+       "Trail length"
+      ]
+     ],
+     [
+      "decay",
+      [
+       0.3,
+       0.9,
+       0.6,
+       "Fade"
+      ]
+     ]
+    ]
+   }
+  ]
+ ]
+}

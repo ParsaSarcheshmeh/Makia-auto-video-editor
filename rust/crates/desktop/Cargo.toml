@@ -1,0 +1,18 @@
+[package]
+name = "videostudio-desktop"
+description = "MakiaAutoVideo as a desktop app: the studio's page in a native window, with the server inside it when none is running"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "videostudio-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["sync", "time", "net", "signal"] }
+videostudio = { path = "../server" }

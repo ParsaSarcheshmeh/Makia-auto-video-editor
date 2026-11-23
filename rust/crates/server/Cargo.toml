@@ -1,0 +1,42 @@
+[package]
+name = "videostudio"
+description = "VideoStudio AI server: the front door on port 8000, native media routes, and the Python backend behind it"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "videostudio"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query", "json", "ws", "multipart"] }
+bytes = "1"
+http-body = "1"
+http-body-util = "0.1"
+hmac = "0.12"
+libc = "0.2"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+opencv = { version = "0.101", default-features = false, features = ["imgproc", "imgcodecs", "clang-runtime"] }
+percent-encoding = "2"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "http2", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha1 = "0.10"
+sha2 = "0.10"
+unicode-normalization = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "process", "signal", "sync", "time", "fs", "io-util"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+tower-http = { version = "0.6", default-features = false, features = ["fs"] }
+rustfft = "6.4.1"
+tar = "0.4.46"
+flate2 = "1.1.10"
+xz2 = "0.1.7"
+zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2"] }
+fancy-regex = "0.19.2"
+
+[dev-dependencies]
+tempfile = "3"

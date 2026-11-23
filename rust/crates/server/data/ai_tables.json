@@ -1,0 +1,570 @@
+{
+ "task_info": {
+  "transcribe": {
+   "label": "Speech to text",
+   "group": "Subtitles",
+   "hint": "Turns the voice in your video into captions."
+  },
+  "verify": {
+   "label": "Check & fix text",
+   "group": "Subtitles",
+   "hint": "Finds recognition mistakes and proposes fixes."
+  },
+  "emphasis": {
+   "label": "Highlight words",
+   "group": "Subtitles",
+   "hint": "Chooses which words to emphasize in the captions."
+  },
+  "translate": {
+   "label": "Translation",
+   "group": "Subtitles",
+   "hint": "Translates captions into another language."
+  },
+  "music": {
+   "label": "Music generation",
+   "group": "Create",
+   "hint": "Makes instrumental background music from a description."
+  },
+  "vision": {
+   "label": "Video understanding",
+   "group": "Analyze",
+   "hint": "Looks at frames and writes an editing brief."
+  },
+  "ideas": {
+   "label": "Ideas & suggestions",
+   "group": "Create",
+   "hint": "Video ideas, titles, hashtags and music suggestions."
+  },
+  "effects": {
+   "label": "Effect creator",
+   "group": "Create",
+   "hint": "Turns a description into a look and effects recipe."
+  },
+  "image": {
+   "label": "Image generation",
+   "group": "Create",
+   "hint": "Draws pictures to use as layers, covers or thumbnails."
+  },
+  "autoedit": {
+   "label": "Auto Edit brain",
+   "group": "Auto Edit",
+   "hint": "Reads, corrects and writes the Persian (subtitles, chapter titles) and judges every picture. Needs a model that can see."
+  },
+  "watch": {
+   "label": "Watching the video",
+   "group": "Auto Edit",
+   "hint": "Finds when something is seen in the footage (reaching for the camera, fixing clothes, looking away, showing an object), so Auto Edit can trim it, flag it or keep pictures off it. TimeLens2 2B does this; it sees frames, not sound."
+  },
+  "plan": {
+   "label": "Auto Edit planner",
+   "group": "Auto Edit",
+   "hint": "Thinks through the edit: where pictures and zooms go and how long each stays. Qwen3.5 4B (it reasons before it answers) does this; Gemma plans when it is not installed."
+  }
+ },
+ "preference": {
+  "transcribe": [
+   "shenava-koochik",
+   "whisper-large-v3-turbo",
+   "whisper-small"
+  ],
+  "verify": [
+   "gemma-4-e4b-qat-nvfp4",
+   "gemma-4-e4b-qat",
+   "gemma-4-e2b-qat",
+   "gemma-4-e4b",
+   "qwen3.5-4b",
+   "lfm2.5-8b-a1b"
+  ],
+  "emphasis": [
+   "gemma-4-e4b-qat-nvfp4",
+   "gemma-4-e4b-qat",
+   "gemma-4-e2b-qat",
+   "qwen3.5-4b",
+   "lfm2.5-8b-a1b",
+   "gemma-4-e4b"
+  ],
+  "translate": [
+   "hy-mt2-7b",
+   "hy-mt2-1.8b",
+   "gemma-4-e2b-qat",
+   "gemma-4-e4b",
+   "qwen3.5-4b"
+  ],
+  "ideas": [
+   "gemma-4-e4b-qat-nvfp4",
+   "gemma-4-e4b-qat",
+   "gemma-4-e2b-qat",
+   "qwen3.5-4b",
+   "lfm2.5-8b-a1b",
+   "gemma-4-e4b"
+  ],
+  "effects": [
+   "gemma-4-e4b-qat-nvfp4",
+   "gemma-4-e4b-qat",
+   "gemma-4-e2b-qat",
+   "qwen3.5-4b",
+   "lfm2.5-8b-a1b",
+   "gemma-4-e4b"
+  ],
+  "vision": [
+   "gemma-4-e4b-qat-nvfp4",
+   "gemma-4-e4b-qat",
+   "gemma-4-e2b-qat",
+   "qwen3.5-4b",
+   "gemma-4-e4b",
+   "qwen3-vl-4b",
+   "qwen3.6-35b-a3b"
+  ],
+  "autoedit": [
+   "gemma-4-e4b-qat-nvfp4",
+   "gemma-4-e4b-qat",
+   "gemma-4-e2b-qat",
+   "gemma-4-e4b",
+   "qwen3.5-4b"
+  ],
+  "plan": [
+   "gemma-4-e4b-qat-nvfp4",
+   "gemma-4-e4b-qat",
+   "hf:unsloth/Qwen3.5-4B-GGUF",
+   "qwen3.5-4b",
+   "gemma-4-e2b-qat",
+   "gemma-4-e4b"
+  ],
+  "watch": [
+   "timelens2-2b"
+  ],
+  "music": [
+   "yue2-3b",
+   "acestep-turbo",
+   "acestep-turbo-lite"
+  ],
+  "image": [
+   "flux3-klein",
+   "qwen-image-2.1-turbo",
+   "z-image-turbo",
+   "flux2-klein-4b",
+   "qwen-image-2.1"
+  ]
+ },
+ "protocols": [
+  "openai",
+  "acestep",
+  "a1111"
+ ],
+ "protocol_tasks": {
+  "openai": [
+   "transcribe",
+   "verify",
+   "emphasis",
+   "translate",
+   "vision",
+   "ideas",
+   "effects",
+   "image",
+   "autoedit",
+   "plan"
+  ],
+  "acestep": [
+   "music"
+  ],
+  "a1111": [
+   "image"
+  ]
+ },
+ "tasks": [
+  "transcribe",
+  "verify",
+  "emphasis",
+  "translate",
+  "music",
+  "vision",
+  "ideas",
+  "effects",
+  "image",
+  "autoedit",
+  "plan",
+  "watch"
+ ],
+ "setup_why": {
+  "ffmpeg-static": "Reads, cuts and saves every video. Your system's ffmpeg is missing or cannot draw subtitles.",
+  "llama-engine": "Runs the AI models below.",
+  "gemma-4-e4b-qat-nvfp4": "The AI that fixes subtitles, plans Auto Edit and checks every picture (fastest build for your RTX 50 card).",
+  "gemma-4-e4b-qat": "The AI that fixes subtitles, plans Auto Edit and checks every picture.",
+  "gemma-4-e2b-qat": "The AI that fixes subtitles, plans Auto Edit and checks every picture (the smaller build, for your card).",
+  "whisper-large-v3-turbo": "Writes the subtitles from the speech, in about 100 languages.",
+  "whisper-small": "Writes the subtitles from the speech (the small build: there is no graphics card for the big one).",
+  "shenava-koochik": "Writes Persian subtitles with half the mistakes of Whisper.",
+  "deepfilternet3": "Removes hiss, hum and room noise from the voice.",
+  "sd-engine": "Runs the picture models.",
+  "flux3-klein": "Paints the pictures Auto Edit puts in your video, and new backgrounds (the newest and fastest of the picture models).",
+  "qwen-image-2.1-turbo": "Paints the pictures Auto Edit puts in your video, and new backgrounds.",
+  "z-image-turbo": "Paints the pictures Auto Edit puts in your video, and new backgrounds (the build that fits your card).",
+  "subject-models": "BG Replace, Relight, and push-ins that aim at your face.",
+  "voice-models": "Takes other people's voices out of your recording.",
+  "realesrgan-ncnn": "Sharpens pictures and small videos with AI.",
+  "rife-ncnn": "Smooth slow motion and 60 fps.",
+  "timelens2-2b": "Watches the video for moments you are not presenting, so they can be cut.",
+  "speaker-engine": "Tells speakers apart in a video with several people.",
+  "filler-detector": "Hears umm and emm so they can be cut (prepared on this computer, 10-20 minutes).",
+  "music-engine": "Makes background music locally (built on this computer, needs developer tools).",
+  "acestep-turbo": "The music model the music engine uses."
+ },
+ "languages": [
+  {
+   "code": "en",
+   "name": "English"
+  },
+  {
+   "code": "fa",
+   "name": "Persian"
+  },
+  {
+   "code": "ar",
+   "name": "Arabic"
+  },
+  {
+   "code": "tr",
+   "name": "Turkish"
+  },
+  {
+   "code": "ru",
+   "name": "Russian"
+  },
+  {
+   "code": "fr",
+   "name": "French"
+  },
+  {
+   "code": "de",
+   "name": "German"
+  },
+  {
+   "code": "es",
+   "name": "Spanish"
+  },
+  {
+   "code": "it",
+   "name": "Italian"
+  },
+  {
+   "code": "pt",
+   "name": "Portuguese"
+  },
+  {
+   "code": "zh",
+   "name": "Chinese"
+  },
+  {
+   "code": "ja",
+   "name": "Japanese"
+  },
+  {
+   "code": "ko",
+   "name": "Korean"
+  },
+  {
+   "code": "hi",
+   "name": "Hindi"
+  },
+  {
+   "code": "ur",
+   "name": "Urdu"
+  },
+  {
+   "code": "id",
+   "name": "Indonesian"
+  },
+  {
+   "code": "vi",
+   "name": "Vietnamese"
+  },
+  {
+   "code": "th",
+   "name": "Thai"
+  },
+  {
+   "code": "nl",
+   "name": "Dutch"
+  },
+  {
+   "code": "pl",
+   "name": "Polish"
+  },
+  {
+   "code": "uk",
+   "name": "Ukrainian"
+  },
+  {
+   "code": "he",
+   "name": "Hebrew"
+  },
+  {
+   "code": "sv",
+   "name": "Swedish"
+  },
+  {
+   "code": "cs",
+   "name": "Czech"
+  },
+  {
+   "code": "el",
+   "name": "Greek"
+  },
+  {
+   "code": "ro",
+   "name": "Romanian"
+  },
+  {
+   "code": "hu",
+   "name": "Hungarian"
+  },
+  {
+   "code": "ms",
+   "name": "Malay"
+  },
+  {
+   "code": "bn",
+   "name": "Bengali"
+  },
+  {
+   "code": "fil",
+   "name": "Filipino"
+  }
+ ],
+ "platforms": [
+  {
+   "id": "tiktok",
+   "label": "TikTok"
+  },
+  {
+   "id": "reels",
+   "label": "Instagram Reels"
+  },
+  {
+   "id": "shorts",
+   "label": "YouTube Shorts"
+  },
+  {
+   "id": "youtube",
+   "label": "YouTube"
+  },
+  {
+   "id": "telegram",
+   "label": "Telegram channel"
+  },
+  {
+   "id": "family",
+   "label": "A family or personal video"
+  }
+ ],
+ "music_moods": [
+  {
+   "id": "chill_lofi",
+   "label": "Chill lo-fi",
+   "bpm": [
+    72,
+    86
+   ],
+   "caption": "lo-fi hip hop, chill, mellow Rhodes piano, dusty soft drums, warm round bass, vinyl crackle, relaxed late night study"
+  },
+  {
+   "id": "calm_ambient",
+   "label": "Calm ambient",
+   "bpm": [
+    58,
+    70
+   ],
+   "caption": "calm ambient, slow evolving synth pads, soft piano, spacious reverb, peaceful, gentle and airy"
+  },
+  {
+   "id": "catchy_pop",
+   "label": "Catchy pop",
+   "bpm": [
+    108,
+    124
+   ],
+   "caption": "upbeat catchy pop instrumental, bright synth lead with a memorable hook, punchy drums, bouncy bass, danceable, feel good"
+  },
+  {
+   "id": "happy_acoustic",
+   "label": "Happy acoustic",
+   "bpm": [
+    98,
+    114
+   ],
+   "caption": "happy acoustic folk pop, strummed acoustic guitar, hand claps, light percussion, ukulele, sunny and uplifting"
+  },
+  {
+   "id": "cinematic_epic",
+   "label": "Cinematic epic",
+   "bpm": [
+    84,
+    104
+   ],
+   "caption": "epic cinematic orchestral, big taiko drums, soaring strings, brass swells, dramatic build, trailer music"
+  },
+  {
+   "id": "sad_piano",
+   "label": "Sad piano",
+   "bpm": [
+    58,
+    72
+   ],
+   "caption": "emotional solo piano, melancholic, soft strings, slow and intimate, heartfelt"
+  },
+  {
+   "id": "corporate",
+   "label": "Upbeat corporate",
+   "bpm": [
+    100,
+    118
+   ],
+   "caption": "upbeat corporate background music, motivational, light electronic, bright piano, clean drums, positive and inspiring"
+  },
+  {
+   "id": "edm",
+   "label": "Energetic EDM",
+   "bpm": [
+    124,
+    130
+   ],
+   "caption": "energetic EDM, driving four-on-the-floor kick, bright supersaw lead, building tension and a big drop"
+  },
+  {
+   "id": "trap",
+   "label": "Dark trap beat",
+   "bpm": [
+    136,
+    150
+   ],
+   "caption": "modern trap beat, deep 808 bass, rolling hi-hats, dark atmospheric pads, minimal melody"
+  },
+  {
+   "id": "jazz_cafe",
+   "label": "Jazz cafe",
+   "bpm": [
+    88,
+    108
+   ],
+   "caption": "smooth jazz cafe, upright bass, brushed drums, warm electric piano, relaxed swing, cozy"
+  },
+  {
+   "id": "synthwave",
+   "label": "Synthwave",
+   "bpm": [
+    100,
+    118
+   ],
+   "caption": "retro synthwave, analog arpeggios, gated reverb drums, neon nostalgic 80s night drive"
+  },
+  {
+   "id": "suspense",
+   "label": "Tense suspense",
+   "bpm": [
+    70,
+    90
+   ],
+   "caption": "tense suspenseful underscore, low drones, pulsing strings, sparse percussion, unsettling and cinematic"
+  },
+  {
+   "id": "travel_vlog",
+   "label": "Travel vlog",
+   "bpm": [
+    100,
+    116
+   ],
+   "caption": "bright travel vlog music, acoustic guitar and ukulele, light percussion, adventurous and positive, whistling"
+  },
+  {
+   "id": "workout",
+   "label": "Workout energy",
+   "bpm": [
+    126,
+    140
+   ],
+   "caption": "high energy workout, driving rock drums, punchy bass, distorted guitar riffs, motivational and aggressive"
+  },
+  {
+   "id": "romantic",
+   "label": "Romantic",
+   "bpm": [
+    66,
+    80
+   ],
+   "caption": "romantic instrumental, warm piano and soft strings, gentle acoustic guitar, tender and dreamy"
+  },
+  {
+   "id": "playful",
+   "label": "Playful & cute",
+   "bpm": [
+    104,
+    120
+   ],
+   "caption": "playful whimsical, glockenspiel, pizzicato strings, bouncy bass, cheerful and cute, cartoon feel"
+  },
+  {
+   "id": "boom_bap",
+   "label": "Boom-bap hip hop",
+   "bpm": [
+    84,
+    94
+   ],
+   "caption": "classic boom bap hip hop beat, dusty sampled drums, jazzy keys loop, deep upright bass, head nodding"
+  },
+  {
+   "id": "nature_meditation",
+   "label": "Meditation",
+   "bpm": [
+    50,
+    62
+   ],
+   "caption": "meditation music, singing bowls, soft flute, gentle drone, nature atmosphere, deeply relaxing"
+  },
+  {
+   "id": "persian_folk",
+   "label": "Persian folk (experimental)",
+   "bpm": [
+    80,
+    100
+   ],
+   "caption": "Persian traditional instrumental, santur and tar, ney flute, daf frame drum, dastgah Shur, warm and nostalgic"
+  }
+ ],
+ "hf_sections": [
+  {
+   "id": "chat",
+   "label": "Writing & chat",
+   "hint": "Proofreading, highlights, video ideas, effect recipes."
+  },
+  {
+   "id": "translate",
+   "label": "Translation",
+   "hint": "Turns captions from one language into another."
+  },
+  {
+   "id": "vision",
+   "label": "Vision",
+   "hint": "Reads frames: what is on screen, scene and mood."
+  },
+  {
+   "id": "image",
+   "label": "Images",
+   "hint": "Draws pictures from a description."
+  },
+  {
+   "id": "music",
+   "label": "Music",
+   "hint": "Makes instrumental background music."
+  },
+  {
+   "id": "speech",
+   "label": "Speech to text",
+   "hint": "Turns the voice in your video into captions."
+  },
+  {
+   "id": "other",
+   "label": "Not supported yet",
+   "hint": "The studio has no engine for this kind of model."
+  }
+ ]
+}

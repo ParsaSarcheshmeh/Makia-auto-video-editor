@@ -1,0 +1,29 @@
+# Python packages the studio's server needs. The one-file installer (VideoStudio-Setup.run) and ./setup.sh
+# install them into .venv; on an NVIDIA computer they add requirements-nvidia.txt. By hand:
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# Outside Python the studio needs ffmpeg (with libass); the installer fetches one when the system's will not do.
+
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+pydantic>=2.5
+httpx[socks]>=0.27
+websockets>=12
+
+numpy>=1.26
+numba>=0.59
+av>=12
+opencv-python-headless>=4.9
+soundfile>=0.12
+librosa>=0.10
+
+# Speech to text: Whisper for every language, Shenava-Koochik (sherpa-onnx) for Persian
+faster-whisper>=1.0
+ctranslate2>=4.5,<5
+sherpa-onnx>=1.10
+
+# The small models of BG Replace, Relight and Only-my-voice: they run on the processor.
+onnxruntime>=1.17
+
+# Voice-over from text (Studio tab)
+piper-tts>=1.2

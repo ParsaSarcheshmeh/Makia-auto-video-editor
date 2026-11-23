@@ -1,0 +1,5 @@
+# Added on computers with an NVIDIA card: the CUDA 12 libraries Whisper (CTranslate2) runs on, so subtitles are
+# written on the graphics card without installing the CUDA toolkit. run.sh puts them on the library path.
+# (These are the packages the faster-whisper project itself names for this.)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*

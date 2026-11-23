@@ -1,0 +1,1317 @@
+{
+ "catalog": [
+  {
+   "id": "shenava-koochik",
+   "name": "Shenava-Koochik v1.0 (Persian)",
+   "runtime": "sherpa",
+   "tasks": [
+    "transcribe"
+   ],
+   "size_gb": 0.46,
+   "languages": [
+    "fa"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "shenava",
+   "note": "The most accurate Persian recogniser tested here: 9.8% wrong characters on the PSRB benchmark against 18.9% for Whisper large-v3-turbo, and it keeps the speaker's spoken forms. Persian only, runs on the processor about 80x faster than real time, so it needs no video memory. Writes little punctuation; Whisper is kept for other languages.",
+   "files": [
+    {
+     "role": "model",
+     "path": "asr/shenava-koochik/model.onnx",
+     "url": "https://huggingface.co/Reza2kn/Shenava-Koochik-v1.0-sherpa-onnx/resolve/main/model.onnx",
+     "size_gb": 0.459,
+     "alt": ""
+    },
+    {
+     "role": "tokens",
+     "path": "asr/shenava-koochik/tokens.txt",
+     "url": "https://huggingface.co/Reza2kn/Shenava-Koochik-v1.0-sherpa-onnx/resolve/main/tokens.txt",
+     "size_gb": 0.0,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "whisper-small",
+   "name": "Whisper small (built in)",
+   "runtime": "whisper",
+   "tasks": [
+    "transcribe"
+   ],
+   "size_gb": 0.48,
+   "languages": [
+    "*"
+   ],
+   "recommended": false,
+   "license": "MIT",
+   "family": "whisper",
+   "whisper_size": "small",
+   "builtin": true,
+   "note": "The model the studio shipped with: quick, but it makes more mistakes than large-v3-turbo, especially with Persian and background noise.",
+   "files": []
+  },
+  {
+   "id": "whisper-large-v3-turbo",
+   "name": "Whisper large-v3-turbo",
+   "runtime": "whisper",
+   "tasks": [
+    "transcribe"
+   ],
+   "size_gb": 1.62,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "MIT",
+   "family": "whisper",
+   "whisper_size": "large-v3-turbo",
+   "note": "Best accuracy/speed balance for subtitles: 99 languages including Persian, word timestamps, about 8x faster than large-v3 with close accuracy. Fits in VRAM with room to spare.",
+   "files": [
+    {
+     "role": "model",
+     "path": "whisper/large-v3-turbo/model.bin",
+     "url": "https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2/resolve/main/model.bin",
+     "size_gb": 1.62,
+     "alt": ""
+    },
+    {
+     "role": "aux",
+     "path": "whisper/large-v3-turbo/config.json",
+     "url": "https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2/resolve/main/config.json",
+     "size_gb": 0.0,
+     "alt": ""
+    },
+    {
+     "role": "aux",
+     "path": "whisper/large-v3-turbo/tokenizer.json",
+     "url": "https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2/resolve/main/tokenizer.json",
+     "size_gb": 0.003,
+     "alt": ""
+    },
+    {
+     "role": "aux",
+     "path": "whisper/large-v3-turbo/vocabulary.json",
+     "url": "https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2/resolve/main/vocabulary.json",
+     "size_gb": 0.001,
+     "alt": ""
+    },
+    {
+     "role": "aux",
+     "path": "whisper/large-v3-turbo/preprocessor_config.json",
+     "url": "https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2/resolve/main/preprocessor_config.json",
+     "size_gb": 0.0,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "whisper-large-v3-persian",
+   "name": "Whisper large-v3 Persian (community)",
+   "runtime": "whisper",
+   "tasks": [
+    "transcribe"
+   ],
+   "size_gb": 1.55,
+   "languages": [
+    "fa"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "whisper",
+   "whisper_size": "persian-large-v3",
+   "note": "Community Persian fine-tune of large-v3, int8. Measured here it was the least accurate Persian option (27.6% wrong characters on PSRB) and the slowest, so nothing uses it unless you route to it yourself.",
+   "files": [
+    {
+     "role": "model",
+     "path": "whisper/large-v3-persian/model.bin",
+     "url": "https://huggingface.co/AmirMohseni/whisper-large-v3-persian-ct2-int8/resolve/main/model.bin",
+     "size_gb": 1.55,
+     "alt": ""
+    },
+    {
+     "role": "aux",
+     "path": "whisper/large-v3-persian/config.json",
+     "url": "https://huggingface.co/AmirMohseni/whisper-large-v3-persian-ct2-int8/resolve/main/config.json",
+     "size_gb": 0.0,
+     "alt": ""
+    },
+    {
+     "role": "aux",
+     "path": "whisper/large-v3-persian/tokenizer.json",
+     "url": "https://huggingface.co/AmirMohseni/whisper-large-v3-persian-ct2-int8/resolve/main/tokenizer.json",
+     "size_gb": 0.004,
+     "alt": ""
+    },
+    {
+     "role": "aux",
+     "path": "whisper/large-v3-persian/vocabulary.json",
+     "url": "https://huggingface.co/AmirMohseni/whisper-large-v3-persian-ct2-int8/resolve/main/vocabulary.json",
+     "size_gb": 0.001,
+     "alt": ""
+    },
+    {
+     "role": "aux",
+     "path": "whisper/large-v3-persian/preprocessor_config.json",
+     "url": "https://huggingface.co/AmirMohseni/whisper-large-v3-persian-ct2-int8/resolve/main/preprocessor_config.json",
+     "size_gb": 0.0,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "lfm2.5-8b-a1b",
+   "name": "LFM2.5 8B-A1B (MoE)",
+   "runtime": "llama",
+   "moe": true,
+   "active_b": 1.5,
+   "tasks": [
+    "emphasis",
+    "ideas",
+    "effects",
+    "verify",
+    "translate"
+   ],
+   "size_gb": 5.16,
+   "languages": [
+    "en",
+    "ar",
+    "zh",
+    "fr",
+    "de",
+    "it",
+    "ja",
+    "ko",
+    "pt",
+    "es"
+   ],
+   "recommended": true,
+   "license": "LFM 1.0",
+   "family": "lfm",
+   "note": "Mixture-of-experts: 8.3B parameters but only 1.5B active per word, so it is very fast and its experts can sit in RAM. Built for structured output (IFEval 91.8). Persian is not on its official language list, so Persian proofreading prefers Gemma.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/LFM2.5-8B-A1B-Q4_K_M.gguf",
+     "url": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF/resolve/main/LFM2.5-8B-A1B-Q4_K_M.gguf",
+     "size_gb": 5.16,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 16384,
+    "think": "request",
+    "top_k": 80,
+    "repeat_penalty": 1.05
+   }
+  },
+  {
+   "id": "lfm2.5-24b-a2b-nvfp4",
+   "name": "LFM2.5 24B-A2B NVFP4 (MoE, thinks first)",
+   "runtime": "llama",
+   "moe": true,
+   "active_b": 2.45,
+   "tasks": [
+    "ideas",
+    "effects",
+    "emphasis",
+    "verify",
+    "translate"
+   ],
+   "size_gb": 13.58,
+   "languages": [
+    "en",
+    "ar",
+    "zh",
+    "fr",
+    "de",
+    "it",
+    "ja",
+    "ko",
+    "pt",
+    "es"
+   ],
+   "recommended": false,
+   "license": "LFM 1.0",
+   "family": "lfm",
+   "note": "The largest LFM2.5: 24B parameters with about 2.45B active per word, stored as NVFP4 for RTX 50 cards. 13.6 GB does not fit an 8 GB card, so part of its experts run from system memory; measured on an RTX 5070 laptop it filled the card (about 7 GB) and still wrote about 40 tokens a second, following JSON schemas. It always reasons before answering (it cannot be switched off), so short answers take several seconds. Persian is not on its language list: it understands Persian but turns spoken Persian into formal, so subtitles and Auto Edit stay with Gemma.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/lfm2.5-24b-a2b-nvfp4.gguf",
+     "url": "https://huggingface.co/WhiskyAKM/LFM2.5-24B-A2B-NVFP4-GGUF/resolve/main/lfm2.5-24b-a2b-nvfp4.gguf",
+     "size_gb": 13.58,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 16384,
+    "think": true
+   }
+  },
+  {
+   "id": "lfm3-omni-2b",
+   "name": "LFM3-Omni 2B (text, pictures, video)",
+   "runtime": "llama",
+   "tasks": [
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects",
+    "vision",
+    "translate"
+   ],
+   "size_gb": 2.36,
+   "languages": [
+    "en",
+    "ar",
+    "zh",
+    "fr",
+    "de",
+    "it",
+    "ja",
+    "ko",
+    "pt",
+    "es",
+    "vi",
+    "th",
+    "id",
+    "hi",
+    "ru",
+    "pl",
+    "da",
+    "el",
+    "fi",
+    "he",
+    "nl",
+    "sv",
+    "tr"
+   ],
+   "recommended": false,
+   "license": "LFM 1.0",
+   "family": "lfm",
+   "note": "Liquid AI's LFM3-Omni: 2B parameters that read text, pictures and video frames. Its projector also carries a speech encoder, which the studio does not send sound to yet. Needs llama.cpp b11960 or newer (the engine downloaded here is newer). It does not think before answering. Persian is not on its language list, so Persian proofreading prefers Gemma.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/LFM3-Omni-2B-Q8_0.gguf",
+     "url": "https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF/resolve/main/LFM3-Omni-2B-Q8_0.gguf",
+     "size_gb": 1.85,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-LFM3-Omni-2B-Q8_0.gguf",
+     "url": "https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF/resolve/main/mmproj-LFM3-Omni-2B-Q8_0.gguf",
+     "size_gb": 0.51,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 16384,
+    "think": false
+   }
+  },
+  {
+   "id": "gemma-4-e2b-qat",
+   "name": "Gemma 4 E2B QAT (Auto Edit brain)",
+   "runtime": "llama",
+   "tasks": [
+    "autoedit",
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects",
+    "vision",
+    "translate",
+    "plan"
+   ],
+   "size_gb": 3.61,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "gemma",
+   "generation": "4",
+   "note": "Google's 2.3B-effective multimodal model trained for 4-bit (QAT), so the 4-bit file keeps bf16 quality: Persian and 140 other languages, reads pictures and frames, listens to speech, follows JSON schemas. Most of its 5.1B stored parameters are per-layer lookup tables that sit in RAM, so it needs about 2 GB of video memory. The model Auto Edit uses to correct subtitles, plan the edit and judge every picture.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+     "url": "https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF/resolve/main/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+     "size_gb": 2.62,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-gemma-4-E2B-it-qat-F16.gguf",
+     "url": "https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF/resolve/main/mmproj-F16.gguf",
+     "size_gb": 0.986,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "slots": 4,
+    "ctx": 12288,
+    "think": "request"
+   }
+  },
+  {
+   "id": "gemma-4-e4b-qat-nvfp4",
+   "name": "Gemma 4 E4B QAT NVFP4 (Auto Edit, fastest on RTX 50)",
+   "runtime": "llama",
+   "tasks": [
+    "autoedit",
+    "plan",
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects",
+    "vision",
+    "translate"
+   ],
+   "size_gb": 5.42,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "gemma",
+   "generation": "4",
+   "note": "The same Gemma 4 E4B QAT model stored as NVFP4, the 4-bit floating-point format of NVIDIA's Blackwell cards (RTX 50), with its draft head for multi-token prediction. Measured on an RTX 5070 laptop: 100 tokens a second against 62-77 for the Q4_K_XL build, in the same memory. On older cards llama.cpp still runs it, without the speed advantage.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/gemma-4-E4B-it-qat-fast-nvfp4.gguf",
+     "url": "https://huggingface.co/WhiskyAKM/Gemma-4-E4B-it-qat-NVFP4-GGUF/resolve/main/gemma-4-E4B-it-qat-fast-nvfp4.gguf",
+     "size_gb": 4.26,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-gemma-4-E4B-it-qat-F16.gguf",
+     "url": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/main/mmproj-F16.gguf",
+     "size_gb": 0.99,
+     "alt": ""
+    },
+    {
+     "role": "draft",
+     "path": "llm/gemma-4-E4B-it-qat-mtp-bf16.gguf",
+     "url": "https://huggingface.co/WhiskyAKM/Gemma-4-E4B-it-qat-NVFP4-GGUF/resolve/main/mtp-bf16.gguf",
+     "size_gb": 0.17,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "slots": 4,
+    "ctx": 12288,
+    "think": "request",
+    "spec": "draft-mtp"
+   }
+  },
+  {
+   "id": "gemma-4-e4b-qat",
+   "name": "Gemma 4 E4B QAT (Auto Edit, one model for everything)",
+   "runtime": "llama",
+   "tasks": [
+    "autoedit",
+    "plan",
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects",
+    "vision",
+    "translate"
+   ],
+   "size_gb": 5.21,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "gemma",
+   "generation": "4",
+   "note": "The bigger brother of E2B, also trained for 4-bit (QAT): reads and writes Persian, sees pictures, hears speech, and reasons well enough to plan the edit too. With it Auto Edit uses ONE model for subtitles, planning, checking and judging pictures, so no model is swapped in the middle of a job. Larger than E2B: on an 8 GB card shared with the desktop part of it may run on the CPU.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+     "url": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/main/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+     "size_gb": 4.22,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-gemma-4-E4B-it-qat-F16.gguf",
+     "url": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/main/mmproj-F16.gguf",
+     "size_gb": 0.99,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "slots": 4,
+    "ctx": 12288,
+    "think": "request"
+   }
+  },
+  {
+   "id": "gemma-4-e4b",
+   "name": "Gemma 4 E4B (text + vision)",
+   "runtime": "llama",
+   "tasks": [
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects",
+    "vision",
+    "translate",
+    "plan"
+   ],
+   "size_gb": 5.15,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "gemma",
+   "note": "Google's small multimodal model: 140+ languages (Persian included), reads images and video frames, Apache-2.0. The one model that does Persian proofreading and scene description.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/gemma-4-E4B-it-Q4_0.gguf",
+     "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_0.gguf",
+     "size_gb": 4.59,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-gemma-4-E4B-it-Q8_0.gguf",
+     "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/mmproj-gemma-4-E4B-it-Q8_0.gguf",
+     "size_gb": 0.56,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 12288,
+    "think": "request"
+   }
+  },
+  {
+   "id": "qwen3.5-4b",
+   "name": "Qwen3.5 4B (writing + vision)",
+   "runtime": "llama",
+   "tasks": [
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects",
+    "vision"
+   ],
+   "size_gb": 3.61,
+   "languages": [
+    "*"
+   ],
+   "weak_languages": [
+    "fa"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "qwen",
+   "generation": "3.5",
+   "note": "Qwen's current small model, and the one we recommend: 2.9 GB of Unsloth Dynamic 4-bit plus a 0.7 GB projector. Better than the Qwen3 4B it replaces on every published benchmark, and unlike it it can read frames, so one model now covers writing and video understanding. In our test on real Persian speech it still left most recognition mistakes uncorrected, so use Gemma for Persian proofreading. Also the text encoder Z-Image and FLUX.2 klein need.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/Qwen3.5-4B-UD-Q4_K_XL.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-UD-Q4_K_XL.gguf",
+     "size_gb": 2.91,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-Qwen3.5-4B-F16.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/mmproj-F16.gguf",
+     "size_gb": 0.672,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 8192,
+    "think": false
+   }
+  },
+  {
+   "id": "qwen3.5-2b",
+   "name": "Qwen3.5 2B (fastest small)",
+   "runtime": "llama",
+   "tasks": [
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects"
+   ],
+   "size_gb": 1.34,
+   "languages": [
+    "*"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "qwen",
+   "generation": "3.5",
+   "note": "The same generation at half the size: 1.3 GB, so it stays on the GPU alongside something else and answers noticeably faster. Clear quality drop from the 4B — use it for picking highlight words and generating ideas, not for rewriting subtitles.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/Qwen3.5-2B-UD-Q4_K_XL.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-UD-Q4_K_XL.gguf",
+     "size_gb": 1.34,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 8192,
+    "think": false
+   }
+  },
+  {
+   "id": "qwen3.6-35b-a3b",
+   "name": "Qwen3.6 35B-A3B (quality, slower)",
+   "runtime": "llama",
+   "moe": true,
+   "active_b": 3.0,
+   "tasks": [
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects",
+    "vision"
+   ],
+   "size_gb": 23.12,
+   "languages": [
+    "*"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "qwen",
+   "generation": "3.6",
+   "note": "35B of parameters but only 3B run per word, so it is roughly as quick as a 4B while writing far better. It is 22 GB of weights, though: it spills into system memory and every token is slower. Worth it for subtle Persian rewriting when you can wait, not for interactive work.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf",
+     "size_gb": 22.13,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-Qwen3.6-35B-A3B-F16.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/mmproj-F16.gguf",
+     "size_gb": 0.899,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 8192,
+    "think": false
+   }
+  },
+  {
+   "id": "qwen3-4b-instruct",
+   "name": "Qwen3 4B Instruct 2507 (superseded)",
+   "runtime": "llama",
+   "tasks": [
+    "verify",
+    "emphasis",
+    "ideas",
+    "effects"
+   ],
+   "size_gb": 2.5,
+   "languages": [
+    "*"
+   ],
+   "weak_languages": [
+    "fa"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "qwen",
+   "generation": "3",
+   "note": "Two generations behind, kept because it is the text encoder Z-Image and FLUX.2 klein need. For writing and chat, download Qwen3.5 4B instead — it scores higher on every published benchmark and can also read frames. It is text-only, so it cannot do the video-understanding job at all.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+     "size_gb": 2.5,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 8192,
+    "think": false
+   }
+  },
+  {
+   "id": "hy-mt2-1.8b",
+   "name": "Hy-MT2 1.8B (translation)",
+   "runtime": "llama",
+   "tasks": [
+    "translate"
+   ],
+   "size_gb": 1.13,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "hymt",
+   "note": "Tencent's translation-only model, 36 languages including Persian, and still the best open one for this job. At Q4_K_M it is 1.13 GB instead of the 1.91 GB the Q8_0 build costs, with no visible loss on subtitle lines. It is a chat-style translator rather than an aligner, so the studio keeps the line count itself.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/Hy-MT2-1.8B-Q4_K_M.gguf",
+     "url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf",
+     "size_gb": 1.133,
+     "alt": "~/models/hy-mt2/Hy-MT2-1.8B-Q4_K_M.gguf"
+    }
+   ],
+   "llama": {
+    "ctx": 4096,
+    "think": false,
+    "temp": 0.7,
+    "top_p": 0.6,
+    "top_k": 20,
+    "repeat_penalty": 1.05
+   }
+  },
+  {
+   "id": "hy-mt2-7b",
+   "name": "Hy-MT2 7B (translation)",
+   "runtime": "llama",
+   "tasks": [
+    "translate"
+   ],
+   "size_gb": 4.62,
+   "languages": [
+    "*"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "hymt",
+   "note": "Same family, larger: better with idioms and long sentences. Fits the GPU at Q4_K_M.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/Hy-MT2-7B-Q4_K_M.gguf",
+     "url": "https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/main/Hy-MT2-7B-Q4_K_M.gguf",
+     "size_gb": 4.62,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 4096,
+    "think": false,
+    "temp": 0.7,
+    "top_p": 0.6,
+    "top_k": 20,
+    "repeat_penalty": 1.05
+   }
+  },
+  {
+   "id": "qwen3-vl-4b",
+   "name": "Qwen3-VL 4B (vision, older line)",
+   "runtime": "llama",
+   "tasks": [
+    "vision",
+    "ideas",
+    "effects"
+   ],
+   "size_gb": 3.34,
+   "languages": [
+    "*"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "qwen",
+   "generation": "3",
+   "note": "The last dedicated vision-only line, and the strongest of it for dense reading: Qwen reports it beating Qwen3.5 on OCR-heavy work. Superseded for general use — Qwen3.5 4B reads frames and video too — so this is only worth having if you find Qwen3.5 misses text burned into the picture. The projector here is 0.84 GB, bigger than Qwen3.5's, which is most of the price difference.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+     "url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+     "size_gb": 2.5,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-Qwen3VL-4B-Instruct-F16.gguf",
+     "url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-4B-Instruct-F16.gguf",
+     "size_gb": 0.84,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 8192,
+    "think": false
+   }
+  },
+  {
+   "id": "qwen3-vl-8b",
+   "name": "Qwen3-VL 8B (vision, for image generation)",
+   "runtime": "llama",
+   "tasks": [
+    "vision"
+   ],
+   "size_gb": 6.23,
+   "languages": [
+    "*"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "qwen",
+   "generation": "3",
+   "note": "Kept mainly because Qwen-Image-2.1 needs this exact model as its text encoder, so downloading it once gives you both. On its own it is too big for an 8 GB card and two generations behind; reach for Qwen3.5 4B for understanding frames.",
+   "files": [
+    {
+     "role": "model",
+     "path": "llm/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+     "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+     "size_gb": 5.03,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "llm/mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf",
+     "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf",
+     "size_gb": 0.75,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 8192,
+    "think": false
+   }
+  },
+  {
+   "id": "timelens2-2b",
+   "name": "TimeLens2 2B (watches the video)",
+   "runtime": "llama",
+   "tasks": [
+    "watch"
+   ],
+   "size_gb": 2.49,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "qwen",
+   "generation": "3",
+   "note": "Finds WHEN something is seen in a video (reaching for the camera, fixing clothes, looking away, holding something up) and answers in seconds. A Qwen3-VL-2B fine-tune for temporal grounding; it sees frames, not sound, so pauses and hiccups are still found by listening. About 4 GB of video memory while it runs.",
+   "files": [
+    {
+     "role": "model",
+     "path": "video/TimeLens2-2B.Q6_K.gguf",
+     "url": "https://huggingface.co/mradermacher/TimeLens2-2B-GGUF/resolve/main/TimeLens2-2B.Q6_K.gguf",
+     "size_gb": 1.67,
+     "alt": ""
+    },
+    {
+     "role": "mmproj",
+     "path": "video/TimeLens2-2B.mmproj-f16.gguf",
+     "url": "https://huggingface.co/mradermacher/TimeLens2-2B-GGUF/resolve/main/TimeLens2-2B.mmproj-f16.gguf",
+     "size_gb": 0.82,
+     "alt": ""
+    }
+   ],
+   "llama": {
+    "ctx": 16384,
+    "think": false
+   }
+  },
+  {
+   "id": "yue2-3b",
+   "name": "YuE2 3B Q4 (music)",
+   "runtime": "audiocpp",
+   "tasks": [
+    "music"
+   ],
+   "size_gb": 3.07,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "CC BY-NC 4.0 (non-commercial)",
+   "family": "yue2",
+   "note": "The strongest open music model on SongBench (6.73 against 6.01 for ACE-Step 1.5), made for songs with a sung lyric. Here it is asked for instrumentals, and on an 8 GB card it sang anyway in about half of the test tracks, so every track is checked for a voice and made again with a new seed when one is heard; ACE-Step, if installed, takes over when it keeps singing. Makes 40 s at a time (about 12 s of work), looped to the length you ask for.",
+   "files": [
+    {
+     "role": "model",
+     "path": "yue2/yue2-3b-q4_0.gguf",
+     "url": "https://huggingface.co/audio-cpp/Yue2-3B-GGUF/resolve/main/yue2-3b-q4_0.gguf",
+     "size_gb": 2.67,
+     "alt": ""
+    },
+    {
+     "role": "vae",
+     "path": "yue2/yue2-vae-f16.gguf",
+     "url": "https://huggingface.co/audio-cpp/Yue2-3B-GGUF/resolve/main/yue2-vae-f16.gguf",
+     "size_gb": 0.27,
+     "alt": ""
+    },
+    {
+     "role": "lora",
+     "path": "yue2/ar_lora_inst_v3abc.bf16.safetensors",
+     "url": "https://huggingface.co/Mothersuperior/YuE2-instrumental-cot-full-loras/resolve/main/ar_lora_inst_v3abc.bf16.safetensors",
+     "size_gb": 0.14,
+     "alt": ""
+    },
+    {
+     "role": "sidecar",
+     "path": "yue2/sidecars/yue2-model-config.json",
+     "url": "https://huggingface.co/audio-cpp/Yue2-3B-GGUF/resolve/main/sidecars/yue2-model-config.json",
+     "size_gb": 0.0,
+     "alt": ""
+    },
+    {
+     "role": "sidecar",
+     "path": "yue2/sidecars/yue2-generation-config.json",
+     "url": "https://huggingface.co/audio-cpp/Yue2-3B-GGUF/resolve/main/sidecars/yue2-generation-config.json",
+     "size_gb": 0.0,
+     "alt": ""
+    },
+    {
+     "role": "sidecar",
+     "path": "yue2/sidecars/yue2-qwen.tiktoken",
+     "url": "https://huggingface.co/audio-cpp/Yue2-3B-GGUF/resolve/main/sidecars/yue2-qwen.tiktoken",
+     "size_gb": 0.0,
+     "alt": ""
+    },
+    {
+     "role": "sidecar",
+     "path": "yue2/sidecars/yue2-vae-config.json",
+     "url": "https://huggingface.co/audio-cpp/Yue2-3B-GGUF/resolve/main/sidecars/yue2-vae-config.json",
+     "size_gb": 0.0,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "acestep-turbo",
+   "name": "ACE-Step 1.5 turbo (music)",
+   "runtime": "acestep",
+   "tasks": [
+    "music"
+   ],
+   "size_gb": 5.65,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "MIT",
+   "family": "acestep",
+   "synth_model": "acestep-v15-turbo-Q8_0.gguf",
+   "lm_model": "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "note": "Text-to-music in a few seconds per minute of audio, 8 diffusion steps. Instrumental only here. Only one part sits in VRAM at a time, so it runs on an 8 GB card.",
+   "files": [
+    {
+     "role": "vae",
+     "path": "acestep/vae-BF16.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/vae-BF16.gguf",
+     "size_gb": 0.34,
+     "alt": ""
+    },
+    {
+     "role": "embedding",
+     "path": "acestep/Qwen3-Embedding-0.6B-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf",
+     "size_gb": 0.78,
+     "alt": ""
+    },
+    {
+     "role": "lm",
+     "path": "acestep/acestep-5Hz-lm-1.7B-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/acestep-5Hz-lm-1.7B-Q8_0.gguf",
+     "size_gb": 1.98,
+     "alt": ""
+    },
+    {
+     "role": "dit",
+     "path": "acestep/acestep-v15-turbo-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/acestep-v15-turbo-Q8_0.gguf",
+     "size_gb": 2.55,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "acestep-turbo-lite",
+   "name": "ACE-Step 1.5 turbo lite (music)",
+   "runtime": "acestep",
+   "tasks": [
+    "music"
+   ],
+   "size_gb": 3.28,
+   "languages": [
+    "*"
+   ],
+   "recommended": false,
+   "license": "MIT",
+   "family": "acestep",
+   "synth_model": "acestep-v15-turbo-Q4_K_M.gguf",
+   "lm_model": "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "note": "Smaller 4-bit DiT and the 0.6B planner: about half the download, slightly less detail.",
+   "files": [
+    {
+     "role": "vae",
+     "path": "acestep/vae-BF16.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/vae-BF16.gguf",
+     "size_gb": 0.34,
+     "alt": ""
+    },
+    {
+     "role": "embedding",
+     "path": "acestep/Qwen3-Embedding-0.6B-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf",
+     "size_gb": 0.78,
+     "alt": ""
+    },
+    {
+     "role": "lm",
+     "path": "acestep/acestep-5Hz-lm-0.6B-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/acestep-5Hz-lm-0.6B-Q8_0.gguf",
+     "size_gb": 0.71,
+     "alt": ""
+    },
+    {
+     "role": "dit",
+     "path": "acestep/acestep-v15-turbo-Q4_K_M.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/acestep-v15-turbo-Q4_K_M.gguf",
+     "size_gb": 1.45,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "z-image-turbo",
+   "name": "Z-Image Turbo Q4 (images)",
+   "runtime": "sd",
+   "tasks": [
+    "image"
+   ],
+   "size_gb": 6.7,
+   "languages": [
+    "en",
+    "zh"
+   ],
+   "recommended": true,
+   "license": "Apache-2.0",
+   "family": "z-image",
+   "steps": 8,
+   "cfg": 1.0,
+   "note": "6B image model distilled to 8 steps: the fastest good-looking option here. The Q4 DiT plus the Qwen3-4B encoder stay under 7 GB and offload to RAM while the GPU is busy.",
+   "files": [
+    {
+     "role": "diffusion",
+     "path": "image/z-image-turbo/z_image_turbo-Q4_K.gguf",
+     "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf",
+     "size_gb": 3.86,
+     "alt": ""
+    },
+    {
+     "role": "vae",
+     "path": "image/z-image-turbo/ae.safetensors",
+     "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
+     "size_gb": 0.34,
+     "alt": ""
+    },
+    {
+     "role": "llm",
+     "path": "llm/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+     "size_gb": 2.5,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "qwen-image-2.1",
+   "name": "Qwen-Image 2.1 Q4 (images)",
+   "runtime": "sd",
+   "tasks": [
+    "image"
+   ],
+   "size_gb": 9.9,
+   "languages": [
+    "en",
+    "zh"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "qwen-image-2.1",
+   "steps": 20,
+   "cfg": 6.0,
+   "note": "7B generator with native 2K output and strong text rendering, using Qwen3-VL-8B as its text encoder. Needs RAM offloading on 8 GB cards, so each image takes longer; large download.",
+   "files": [
+    {
+     "role": "diffusion",
+     "path": "image/qwen-image-2.1/qwen_image_2.1-Q4_K.gguf",
+     "url": "https://huggingface.co/leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q4_K.gguf",
+     "size_gb": 4.2,
+     "alt": ""
+    },
+    {
+     "role": "vae",
+     "path": "image/qwen-image-2.1/qwen_image_2.1_vae_bf16.safetensors",
+     "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors",
+     "size_gb": 0.68,
+     "alt": ""
+    },
+    {
+     "role": "llm",
+     "path": "llm/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+     "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+     "size_gb": 5.03,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "qwen-image-2.1-turbo",
+   "name": "Qwen-Image 2.1 Turbo Q4 (images, 8 steps)",
+   "runtime": "sd",
+   "tasks": [
+    "image"
+   ],
+   "size_gb": 9.91,
+   "languages": [
+    "en",
+    "zh"
+   ],
+   "recommended": true,
+   "license": "Qwen research (non-commercial)",
+   "family": "qwen-image-2.1-turbo",
+   "steps": 8,
+   "cfg": 1.0,
+   "sigmas": "1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.704534,0.414568,0.0",
+   "note": "Qwen's official few-step version of Qwen-Image 2.1: 8 steps instead of 40 and no guidance pass, so about five times faster than the full model with close to the same picture quality, and it edits pictures too. Unsloth's Dynamic Q4_K_M weights keep the card under 6 GB. Non-commercial licence: fine for personal and educational videos.",
+   "files": [
+    {
+     "role": "diffusion",
+     "path": "image/qwen-image-2.1-turbo/qwen-image-2.1-turbo-Q4_K_M.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF/resolve/main/qwen-image-2.1-turbo-Q4_K_M.gguf",
+     "size_gb": 4.2,
+     "alt": ""
+    },
+    {
+     "role": "vae",
+     "path": "image/qwen-image-2.1/qwen_image_2.1_vae_bf16.safetensors",
+     "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors",
+     "size_gb": 0.68,
+     "alt": ""
+    },
+    {
+     "role": "llm",
+     "path": "llm/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+     "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+     "size_gb": 5.03,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "flux2-klein-4b",
+   "name": "FLUX.2 klein 4B Q4 (images)",
+   "runtime": "sd",
+   "tasks": [
+    "image"
+   ],
+   "size_gb": 5.3,
+   "languages": [
+    "en"
+   ],
+   "recommended": false,
+   "license": "Apache-2.0",
+   "family": "flux2-klein",
+   "steps": 4,
+   "cfg": 1.0,
+   "note": "4B model that needs only 4 steps; the smallest of the three.",
+   "files": [
+    {
+     "role": "diffusion",
+     "path": "image/flux2-klein/flux-2-klein-4b-Q4_0.gguf",
+     "url": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf",
+     "size_gb": 2.46,
+     "alt": ""
+    },
+    {
+     "role": "vae",
+     "path": "image/flux2-klein/flux2-vae.safetensors",
+     "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+     "size_gb": 0.34,
+     "alt": ""
+    },
+    {
+     "role": "llm",
+     "path": "llm/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+     "size_gb": 2.5,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "flux3-klein",
+   "name": "FLUX.3 Image Klein UD-Q4_K_XL (images, 8-16 steps)",
+   "runtime": "sd",
+   "tasks": [
+    "image"
+   ],
+   "size_gb": 6.77,
+   "languages": [
+    "en"
+   ],
+   "recommended": false,
+   "license": "FLUX Kommunity License (non-commercial; commercial output only for Qualifying Users)",
+   "family": "flux3-klein",
+   "steps": 16,
+   "cfg": 1.0,
+   "quick_steps": 8,
+   "steps_by_quality": {
+    "draft": 8,
+    "standard": 12,
+    "high": 16,
+    "ultra": 16
+   },
+   "note": "Black Forest Labs' newest small model (5.6B): text to picture, and picture editing, in one model, with text drawn inside the picture. Unsloth's Dynamic Q4_K_XL, 3.9 GB: the layers that matter most keep more bits than in a plain Q4_K. Qwen3-VL 4B is its text encoder (2.5 GB) and the FLUX.2 picture decoder finishes the picture. Up to 16 steps (8 for a quick one: about twice as fast as Qwen-Image Turbo for a picture as good), so slower than the 4-step FLUX.2 klein. It wants a full scene description as the prompt, not a few words. Not the NVFP4 build: that one is packaged for NVIDIA's own loader, which the studio's engine cannot read.",
+   "files": [
+    {
+     "role": "diffusion",
+     "path": "image/flux3-klein/flux-3-image-klein-UD-Q4_K_XL.gguf",
+     "url": "https://huggingface.co/unsloth/flux-3-image-klein-GGUF/resolve/main/flux-3-image-klein-UD-Q4_K_XL.gguf",
+     "size_gb": 3.93,
+     "alt": ""
+    },
+    {
+     "role": "vae",
+     "path": "image/flux2-klein/flux2-vae.safetensors",
+     "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+     "size_gb": 0.34,
+     "alt": ""
+    },
+    {
+     "role": "llm",
+     "path": "llm/Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+     "url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+     "size_gb": 2.5,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "deepfilternet3",
+   "name": "DeepFilterNet3 noise remover",
+   "runtime": "dsp",
+   "tasks": [
+    "denoise"
+   ],
+   "size_gb": 0.036,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "MIT / Apache-2.0",
+   "family": "denoise",
+   "note": "2M-parameter speech denoiser that runs on the CPU (about 13x faster than real time, no video memory). Removes hiss, hum, fans and room noise from phone recordings and keeps the voice natural.",
+   "place_to": "engines/deepfilter/deep-filter",
+   "check": "engines/deepfilter/deep-filter",
+   "binaries": [
+    "deep-filter"
+   ],
+   "files": [
+    {
+     "role": "binary",
+     "path": "_archives/deep-filter",
+     "url": "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/deep-filter-0.5.6-x86_64-unknown-linux-musl",
+     "size_gb": 0.0364,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "realesrgan-ncnn",
+   "name": "Real-ESRGAN AI upscaler",
+   "runtime": "ncnn",
+   "tasks": [
+    "improve"
+   ],
+   "size_gb": 0.047,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "BSD-3-Clause",
+   "family": "upscale",
+   "note": "Enlarges small or soft video with AI-drawn detail (2x to 4x). Runs on any GPU through Vulkan; tiny download.",
+   "extract_to": "engines/realesrgan",
+   "check": "engines/realesrgan/realesrgan-ncnn-vulkan",
+   "binaries": [
+    "realesrgan-ncnn-vulkan"
+   ],
+   "files": [
+    {
+     "role": "archive",
+     "path": "_archives/realesrgan.zip",
+     "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip",
+     "size_gb": 0.047,
+     "alt": ""
+    }
+   ]
+  },
+  {
+   "id": "rife-ncnn",
+   "name": "RIFE frame interpolation",
+   "runtime": "ncnn",
+   "tasks": [
+    "improve"
+   ],
+   "size_gb": 0.431,
+   "languages": [
+    "*"
+   ],
+   "recommended": true,
+   "license": "MIT",
+   "family": "interpolate",
+   "note": "Invents the in-between frames: smoother 60 fps motion, or clean slow motion. Runs through Vulkan.",
+   "extract_to": "engines/rife",
+   "check": "engines/rife/**/rife-ncnn-vulkan",
+   "binaries": [
+    "rife-ncnn-vulkan"
+   ],
+   "files": [
+    {
+     "role": "archive",
+     "path": "_archives/rife.zip",
+     "url": "https://github.com/nihui/rife-ncnn-vulkan/releases/download/20221029/rife-ncnn-vulkan-20221029-ubuntu.zip",
+     "size_gb": 0.431,
+     "alt": ""
+    }
+   ]
+  }
+ ],
+ "task_of_runtime": {
+  "llama": "text",
+  "whisper": "speech",
+  "sherpa": "speech",
+  "acestep": "music",
+  "audiocpp": "music",
+  "sd": "image",
+  "ncnn": "improve",
+  "dsp": "audio",
+  "tool": "engine",
+  "onnx": "helper"
+ }
+}

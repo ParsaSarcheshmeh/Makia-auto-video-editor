@@ -1,0 +1,651 @@
+{
+ "openverse": [
+  {
+   "kind": "music",
+   "answer": {
+    "results": [
+     {
+      "id": "a1b2",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": 185000,
+      "url": "https://prod-1.storage.jamendo.com/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     },
+     {
+      "id": 7,
+      "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+      "creator": null,
+      "duration": 185000,
+      "url": "https://prod-1.storage.jamendo.com/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "cc0",
+      "license_version": null,
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": null,
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     },
+     {
+      "id": "short",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": 5000,
+      "url": "https://prod-1.storage.jamendo.com/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     },
+     {
+      "id": "long",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": 1800000,
+      "url": "https://prod-1.storage.jamendo.com/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     },
+     {
+      "id": "nodur",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": null,
+      "url": "https://prod-1.storage.jamendo.com/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     },
+     {
+      "id": "http",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": 185000,
+      "url": "http://prod-1.storage.jamendo.com/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     },
+     {
+      "id": "evil",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": 185000,
+      "url": "https://evil.example/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     },
+     {
+      "id": "nc",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": 185000,
+      "url": "https://prod-1.storage.jamendo.com/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by-nc-sa",
+      "license_version": "3.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": null,
+      "source": null,
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": ""
+     },
+     {
+      "id": "pdm",
+      "title": "",
+      "creator": "Ana",
+      "duration": 61234,
+      "url": "https://upload.wikimedia.org/a.ogg",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "pdm",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     }
+    ]
+   },
+   "python": [
+    {
+     "id": "ov_a1b2",
+     "title": "Morning Light",
+     "creator": "Ana",
+     "duration": 185.0,
+     "url": "https://prod-1.storage.jamendo.com/x.mp3",
+     "page_url": "https://www.jamendo.com/track/1",
+     "license": "by",
+     "license_label": "CC BY 4.0",
+     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+     "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+     "needs_credit": true,
+     "commercial_ok": true,
+     "source": "jamendo",
+     "genres": [
+      "pop",
+      "acoustic",
+      "happy"
+     ],
+     "thumbnail": "https://api.openverse.org/t.jpg"
+    },
+    {
+     "id": "ov_7",
+     "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+     "creator": "Unknown",
+     "duration": 185.0,
+     "url": "https://prod-1.storage.jamendo.com/x.mp3",
+     "page_url": "https://www.jamendo.com/track/1",
+     "license": "cc0",
+     "license_label": "Public domain (CC0)",
+     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+     "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+     "needs_credit": false,
+     "commercial_ok": true,
+     "source": "jamendo",
+     "genres": [],
+     "thumbnail": "https://api.openverse.org/t.jpg"
+    },
+    {
+     "id": "ov_nodur",
+     "title": "Morning Light",
+     "creator": "Ana",
+     "duration": 0.0,
+     "url": "https://prod-1.storage.jamendo.com/x.mp3",
+     "page_url": "https://www.jamendo.com/track/1",
+     "license": "by",
+     "license_label": "CC BY 4.0",
+     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+     "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+     "needs_credit": true,
+     "commercial_ok": true,
+     "source": "jamendo",
+     "genres": [
+      "pop",
+      "acoustic",
+      "happy"
+     ],
+     "thumbnail": "https://api.openverse.org/t.jpg"
+    },
+    {
+     "id": "ov_nc",
+     "title": "Morning Light",
+     "creator": "Ana",
+     "duration": 185.0,
+     "url": "https://prod-1.storage.jamendo.com/x.mp3",
+     "page_url": "https://www.jamendo.com/track/1",
+     "license": "by-nc-sa",
+     "license_label": "CC BY-NC-SA 3.0",
+     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+     "attribution": "",
+     "needs_credit": true,
+     "commercial_ok": false,
+     "source": "openverse",
+     "genres": [
+      "pop",
+      "acoustic",
+      "happy"
+     ],
+     "thumbnail": ""
+    },
+    {
+     "id": "ov_pdm",
+     "title": "Untitled",
+     "creator": "Ana",
+     "duration": 61.2,
+     "url": "https://upload.wikimedia.org/a.ogg",
+     "page_url": "https://www.jamendo.com/track/1",
+     "license": "pdm",
+     "license_label": "Public domain",
+     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+     "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+     "needs_credit": false,
+     "commercial_ok": true,
+     "source": "jamendo",
+     "genres": [
+      "pop",
+      "acoustic",
+      "happy"
+     ],
+     "thumbnail": "https://api.openverse.org/t.jpg"
+    }
+   ]
+  },
+  {
+   "kind": "sfx",
+   "answer": {
+    "results": [
+     {
+      "id": "s1",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": 900,
+      "url": "https://cdn.freesound.org/previews/1.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "freesound",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     },
+     {
+      "id": "s2",
+      "title": "Morning Light",
+      "creator": "Ana",
+      "duration": 0,
+      "url": "https://prod-1.storage.jamendo.com/x.mp3",
+      "foreign_landing_url": "https://www.jamendo.com/track/1",
+      "license": "by",
+      "license_version": "4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+      "source": "jamendo",
+      "genres": [
+       "pop",
+       "acoustic",
+       "happy",
+       "folk"
+      ],
+      "thumbnail": "https://api.openverse.org/t.jpg"
+     }
+    ]
+   },
+   "python": [
+    {
+     "id": "ov_s1",
+     "title": "Morning Light",
+     "creator": "Ana",
+     "duration": 0.9,
+     "url": "https://cdn.freesound.org/previews/1.mp3",
+     "page_url": "https://www.jamendo.com/track/1",
+     "license": "by",
+     "license_label": "CC BY 4.0",
+     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+     "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+     "needs_credit": true,
+     "commercial_ok": true,
+     "source": "freesound",
+     "genres": [
+      "pop",
+      "acoustic",
+      "happy"
+     ],
+     "thumbnail": "https://api.openverse.org/t.jpg"
+    },
+    {
+     "id": "ov_s2",
+     "title": "Morning Light",
+     "creator": "Ana",
+     "duration": 0.0,
+     "url": "https://prod-1.storage.jamendo.com/x.mp3",
+     "page_url": "https://www.jamendo.com/track/1",
+     "license": "by",
+     "license_label": "CC BY 4.0",
+     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+     "attribution": "\"Morning Light\" by Ana is licensed under CC BY 4.0.",
+     "needs_credit": true,
+     "commercial_ok": true,
+     "source": "jamendo",
+     "genres": [
+      "pop",
+      "acoustic",
+      "happy"
+     ],
+     "thumbnail": "https://api.openverse.org/t.jpg"
+    }
+   ]
+  },
+  {
+   "kind": "music",
+   "answer": {
+    "results": []
+   },
+   "python": []
+  },
+  {
+   "kind": "music",
+   "answer": {},
+   "python": []
+  }
+ ],
+ "ccmixter": [
+  {
+   "usage": "personal",
+   "answer": [
+    {
+     "upload_id": 42,
+     "upload_name": "Calm River",
+     "user_name": "zep",
+     "license_url": "http://creativecommons.org/licenses/by/3.0/",
+     "license_name": "Attribution (3.0)",
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "http://ccmixter.org/content/zep/zep_-_Calm_River.mp3",
+       "file_format_info": {
+        "ps": "3:25"
+       }
+      }
+     ]
+    },
+    {
+     "upload_id": 1,
+     "upload_name": "Calm River",
+     "user_name": "zep",
+     "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+     "license_name": null,
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "http://ccmixter.org/content/zep/zep_-_Calm_River.mp3",
+       "file_format_info": {
+        "ps": "3:25"
+       }
+      }
+     ]
+    },
+    {
+     "upload_id": 2,
+     "upload_name": "Calm River",
+     "user_name": "zep",
+     "license_url": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+     "license_name": "Attribution (3.0)",
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "http://ccmixter.org/content/zep/zep_-_Calm_River.mp3",
+       "file_format_info": {
+        "ps": "3:25"
+       }
+      }
+     ]
+    },
+    {
+     "upload_id": 3,
+     "upload_name": "Calm River",
+     "user_name": "zep",
+     "license_url": "http://creativecommons.org/licenses/by-nc/3.0/",
+     "license_name": "Attribution (3.0)",
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "http://ccmixter.org/a.MP3",
+       "file_format_info": {
+        "ps": "1:02:03"
+       }
+      }
+     ]
+    },
+    {
+     "upload_id": 4,
+     "upload_name": "Calm River",
+     "user_name": "zep",
+     "license_url": "http://creativecommons.org/licenses/by/3.0/",
+     "license_name": "Attribution (3.0)",
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "http://ccmixter.org/a.flac"
+      }
+     ]
+    },
+    {
+     "upload_id": 5,
+     "upload_name": "Calm River",
+     "user_name": "zep",
+     "license_url": "http://creativecommons.org/licenses/by/3.0/",
+     "license_name": "Attribution (3.0)",
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "https://other.org/a.mp3"
+      }
+     ]
+    },
+    {
+     "upload_id": 6,
+     "upload_name": null,
+     "user_name": "",
+     "license_url": "",
+     "license_name": "Attribution (3.0)",
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "http://ccmixter.org/b.mp3",
+       "file_format_info": {}
+      }
+     ]
+    }
+   ],
+   "python": [
+    {
+     "id": "cc_42",
+     "title": "Calm River",
+     "creator": "zep",
+     "duration": 205.0,
+     "url": "https://ccmixter.org/content/zep/zep_-_Calm_River.mp3",
+     "page_url": "http://ccmixter.org/files/zep/42",
+     "license": "by",
+     "license_label": "Attribution (3.0)",
+     "license_url": "http://creativecommons.org/licenses/by/3.0/",
+     "attribution": "\"Calm River\" by zep (ccmixter.org) is licensed under Attribution (3.0).",
+     "needs_credit": true,
+     "commercial_ok": true,
+     "source": "ccmixter",
+     "genres": [],
+     "thumbnail": ""
+    },
+    {
+     "id": "cc_1",
+     "title": "Calm River",
+     "creator": "zep",
+     "duration": 205.0,
+     "url": "https://ccmixter.org/content/zep/zep_-_Calm_River.mp3",
+     "page_url": "http://ccmixter.org/files/zep/42",
+     "license": "cc0",
+     "license_label": "Public domain (CC0)",
+     "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+     "attribution": "\"Calm River\" by zep (ccmixter.org) is licensed under CC BY.",
+     "needs_credit": false,
+     "commercial_ok": true,
+     "source": "ccmixter",
+     "genres": [],
+     "thumbnail": ""
+    },
+    {
+     "id": "cc_3",
+     "title": "Calm River",
+     "creator": "zep",
+     "duration": 3723.0,
+     "url": "https://ccmixter.org/a.MP3",
+     "page_url": "http://ccmixter.org/files/zep/42",
+     "license": "by-nc",
+     "license_label": "Attribution (3.0)",
+     "license_url": "http://creativecommons.org/licenses/by-nc/3.0/",
+     "attribution": "\"Calm River\" by zep (ccmixter.org) is licensed under Attribution (3.0).",
+     "needs_credit": true,
+     "commercial_ok": false,
+     "source": "ccmixter",
+     "genres": [],
+     "thumbnail": ""
+    },
+    {
+     "id": "cc_6",
+     "title": "Untitled",
+     "creator": "Unknown",
+     "duration": 0.0,
+     "url": "https://ccmixter.org/b.mp3",
+     "page_url": "http://ccmixter.org/files/zep/42",
+     "license": "by",
+     "license_label": "Attribution (3.0)",
+     "license_url": "",
+     "attribution": "\"Untitled\" by Unknown (ccmixter.org) is licensed under Attribution (3.0).",
+     "needs_credit": true,
+     "commercial_ok": true,
+     "source": "ccmixter",
+     "genres": [],
+     "thumbnail": ""
+    }
+   ]
+  },
+  {
+   "usage": "any",
+   "answer": [
+    {
+     "upload_id": 7,
+     "upload_name": "Calm River",
+     "user_name": "zep",
+     "license_url": "http://creativecommons.org/licenses/by-nc/3.0/",
+     "license_name": "Attribution (3.0)",
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "http://ccmixter.org/content/zep/zep_-_Calm_River.mp3",
+       "file_format_info": {
+        "ps": "3:25"
+       }
+      }
+     ]
+    },
+    {
+     "upload_id": 8,
+     "upload_name": "Calm River",
+     "user_name": "zep",
+     "license_url": "http://creativecommons.org/licenses/by/3.0/",
+     "license_name": "Attribution (3.0)",
+     "file_page_url": "http://ccmixter.org/files/zep/42",
+     "files": [
+      {
+       "download_url": "http://ccmixter.org/content/zep/zep_-_Calm_River.mp3",
+       "file_format_info": {
+        "ps": "3:25"
+       }
+      }
+     ]
+    }
+   ],
+   "python": [
+    {
+     "id": "cc_8",
+     "title": "Calm River",
+     "creator": "zep",
+     "duration": 205.0,
+     "url": "https://ccmixter.org/content/zep/zep_-_Calm_River.mp3",
+     "page_url": "http://ccmixter.org/files/zep/42",
+     "license": "by",
+     "license_label": "Attribution (3.0)",
+     "license_url": "http://creativecommons.org/licenses/by/3.0/",
+     "attribution": "\"Calm River\" by zep (ccmixter.org) is licensed under Attribution (3.0).",
+     "needs_credit": true,
+     "commercial_ok": true,
+     "source": "ccmixter",
+     "genres": [],
+     "thumbnail": ""
+    }
+   ]
+  }
+ ],
+ "slug": [
+  [
+   "Calm River (Remix)",
+   "Calm_River_Remix"
+  ],
+  [
+   "",
+   "track"
+  ],
+  [
+   "___",
+   "track"
+  ],
+  [
+   "سلام world!",
+   "world"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ]
+ ]
+}
