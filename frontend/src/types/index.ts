@@ -683,7 +683,7 @@ export interface EffectsCatalog {
   audio_presets: CatalogItem[]
 }
 
-export type StudioTab = 'auto' | 'review' | 'studio' | 'editor' | 'edit' | 'layers' | 'audio' | 'effects' | 'analyze' | 'enhance' | 'create' | 'models' | 'share'
+export type StudioTab = 'auto' | 'agent' | 'review' | 'studio' | 'editor' | 'edit' | 'layers' | 'audio' | 'effects' | 'analyze' | 'enhance' | 'create' | 'models' | 'share'
 
 /** What the Studio tab is editing: a subtitle, a picture layer or a title. */
 export type StudioSelection = {

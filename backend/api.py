@@ -56,6 +56,7 @@ from auto import api as auto_api
 from manual import api as manual_api
 from kids import api as kids_api
 from companion import api as companion_api
+from agent import api as agent_api
 
 # Directories
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -63,6 +64,7 @@ UPLOADS_DIR = PROJECT_ROOT / "uploads"
 OUTPUT_DIR = PROJECT_ROOT / "output"
 CACHE_DIR = PROJECT_ROOT / "cache"
 FONTS_DIR = PROJECT_ROOT / "fonts"
+DRAFTS_DIR = PROJECT_ROOT / "drafts"
 
 for d in (UPLOADS_DIR, OUTPUT_DIR, CACHE_DIR, FONTS_DIR):
     d.mkdir(parents=True, exist_ok=True)
@@ -1599,7 +1601,11 @@ app.include_router(manual_api.build_router(sync_broadcast=sync_broadcast, safe_t
 # What the studio has learned from your edits (subtitle wording fixes), kept between sessions.
 app.include_router(memory_api.build_router(owner_only=_owner_only, resolve_media_path=resolve_media_path))
 # Drafts: named saves of a project, kept on this computer.
-app.include_router(drafts_api.build_router(owner_only=_owner_only, drafts_dir=PROJECT_ROOT / "drafts"))
+app.include_router(drafts_api.build_router(owner_only=_owner_only, drafts_dir=DRAFTS_DIR))
+
+# The chat editing agent. Its "apply" saves exactly the same kind of draft as the Drafts tab, into the same folder.
+app.include_router(agent_api.build_router(sync_broadcast=sync_broadcast, safe_task_id=_safe_task_id, resolve_media_path=resolve_media_path,
+                                          owner_only=_owner_only, cache_dir=CACHE_DIR, drafts_dir=DRAFTS_DIR))
 
 
 # Magic Crayons (/kids): a drawing toy for small children on the Qwen-Image 2.1 Turbo engine. Open to the home network like the

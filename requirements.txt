@@ -12,7 +12,8 @@ websockets>=12
 
 numpy>=1.26
 numba>=0.59
-av>=12
+# faster-whisper 1.2.1 uses the metadata_errors option removed in PyAV 19.
+av>=12,<19
 opencv-python-headless>=4.9
 soundfile>=0.12
 librosa>=0.10

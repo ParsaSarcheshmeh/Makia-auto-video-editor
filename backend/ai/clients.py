@@ -206,6 +206,103 @@ def chat(
     raise ProviderCallError(explain(last, conn) if last else "No answer from the provider")
 
 
+# ─────────────────────────────────────────────────────────────
+# Tool calling (one chat turn, with function tools)
+# ─────────────────────────────────────────────────────────────
+@dataclass
+class ChatTurn:
+    """One assistant reply that may ask for tools.
+
+    `tool_calls` holds `{"id", "name", "arguments"}`, `arguments` being the raw JSON text the model wrote (parsed
+    by the caller, which knows the tool's shape). `finish_reason` is "tool_calls", "stop", "length" ... as the
+    server reports it. The assistant message to append to the history is `message()`: it is what the model itself
+    said, so the server sees its own tool_calls echoed back exactly.
+    """
+    text: str = ""
+    tool_calls: List[Dict[str, Any]] = field(default_factory=list)
+    finish_reason: str = ""
+    meta: Dict[str, Any] = field(default_factory=dict)
+
+    def message(self) -> Dict[str, Any]:
+        msg: Dict[str, Any] = {"role": "assistant", "content": self.text or None}
+        if self.tool_calls:
+            msg["tool_calls"] = [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}}
+                                 for c in self.tool_calls]
+        return msg
+
+
+def chat_tools(
+    conn: Conn,
+    model: str,
+    messages: List[Dict[str, Any]],
+    tools: List[Dict[str, Any]],
+    *,
+    tool_choice: Optional[Any] = "auto",
+    temperature: float = 0.2,
+    max_tokens: int = 2048,
+    sampling: Optional[Dict[str, Any]] = None,
+    trace: Optional[List[str]] = None,
+) -> ChatTurn:
+    """One chat completion that offers `tools` (OpenAI function-tool shape) and returns a `ChatTurn`.
+
+    `tool_choice` is "auto", "none", "required" or `{"type": "function", "function": {"name": ...}}`. A server that
+    refuses the tool fields (400/422) is asked once more without them, so the caller still gets prose instead of an
+    error; the answer then simply has no tool calls. Reasoning text goes to `trace` like `chat` does.
+    """
+    body: Dict[str, Any] = {
+        "model": model or "local", "messages": messages, "temperature": temperature,
+        "max_tokens": max_tokens, "stream": False, "tools": tools, "tool_choice": tool_choice if tools else "none",
+    }
+    for key, value in (sampling or {}).items():
+        body[key] = value
+    if conn.local:
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+    last: Optional[Exception] = None
+    with client(conn) as c:
+        for payload in (body, {k: v for k, v in body.items() if k not in ("tools", "tool_choice")}):
+            try:
+                resp = c.post(conn.base_url.rstrip("/") + "/chat/completions", json=payload, headers=_headers(conn))
+                if resp.status_code in (400, 422) and "tools" in payload:
+                    last = httpx.HTTPStatusError("bad request", request=resp.request, response=resp)
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+            except httpx.HTTPError as exc:
+                raise ProviderCallError(explain(exc, conn)) from exc
+            return _parse_turn(data, trace)
+    raise ProviderCallError(explain(last, conn) if last else "No answer from the provider")
+
+
+def _parse_turn(data: Dict[str, Any], trace: Optional[List[str]]) -> ChatTurn:
+    choice = (data.get("choices") or [{}])[0]
+    message = choice.get("message") or {}
+    if trace is not None and message.get("reasoning_content"):
+        trace.append(str(message["reasoning_content"]))
+    text = message.get("content")
+    if isinstance(text, list):
+        text = "".join(p.get("text", "") for p in text if isinstance(p, dict))
+    calls: List[Dict[str, Any]] = []
+    for i, call in enumerate(message.get("tool_calls") or []):
+        fn = call.get("function") or {}
+        if not fn.get("name"):
+            continue
+        args = fn.get("arguments")
+        calls.append({"id": str(call.get("id") or f"call_{i}"), "name": str(fn["name"]),
+                      "arguments": args if isinstance(args, str) else json.dumps(args or {})})
+    return ChatTurn(text=strip_thinking(text or ""), tool_calls=calls, finish_reason=str(choice.get("finish_reason") or ""),
+                    meta={"model": data.get("model", ""), "usage": data.get("usage") or {}})
+
+
+def tool_result(call_id: str, content: Any, name: str = "") -> Dict[str, Any]:
+    """The `tool` message that answers one tool_call (content is JSON text; anything else is encoded)."""
+    if not isinstance(content, str):
+        content = json.dumps(content, ensure_ascii=False, default=str)
+    msg: Dict[str, Any] = {"role": "tool", "tool_call_id": call_id, "content": content}
+    if name:
+        msg["name"] = name
+    return msg
+
+
 _BOUNDS = {"maxLength", "minLength", "maxItems", "minItems"}
 
 
@@ -223,7 +320,7 @@ def media_message(prompt: str, jpeg_images: Optional[List[bytes]] = None, wav_cl
     """A user message holding text, pictures and short sound clips (OpenAI content parts).
 
     Audio goes as `input_audio` (base64 WAV); llama-server accepts it when the model
-    was started with a projector that has an audio encoder (Gemma 4 E2B/E4B).
+    was started with a projector that has an audio encoder, such as LFM3-Omni.
     """
     parts: List[Dict[str, Any]] = [{"type": "text", "text": prompt}]
     for raw in jpeg_images or []:

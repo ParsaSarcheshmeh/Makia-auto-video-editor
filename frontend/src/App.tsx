@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Menu, X, Save, Upload, FolderOpen, Mic, Download, Undo2, Redo2, Sparkles, Captions, Clock, SlidersHorizontal, Film, Layers, Music, Wand2, ScanSearch, Share2, Lightbulb, Brain, Zap, ClipboardCheck, Clapperboard } from 'lucide-react'
+import { Menu, X, Save, Upload, FolderOpen, Mic, Download, Undo2, Redo2, Sparkles, Captions, Clock, SlidersHorizontal, Film, Layers, Music, Wand2, ScanSearch, Share2, Lightbulb, Brain, Zap, ClipboardCheck, Clapperboard, MessageSquareText } from 'lucide-react'
 import { Header } from './components/Header'
 import { toast, ToastHost } from './lib/toast'
 import { useHistory } from './hooks/useHistory'
@@ -34,13 +34,15 @@ import { SpokenLanguageProvider, useSpokenLanguage } from './lib/spokenLanguage'
 import type { VisionResult } from './lib/ai'
 import { SharePanel } from './components/Share/SharePanel'
 import { AutoPanel } from './components/Auto/AutoPanel'
+import { AgentChat } from './components/Agent/AgentChat'
+import { CoverPanel } from './components/Agent/CoverPanel'
 import { ReviewPanel } from './components/Auto/ReviewPanel'
 import { StudioTools } from './components/Studio/StudioTools'
 import { StudioInspector } from './components/Studio/StudioInspector'
 import type { PictureBatch, StudioCtx } from './components/Studio/types'
 import { addedWords, duplicate as duplicateCaption, handEdits, retime, snapshotOf, subtitleEdits, withWordTimes } from './lib/captions'
 import type { CaptionSnapshot } from './lib/captions'
-import { byStart, clipAt, clipEnd, clipLength, duplicateClip, editPoints, freeTrack, freezeFrame, insertClip, keepRange, mainClips, nextEdit, nudgeClip, pasteClips, previousEdit, removeClips, removeRange, sourceTime, splitAt, timelineEnd, trackOf, trimToPlayhead } from './lib/clips'
+import { byStart, clipAt, clipEnd, clipLength, duplicateClip, editPoints, freeTrack, freezeFrame, insertClip, keepRange, mainClips, nextEdit, normaliseClips, nudgeClip, pasteClips, previousEdit, removeClips, removeRange, sourceTime, splitAt, timelineEnd, trackOf, trimToPlayhead, trimToWindow } from './lib/clips'
 import { clipFromMedia, describeMedia, importFile } from './lib/media'
 import { createDraft, getDraft, updateDraft } from './lib/drafts'
 import { learnEdit, noteSubtitleEdit, placeWords } from './lib/memory'
@@ -116,6 +118,7 @@ const mergeEdit = (saved: Partial<EditState>): EditState => {
     customFx: Array.isArray(saved.customFx) ? saved.customFx : [],
     fxRanges: Array.isArray(saved.fxRanges) ? saved.fxRanges : [],
     cleanups: Array.isArray(saved.cleanups) ? saved.cleanups : [],
+    clips: normaliseClips(Array.isArray(saved.clips) ? saved.clips : []),
   }
 }
 
@@ -134,6 +137,7 @@ interface SavedProject {
   tracks?: AudioTrack[]
   vision?: VisionResult | null
   media?: MediaItem[]
+  preset?: SubtitlePreset
   ts?: number
 }
 
@@ -144,6 +148,15 @@ function loadProject(video: string): SavedProject | null {
   } catch {
     return null
   }
+}
+
+/**
+ * A caption from outside the studio (a draft made by hand, or the assistant's project) may leave `words` off; every
+ * caption the editor works with carries them, and the subtitle inspector, the word timings and the wording memory all
+ * read that array, so it is filled in once here instead of every reader having to check.
+ */
+function withWords(list: Caption[] | undefined): Caption[] {
+  return (list ?? []).map((c) => (Array.isArray(c.words) ? c : { ...c, words: [] }))
 }
 
 /** Everything the hands edit: one undo history moves through changes to any part of it. */
@@ -339,11 +352,11 @@ export function App() {
   // Mobile layout: a single-column shell driven by a bottom nav instead of the
   // desktop three-pane workspace.
   const isMobile = useMediaQuery('(max-width: 767px)')
-  type MobileView = 'auto' | 'review' | 'studio' | 'presets' | 'captions' | 'timeline' | 'edit' | 'layers' | 'audio' | 'effects' | 'analyze' | 'quality' | 'create' | 'models' | 'share'
+  type MobileView = 'auto' | 'agent' | 'review' | 'studio' | 'presets' | 'captions' | 'timeline' | 'edit' | 'layers' | 'audio' | 'effects' | 'analyze' | 'quality' | 'create' | 'models' | 'share'
   const [mobileView, setMobileView] = useState<MobileView>(() => {
     try {
       const v = new URLSearchParams(window.location.search).get('view')
-      const allowed: MobileView[] = ['auto', 'review', 'studio', 'presets', 'captions', 'timeline', 'edit', 'layers', 'audio', 'effects', 'analyze', 'quality', 'create', 'models', 'share']
+      const allowed: MobileView[] = ['auto', 'agent', 'review', 'studio', 'presets', 'captions', 'timeline', 'edit', 'layers', 'audio', 'effects', 'analyze', 'quality', 'create', 'models', 'share']
       if (v && (allowed as string[]).includes(v)) return v as MobileView
     } catch {
       /* noop */
@@ -517,6 +530,11 @@ export function App() {
     if (history.canUndo) {
       learnPause.current = Date.now() + 3000
       history.undo()
+      // An assistant answer may have changed the subtitle style, which the editor's undo history does not hold.
+      if (presetBeforeApply.current) {
+        setSelectedPreset(presetBeforeApply.current)
+        presetBeforeApply.current = null
+      }
       toast.info('Undo')
     }
   }, [history])
@@ -618,7 +636,7 @@ export function App() {
             (saved.edit?.cuts?.length ?? 0) > 0)
         if (saved && hasWork) {
           resetDoc({
-            captions: saved.captions ?? [],
+            captions: withWords(saved.captions),
             overlays: saved.overlays ?? [],
             texts: saved.texts ?? [],
             tracks: (saved.tracks ?? []).map((t) => ({ ...t, fx: { ...DEFAULT_AUDIO_FX, ...(t.fx || {}) } })),
@@ -1065,7 +1083,7 @@ export function App() {
     await handleLoadVideoPath(d.video_path)
     const p = d.project as unknown as SavedProject
     resetDoc({
-      captions: p.captions ?? [],
+      captions: withWords(p.captions),
       overlays: p.overlays ?? [],
       texts: p.texts ?? [],
       tracks: (p.tracks ?? []).map((t) => ({ ...t, fx: { ...DEFAULT_AUDIO_FX, ...(t.fx || {}) } })),
@@ -1081,6 +1099,54 @@ export function App() {
       lastDraftJson.current = JSON.stringify({ ...docRef.current, vision: visionRef.current, media: mediaRef.current })
     }, 150)
     toast.success(d.missing.length ? `Opened “${d.name}”, but ${d.missing.length} file${d.missing.length === 1 ? ' is' : 's are'} missing from this computer` : `Opened “${d.name}”`)
+  }
+
+  // ── The assistant: what it reads, and putting its answer into the studio ──
+  const presetBeforeApply = useRef<SubtitlePreset | null>(null)
+  /** The agent reads the same shape the export assembles: one plain object, no editor state. */
+  const agentProject = useMemo(
+    () => (currentVideo ? ({ video: currentVideo, ...docRef.current, preset: selectedPreset } as Record<string, unknown>) : null),
+    [currentVideo, doc, selectedPreset],
+  )
+
+  /**
+   * Put the assistant's project into the studio as one undoable step, so Undo goes back to what was open before.
+   *
+   * The assistant describes a cut as a kept part of the file (`trimStart`/`trimEnd`) because that is the clock its tools
+   * think in, while the editor draws clips. A changed kept part is therefore turned into clip edits here, and every
+   * other item moves left by whatever was taken off the front, so the timeline shows the cut instead of hiding it until
+   * the export. The wording-fix observer starts again from what arrived: the assistant's words are not the user's.
+   */
+  const applyAgentProject = (next: Record<string, unknown>) => {
+    const p = next as unknown as SavedProject
+    const was = docRef.current
+    if (p.preset && p.preset.id !== selectedPreset.id) presetBeforeApply.current = selectedPreset
+    const edit = mergeEdit(p.edit ?? {})
+    const oldStart = was.edit.trimStart ?? 0
+    const newStart = edit.trimStart ?? 0
+    const newEnd = edit.trimEnd || (metadata?.duration ?? 0)
+    const windowChanged = Boolean(currentVideo) && (newStart !== oldStart || (newEnd > 0 && Math.abs(newEnd - (was.edit.trimEnd || 0)) > 0.01))
+    const cut = windowChanged && currentVideo ? trimToWindow(was.edit.clips, currentVideo, newStart, newEnd > newStart ? newEnd : newStart + 0.1) : { clips: was.edit.clips, head: 0 }
+    const shift = -cut.head
+    const moved = (t: number) => Math.max(0, t + shift)
+    const retime = <T extends { start: number; end: number }>(item: T): T =>
+      ({ ...item, start: moved(item.start), end: Math.max(moved(item.start) + 0.1, moved(item.end)) })
+    const keep = (item: { start: number; end: number }) => moved(item.end) > 0.05
+    learnEpoch.current++
+    patchDoc(() => ({
+      captions: withWords(p.captions ?? []).map(retime).filter(keep),
+      overlays: (p.overlays ?? []).map(retime).filter(keep),
+      texts: (p.texts ?? []).map(retime).filter(keep),
+      tracks: (p.tracks ?? []).map((t) => ({ ...t, fx: { ...DEFAULT_AUDIO_FX, ...(t.fx || {}) }, start: moved(t.start ?? 0) })),
+      edit: { ...edit, clips: cut.clips, zooms: edit.zooms.map(retime).filter(keep) },
+    }))
+    if (p.preset) setSelectedPreset(p.preset)
+    if (p.vision !== undefined) setVision(p.vision ?? null)
+    setActiveCaptionId(p.captions?.[0]?.id ?? null)
+    setSelection(null)
+    if (windowChanged && cut.head === 0 && Math.abs((was.edit.trimEnd || 0) - newEnd) > 0.01 && was.edit.clips.length > 0) {
+      toast.info('The timeline has clips from more than one file here; the kept part applies to the export.')
+    }
   }
 
   // While a draft is open it follows the project: a few seconds after the last change it is updated.
@@ -2577,6 +2643,16 @@ export function App() {
             }}
           />
         )
+      case 'agent':
+        return (
+          <div className="panel-in flex-1 min-w-0 overflow-y-auto p-4 md:p-6" data-testid="agent-panel">
+            <div className="mx-auto max-w-[1180px] grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+              <AgentChat project={agentProject} duration={duration} videoPath={currentVideo} onApply={applyAgentProject}
+                onUndo={handleUndo} onOpenModels={() => setActiveTab('models')} />
+              <CoverPanel />
+            </div>
+          </div>
+        )
       case 'edit':
         return (
           <EditPanel
@@ -2767,10 +2843,11 @@ export function App() {
   }
 
   function renderMobile() {
-    const showPlayer = mobileView !== 'quality' && mobileView !== 'share' && mobileView !== 'models' && mobileView !== 'auto'
+    const showPlayer = mobileView !== 'quality' && mobileView !== 'share' && mobileView !== 'models' && mobileView !== 'auto' && mobileView !== 'agent'
 
     const navItems = [
       { id: 'auto', label: 'Auto', Icon: Zap },
+      { id: 'agent', label: 'Assistant', Icon: MessageSquareText },
       { id: 'review', label: 'Review', Icon: ClipboardCheck },
       { id: 'studio', label: 'Studio', Icon: Clapperboard },
       { id: 'presets', label: 'Styles', Icon: Sparkles },
@@ -2868,6 +2945,7 @@ export function App() {
           {mobileView === 'captions' && inspector}
           {mobileView === 'timeline' && timeline}
           {(['review', 'edit', 'layers', 'audio', 'effects', 'analyze', 'create'] as const).includes(mobileView as 'edit') && toolPanel(mobileView)}
+          {mobileView === 'agent' && toolPanel('agent')}
           {mobileView === 'models' && <ModelsPanel />}
           {mobileView === 'quality' && qualityPanel}
           {mobileView === 'share' && sharePanel}
@@ -2942,6 +3020,8 @@ export function App() {
             {player}
             {inspector}
           </>
+        ) : activeTab === 'agent' ? (
+          panel
         ) : activeTab === 'enhance' ? (
           qualityPanel
         ) : activeTab === 'share' ? (

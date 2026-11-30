@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clipAt, clipEnd, clipLength, duplicateClip, editPoints, freezeFrame, insertClip, layout, moveClip, nextEdit, previousEdit, removeClips, setSpeed, slipClip, sourceTime, splitAt, splitClip, timelineEnd, transitionPoints, trimEdge, trimToPlayhead } from '../src/lib/clips.ts'
+import { clipAt, clipEnd, clipLength, duplicateClip, editPoints, freezeFrame, insertClip, layout, moveClip, nextEdit, normaliseClips, previousEdit, removeClips, setSpeed, slipClip, sourceTime, splitAt, splitClip, timelineEnd, transitionPoints, trimEdge, trimToPlayhead } from '../src/lib/clips.ts'
 import type { Clip } from '../src/types/index.ts'
 
 const clip = (id: string, start: number, srcIn: number, srcOut: number, extra: Partial<Clip> = {}): Clip => ({
@@ -180,4 +180,21 @@ test('nudging a free clip moves it a little; with the magnet it only swaps when 
   assert.equal(free[0].start, 5.5)
   const mag = nudgeClip([clip('a', 0, 0, 2), clip('b', 2, 0, 2)], 'a', 0.1, true)
   assert.deepEqual(mag.map((c) => c.id), ['a', 'b'])
+})
+
+test('a clip from an older project gets every field the player reads, and nothing that is there is changed', () => {
+  // A saved project may be older than the clip format; the player reads volume and speed without checking, and a
+  // missing volume used to become NaN and throw on the <video> element.
+  const old = { id: 'a', kind: 'video', path: '/a.mp4', srcIn: 2, srcOut: 9, start: 0 } as unknown as Clip
+  const [c] = normaliseClips([old])
+  assert.equal(c.volume, 1)
+  assert.equal(c.speed, 1)
+  assert.equal(c.muted, false)
+  assert.equal(c.reverse, false)
+  assert.deepEqual([c.srcIn, c.srcOut, c.start], [2, 9, 0])
+  assert.equal(c.transform.scale, 1)
+  const kept = clip('b', 1, 0, 4, { volume: 0.3, speed: 2, muted: true })
+  const [same] = normaliseClips([kept])
+  assert.deepEqual([same.volume, same.speed, same.muted], [0.3, 2, true])
+  assert.deepEqual(normaliseClips(undefined), [])
 })

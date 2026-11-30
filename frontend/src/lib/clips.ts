@@ -1,4 +1,5 @@
 import type { Clip, ClipTransform, PictureOverlay, SpeedPoint } from '../types'
+import { DEFAULT_TRANSFORM } from '../types/index.ts'
 import { chunkAt, chunksOf, fitted, lengthOf, remapCurve, shiftKeys, splitKeys, stretchKeys } from './motion.ts'
 
 /**
@@ -18,6 +19,32 @@ export const clipId = () => `clip_${Date.now().toString(36)}_${(counter++).toStr
 
 /** How long a clip lasts on the timeline (a speed curve is taken into account). */
 export const clipLength = (c: Clip) => lengthOf(c)
+
+/**
+ * Give every clip the fields the player, the inspector and the export read, for clips that did not come from this
+ * session: a project saved by an older version, or a project the assistant handed over.
+ *
+ * Fields that are there are kept as they are; a missing or non-finite number falls back to a sane one (a clip with no
+ * `volume` used to make the sound level NaN, and `video.volume = NaN` throws and blanked the page).
+ */
+export const normaliseClips = (clips: Clip[] | undefined): Clip[] =>
+  (clips ?? []).map((c) => ({
+    ...c,
+    url: c.url || '',
+    name: c.name || '',
+    srcIn: Number.isFinite(c.srcIn) ? c.srcIn : 0,
+    srcOut: Number.isFinite(c.srcOut) ? c.srcOut : 0,
+    start: Number.isFinite(c.start) ? c.start : 0,
+    speed: Number.isFinite(c.speed) && c.speed > 0 ? c.speed : 1,
+    volume: Number.isFinite(c.volume) ? c.volume : 1,
+    muted: c.muted === true,
+    reverse: c.reverse === true,
+    fadeIn: Number.isFinite(c.fadeIn) ? c.fadeIn : 0,
+    fadeOut: Number.isFinite(c.fadeOut) ? c.fadeOut : 0,
+    lookStrength: Number.isFinite(c.lookStrength) ? c.lookStrength : 1,
+    filters: c.filters ?? {},
+    transform: { ...DEFAULT_TRANSFORM, ...(c.transform || {}) },
+  }))
 
 /** 0 is the main track; 1 and up are video tracks stacked above it. */
 export const trackOf = (c: Clip) => c.track ?? 0
@@ -510,4 +537,35 @@ export function overlayToClip(o: PictureOverlay, frame: { w: number; h: number }
     transform: { x: o.x, y: o.y, scale: o.scale / Math.max(1, fit.w), rotation: o.rotation ?? 0, hflip: !!o.hflip, vflip: false, opacity: o.opacity },
     filters: {}, look: 'none', lookStrength: 1,
   }
+}
+
+/**
+ * Cut the timeline down to one source window: keep `start..end` of the file and drop everything outside it.
+ *
+ * The agent describes a cut as a kept part of the file (`trimStart`/`trimEnd`) while the editor draws clips, so a
+ * "cut everything after ten seconds" answer is applied here: main-track clips of that file are shortened or dropped,
+ * the rest of the main track closes up, and layer clips move left by however much was taken off the front. Clips of
+ * other files are left alone.
+ *
+ * Returns the clips, whether anything was cut off the front (the caller shifts everything else by it), and how much.
+ */
+export function trimToWindow(clips: Clip[], path: string, start: number, end: number): { clips: Clip[]; head: number } {
+  const main = byStart(mainClips(clips))
+  const first = main.find((c) => c.path === path && c.kind === 'video')
+  if (!first) return { clips, head: 0 }
+  const head = Math.max(0, start - first.srcIn)
+  const kept: Clip[] = []
+  for (const c of main) {
+    if (c.path !== path || c.kind !== 'video') {
+      kept.push(c)
+      continue
+    }
+    const a = Math.max(c.srcIn, start)
+    const b = Math.min(c.srcOut, end)
+    if (b - a < MIN_CLIP) continue
+    kept.push({ ...c, srcIn: a, srcOut: b })
+  }
+  if (kept.length === 0) return { clips, head: 0 }
+  const layers = layerClips(clips).map((c) => ({ ...c, start: Math.max(0, c.start - head) }))
+  return { clips: [...place(kept), ...layers], head }
 }

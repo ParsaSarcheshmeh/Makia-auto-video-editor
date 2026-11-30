@@ -20,6 +20,7 @@ import {
   Clapperboard,
   Zap,
   Save,
+  MessageSquareText,
 } from 'lucide-react'
 import type { StudioTab, VideoMetadata } from '../types'
 import { BrandMark, Wordmark } from './Brand'
@@ -27,6 +28,7 @@ import { LookPicker } from './LookPicker'
 
 export const STUDIO_TABS: { id: StudioTab; label: string; Icon: typeof Sparkles }[] = [
   { id: 'auto', label: 'Auto Edit', Icon: Zap },
+  { id: 'agent', label: 'Assistant', Icon: MessageSquareText },
   { id: 'review', label: 'Review', Icon: ClipboardCheck },
   { id: 'studio', label: 'Studio', Icon: Clapperboard },
   { id: 'editor', label: 'Subtitles', Icon: Sparkles },
@@ -119,6 +121,7 @@ export const Header: React.FC<HeaderProps> = ({
             key={id}
             onClick={() => setActiveTab(id)}
             title={label}
+            aria-label={label}
             aria-current={activeTab === id ? 'page' : undefined}
             className={`relative px-2.5 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 shrink-0 ${
               activeTab === id ? 'tab-on' : 'text-ink-400 hover:text-ink-100 hover:bg-white/5'

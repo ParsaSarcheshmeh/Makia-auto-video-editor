@@ -26,7 +26,7 @@ interface Props {
 const copy = async (text: string) => ((await copyPlain(text)) ? toast.success('Copied') : toast.error('Could not copy'))
 const ISSUE_TONE: Record<string, 'amber' | 'rose'> = { dark: 'amber', overexposed: 'amber', blurry: 'rose', shaky: 'rose', cluttered: 'amber' }
 
-/** What is in this video? A vision model looks at frames and writes an editing brief. */
+/** Show the editing brief and the frame and audio samples that informed it. */
 export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, transcript, analysis, result, onResult, onSeek, onApplyLook, onMakeMusic, onMakeImage, onOpenModels }) => {
   const engine = useTaskLabel('vision')
   const job = useAiJob<VisionResult>()
@@ -40,6 +40,7 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
     if (res) onResult(res)
   }
   const b: AiBrief | null = result?.brief ?? null
+  const audio = result?.audio
 
   return (
     <div>
@@ -53,7 +54,7 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
         <input type="range" min={4} max={16} step={1} value={frames} onChange={(e) => setFrames(Number(e.target.value))} className="w-full accent-fuchsia-500" />
       </label>
       <button onClick={() => void run()} disabled={!videoPath || job.running || !engine.label} className="mt-2 w-full py-2 rounded-lg cta text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50">
-        <Eye className="w-4 h-4" /> <span className="whitespace-nowrap">Look at my video</span>{engine.label ? <span className="font-normal opacity-80 min-w-0 truncate">· {engine.label}</span> : null}
+        <Eye className="w-4 h-4" /> <span className="whitespace-nowrap">Analyze my video</span>{engine.label ? <span className="font-normal opacity-80 min-w-0 truncate">· {engine.label}</span> : null}
       </button>
       <JobStatus job={job} onDismiss={job.clearError} />
 
@@ -123,6 +124,21 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
               ))}
             </ul>
           </details>
+          {audio?.status === 'analyzed' && audio.samples.length > 0 && (
+            <details className="text-[11px]">
+              <summary className="cursor-pointer text-ink-400 hover:text-white">What the AI heard ({audio.samples.length} {audio.samples.length === 1 ? 'sample' : 'samples'})</summary>
+              <ul className="mt-2 space-y-1.5">
+                {audio.samples.map((sample) => (
+                  <li key={sample.start} className="flex items-start gap-2">
+                    <button onClick={() => onSeek(sample.start)} className="font-mono text-teal-300 hover:underline shrink-0 text-left">{fmtTime(sample.start)}–{fmtTime(sample.end)}</button>
+                    <span className="min-w-0 break-words text-ink-300" dir="auto">{sample.description}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {audio?.status === 'unavailable' && <p className="text-[11px] text-ink-400">Audio samples were unavailable for this analysis.</p>}
+          {audio?.status === 'unsupported' && <p className="text-[11px] text-ink-400">Select local LFM3-Omni in AI Models to include sound.</p>}
           <p className="text-[10px] text-ink-600">Written by {result.model}. A small model can misread a scene: treat this as a first draft.</p>
         </div>
       )}

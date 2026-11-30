@@ -33,8 +33,9 @@ export const FollowerVideo: React.FC<{
   useEffect(() => {
     const v = ref.current
     if (!v) return
-    v.muted = volume <= 0.001
-    v.volume = Math.min(1, Math.max(0, volume))
+    const level = Number.isFinite(volume) ? volume : 0
+    v.muted = level <= 0.001
+    v.volume = Math.min(1, Math.max(0, level))
   }, [volume])
   return <video ref={ref} src={src} muted playsInline preload="auto" className={className} style={style} />
 }

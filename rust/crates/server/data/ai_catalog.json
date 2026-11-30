@@ -251,7 +251,7 @@
   },
   {
    "id": "lfm3-omni-2b",
-   "name": "LFM3-Omni 2B (text, pictures, video)",
+   "name": "LFM3-Omni 2B (text, video, audio)",
    "runtime": "llama",
    "tasks": [
     "verify",
@@ -290,7 +290,10 @@
    "recommended": false,
    "license": "LFM 1.0",
    "family": "lfm",
-   "note": "Liquid AI's LFM3-Omni: 2B parameters that read text, pictures and video frames. Its projector also carries a speech encoder, which the studio does not send sound to yet. Needs llama.cpp b11960 or newer (the engine downloaded here is newer). It does not think before answering. Persian is not on its language list, so Persian proofreading prefers Gemma.",
+   "abilities": {
+    "audio": true
+   },
+   "note": "Liquid AI's LFM3-Omni reads text, pictures and audio. Analyze samples video frames and the original soundtrack to build an editing brief. Needs llama.cpp b11960 or newer. Persian proofreading prefers Gemma.",
    "files": [
     {
      "role": "model",

@@ -282,7 +282,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   }, [])
 
   // The sound level of the clip showing now (pictures, held frames and gaps are silent).
-  const clipGain = activeClip && activeClip.kind === 'video' && !activeClip.muted ? Math.min(4, activeClip.volume) : 0
+  // A clip from an older project may carry no level at all: NaN would reach the element and throw.
+  const clipLevel = activeClip && Number.isFinite(activeClip.volume) ? activeClip.volume : 1
+  const clipGain = activeClip && activeClip.kind === 'video' && !activeClip.muted ? Math.min(4, clipLevel) : 0
   useEffect(() => {
     const video = videoRef.current
     if (!video) return

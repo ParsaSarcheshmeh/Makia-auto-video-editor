@@ -14,14 +14,17 @@ HTTP + WebSocket path (including that guests cannot change providers).
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 BACKEND = Path(__file__).resolve().parent
 sys.path.insert(0, str(BACKEND))
@@ -627,11 +630,45 @@ def test_vision(clip: Path) -> None:
     res = vision.read_video(clip, 6.0, language="en", frame_count=4)
     b = res["brief"]
     assert len(res["frames"]) == 4 and res["frames"][0]["issues"] == ["dark"]
+    assert res["audio"] == {"status": "unsupported", "samples": []}
     assert b["music_style"] == "chill_lofi" and b["look"] == "none" and b["energy"] == 5      # invalid ids snapped to valid ones
     assert b["hashtags"] == ["ab", "c"] and [i["at"] for i in b["image_ideas"]] == [1.0]      # out-of-range idea dropped
     sent = [c for c in Fake.calls if c["path"].endswith("/chat/completions") and isinstance(c["body"]["messages"][-1]["content"], list)]
     assert sent and sent[-1]["body"]["messages"][-1]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
     store.delete_provider(prov["id"])
+
+
+def test_omni_vision(clip: Path) -> None:
+    from ai import llm, vision
+
+    entry = catalog.get("lfm3-omni-2b")
+    assert entry and catalog.hears(entry)
+    target = router.Target("vision", "local", entry["name"], model=entry["id"], entry=entry)
+    sample_end = 0.0
+
+    def answer(selected, system, user, *, images, audios, **kwargs):
+        nonlocal sample_end
+        assert selected is target
+        if audios:
+            with wave.open(io.BytesIO(audios[0])) as audio:
+                assert (audio.getnchannels(), audio.getframerate(), audio.getsampwidth()) == (1, 16000, 2)
+                sample_end = audio.getnframes() / audio.getframerate()
+            assert len(images) == 3 and f"0.0–{sample_end:.1f}s" in user
+            result = {"frames": [{"n": 1, "caption": "Color bars"}], "audio_description": "A steady tone"}
+        elif images:
+            result = {"frames": [{"n": 1, "caption": "Color bars"}]}
+        else:
+            assert f"0.0–{sample_end:.1f}s: A steady tone" in user
+            result = {"summary": "Color bars with a steady tone"}
+        return llm.Reply(json.dumps(result), target.meta())
+
+    with patch.object(router, "resolve", return_value=target), patch.object(llm, "_run", side_effect=answer):
+        result = vision.read_video(clip, 0, frame_count=4)
+    assert result["brief"]["strengths"] == result["brief"]["problems"] == []
+    assert result["audio"] == {
+        "status": "analyzed",
+        "samples": [{"start": 0.0, "end": round(sample_end, 2), "description": "A steady tone"}],
+    }
 
 
 def test_remote_transcribe(clip: Path) -> None:
@@ -1057,7 +1094,8 @@ def main() -> None:
     ]:
         fn()
         print("ok", name)
-    for name, fn in [("custom fx export", test_custom_fx_export), ("vision", test_vision), ("remote transcribe", test_remote_transcribe)]:
+    for name, fn in [("custom fx export", test_custom_fx_export), ("vision", test_vision),
+                     ("omni vision", test_omni_vision), ("remote transcribe", test_remote_transcribe)]:
         fn(clip)
         print("ok", name)
     test_live_api()

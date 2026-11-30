@@ -60,16 +60,19 @@ def complete(
     model_override: str = "",
     vision: bool = False,
     think: int = 0,
+    target: Optional[router.Target] = None,
 ) -> Reply:
-    """Ask the model routed for `task`. Raises router.NoRoute or a provider error. `think` = reasoning tokens allowed (0 = answer at once)."""
-    target = router.resolve(task, language)
+    """Ask the routed model. An explicit target pins the request to that model without provider fallback."""
+    selected = target or router.resolve(task, language)
     kwargs = dict(images=images, audios=audios, schema=schema, json_mode=json_mode, temperature=temperature,
                   max_tokens=max_tokens, model_override=model_override, vision=vision, think=think)
     try:
-        return _run(target, system, user, **kwargs)
+        return _run(selected, system, user, **kwargs)
     except (clients.ProviderCallError, runtimes.EngineError):
+        if target is not None:
+            raise
         fallback = router.fallback_target(task)
-        if fallback is None or fallback.label == target.label:
+        if fallback is None or fallback.label == selected.label:
             raise
         return _run(fallback, system, user, **kwargs)
 
@@ -122,5 +125,46 @@ def decide(task: str, state: str, question: str, options: List[str], *, language
     except (clients.ProviderCallError, runtimes.EngineError):
         fallback = router.fallback_target(task)
         if fallback is None or fallback.label == target.label:
+            raise
+        return run(fallback)
+
+
+def complete_tools(
+    task: str,
+    messages: List[Dict[str, Any]],
+    tools: List[Dict[str, Any]],
+    *,
+    tool_choice: Any = "auto",
+    language: Optional[str] = None,
+    temperature: float = 0.2,
+    max_tokens: int = 2048,
+    model_override: str = "",
+    vision: bool = False,
+    target: Optional[router.Target] = None,
+) -> clients.ChatTurn:
+    """One chat turn with function tools, routed like `complete`.
+
+    `messages` is the whole conversation so far (system first when there is one). Returns the `ChatTurn`:
+    `.text`, `.tool_calls`, `.finish_reason`, and `.meta` (which model answered). The fallback provider is used
+    when the first choice fails, exactly as in `complete`.
+    """
+    selected = target or router.resolve(task, language)
+
+    def run(t: router.Target) -> clients.ChatTurn:
+        with t.session(vision=vision) as conn:
+            model = model_override or (t.model if t.kind == "provider" else (t.entry or {}).get("id", "local"))
+            trace: List[str] = []
+            turn = clients.chat_tools(conn, model, messages, tools, tool_choice=tool_choice, temperature=temperature,
+                                      max_tokens=max_tokens, sampling=t.sampling, trace=trace)
+        turn.meta = {**t.meta(), **turn.meta, "reasoning": "\n".join(trace)}
+        return turn
+
+    try:
+        return run(selected)
+    except (clients.ProviderCallError, runtimes.EngineError):
+        if target is not None:
+            raise
+        fallback = router.fallback_target(task)
+        if fallback is None or fallback.label == selected.label:
             raise
         return run(fallback)

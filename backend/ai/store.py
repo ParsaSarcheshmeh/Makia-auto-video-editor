@@ -39,7 +39,8 @@ PROTOCOLS = ("openai", "acestep", "a1111")
 # Which tasks each protocol can serve. The UI uses this to offer only
 # compatible providers for a task, and the router refuses anything else.
 PROTOCOL_TASKS: Dict[str, tuple] = {
-    "openai": ("transcribe", "verify", "emphasis", "translate", "vision", "ideas", "effects", "image", "autoedit", "plan"),
+    "openai": ("transcribe", "verify", "emphasis", "translate", "vision", "ideas", "effects", "image", "autoedit", "plan",
+               "agent", "thumbtext"),
     "acestep": ("music",),
     "a1111": ("image",),
 }
@@ -48,6 +49,7 @@ PROTOCOL_TASKS: Dict[str, tuple] = {
 TASKS = (
     "transcribe", "verify", "emphasis", "translate",
     "music", "vision", "ideas", "effects", "image", "autoedit", "plan", "watch",
+    "agent", "thumbtext",
 )
 
 _lock = threading.RLock()

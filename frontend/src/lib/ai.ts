@@ -209,7 +209,8 @@ export const LANGUAGES: { code: string; name: string }[] = [
 
 const STAGES: Record<string, string> = {
   preparing: 'Getting ready', planning: 'Planning the music', rendering: 'Making the sound', verifying: 'Checking the text',
-  emphasis: 'Choosing words', translating: 'Translating', looking: 'Looking at the video', thinking: 'Writing the brief',
+  emphasis: 'Choosing words', translating: 'Translating', looking: 'Looking at the video',
+  listening: 'Listening to the audio', thinking: 'Writing the brief',
   painting: 'Painting', reading: 'Reading frames', upscaling: 'AI upscaling', interpolating: 'Adding frames',
   stabilizing: 'Steadying the shot', enhancing: 'Correcting the picture', encoding: 'Saving', done: 'Done',
 }
@@ -273,6 +274,10 @@ export interface VisionFrame {
 export interface VisionResult {
   brief: AiBrief
   frames: VisionFrame[]
+  audio?: {
+    status: 'analyzed' | 'unavailable' | 'unsupported'
+    samples: { start: number; end: number; description: string }[]
+  }
   model: string | null
   warning: string
 }

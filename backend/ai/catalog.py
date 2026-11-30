@@ -148,13 +148,12 @@ CATALOG: List[Dict[str, Any]] = [
         "llama": {"ctx": 16384, "think": True},
     },
     {
-        "id": "lfm3-omni-2b", "name": "LFM3-Omni 2B (text, pictures, video)", "runtime": "llama",
+        "id": "lfm3-omni-2b", "name": "LFM3-Omni 2B (text, video, audio)", "runtime": "llama",
         "tasks": ["verify", "emphasis", "ideas", "effects", "vision", "translate"], "size_gb": 2.36,
         "languages": _LFM3_LANGS, "recommended": False, "license": "LFM 1.0", "family": "lfm",
-        "note": "Liquid AI's LFM3-Omni: 2B parameters that read text, pictures and video frames. Its projector also carries a "
-                "speech encoder, which the studio does not send sound to yet. Needs llama.cpp b11960 or newer (the engine "
-                "downloaded here is newer). It does not think before answering. Persian is not on its language list, so "
-                "Persian proofreading prefers Gemma.",
+        "abilities": {"audio": True},
+        "note": "Liquid AI's LFM3-Omni reads text, pictures and audio. Analyze samples video frames and the original soundtrack "
+                "to build an editing brief. Needs llama.cpp b11960 or newer. Persian proofreading prefers Gemma.",
         "files": [
             _f("model", "llm/LFM3-Omni-2B-Q8_0.gguf", _hf("LiquidAI/LFM3-Omni-2B-GGUF", "LFM3-Omni-2B-Q8_0.gguf"), 1.85),
             _f("mmproj", "llm/mmproj-LFM3-Omni-2B-Q8_0.gguf", _hf("LiquidAI/LFM3-Omni-2B-GGUF", "mmproj-LFM3-Omni-2B-Q8_0.gguf"), 0.51),

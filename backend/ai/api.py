@@ -51,6 +51,8 @@ TASK_INFO: Dict[str, Dict[str, str]] = {
     "autoedit": {"label": "Auto Edit brain", "group": "Auto Edit", "hint": "Reads, corrects and writes the Persian (subtitles, chapter titles) and judges every picture. Needs a model that can see."},
     "watch": {"label": "Watching the video", "group": "Auto Edit", "hint": "Finds when something is seen in the footage (reaching for the camera, fixing clothes, looking away, showing an object), so Auto Edit can trim it, flag it or keep pictures off it. TimeLens2 2B does this; it sees frames, not sound."},
     "plan": {"label": "Auto Edit planner", "group": "Auto Edit", "hint": "Thinks through the edit: where pictures and zooms go and how long each stays. Qwen3.5 4B (it reasons before it answers) does this; Gemma plans when it is not installed."},
+    "agent": {"label": "Chat editing agent", "group": "Chat", "hint": "Edits the open project from a conversation: zooms, trim, pictures, titles, captions, music. It calls editing tools and checks every change, so it needs a model that supports tool calls and sees pictures."},
+    "thumbtext": {"label": "Thumbnail wording", "group": "Create", "hint": "Writes the short, punchy words that go on a thumbnail and the title that goes with it."},
 }
 
 _gateway_fails: Dict[str, List[float]] = {}
