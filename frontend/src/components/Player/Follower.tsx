@@ -20,13 +20,16 @@ export const FollowerVideo: React.FC<{
   useEffect(() => {
     const v = ref.current
     if (!v) return
-    v.playbackRate = Math.max(0.0625, Math.min(16, rate))
+    // A rate or a time from a project made elsewhere can be NaN, and both setters throw on it.
+    const safeRate = Number.isFinite(rate) ? Math.max(0.0625, Math.min(16, rate)) : 1
+    const at = Number.isFinite(time) ? Math.max(0, time) : 0
+    v.playbackRate = safeRate
     if (reverse) {
       if (!v.paused) v.pause()
-      if (Math.abs(v.currentTime - time) > 0.04) v.currentTime = Math.max(0, time)
+      if (Math.abs(v.currentTime - at) > 0.04) v.currentTime = at
       return
     }
-    if (Math.abs(v.currentTime - time) > 0.3) v.currentTime = Math.max(0, time)
+    if (Math.abs(v.currentTime - at) > 0.3) v.currentTime = at
     if (playing && v.paused) void v.play().catch(() => undefined)
     if (!playing && !v.paused) v.pause()
   }, [time, playing, rate, reverse])

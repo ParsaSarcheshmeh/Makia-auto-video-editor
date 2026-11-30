@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AlertTriangle, Check, CornerDownLeft, Loader2, MessageSquareText, Send, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react'
 import { Badge, Card, inputCls } from '../AI/aiUi'
 import { toast } from '../../lib/toast'
@@ -57,11 +57,14 @@ const Verdict: React.FC<{ turn: AgentTurn }> = ({ turn }) => {
 
 /** Do these two projects describe the same document? Cheap enough for a handful of turns, and exact. */
 
-const Row: React.FC<{ line: ChatLine; project: Record<string, unknown> | null; applied: string[]; askedAbout: Record<string, string>; onApply: () => void; onDrop: () => void; onUndoApply: () => void }> = ({ line, project, applied, askedAbout, onApply, onDrop, onUndoApply }) => {
+const Row: React.FC<{ line: ChatLine; print: string; applied: Record<string, string>; askedAbout: Record<string, string>; onApply: () => void; onDrop: () => void; onUndoApply: () => void }> = ({ line, print, applied, askedAbout, onApply, onDrop, onUndoApply }) => {
   const turn = line.turn
+  // "In the project" means the project is exactly what that answer left behind: an undo anywhere in the studio takes
+  // the mark away by itself, and the Undo button only ever appears while it is really this answer that is in there.
+  const inProject = Boolean(turn) && applied[turn!.id] !== undefined && applied[turn!.id] === print
   // Compared with what the project was when the question was asked: the answer itself is expected to change it.
   const asked = turn ? askedAbout[turn.id] : undefined
-  const stale = Boolean(turn) && !applied.includes(turn!.id) && Boolean(asked) && asked !== projectPrint(project)
+  const stale = Boolean(turn) && !inProject && asked !== print
   return (
     <div className={line.role === 'user' ? 'flex justify-end' : ''}>
       <div className={`max-w-[92%] min-w-0 rounded-xl px-3 py-2 ${line.role === 'user' ? 'bg-signal-500/15 border border-signal-500/30' : 'bg-ink-900/60 border border-ink-800'}`}>
@@ -71,7 +74,7 @@ const Row: React.FC<{ line: ChatLine; project: Record<string, unknown> | null; a
             {turn.ops.length > 0 && <ul className="mt-2 space-y-1">{turn.ops.map((op, i) => <OpRow key={i} op={op} />)}</ul>}
             <Verdict turn={turn} />
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {applied.includes(turn.id) ? (
+              {inProject ? (
                 <>
                   <Badge tone="emerald"><Check className="w-3 h-3 mr-0.5" /> Applied</Badge>
                   <button type="button" onClick={onUndoApply}
@@ -91,7 +94,7 @@ const Row: React.FC<{ line: ChatLine; project: Record<string, unknown> | null; a
               </button>
               <span className="ml-auto font-mono text-[10px] text-ink-500">{turn.model} · {turn.seconds.toFixed(1)} s</span>
             </div>
-            {stale && !applied.includes(turn.id) && (
+            {stale && (
               <div className="mt-1.5 flex items-start gap-1.5 text-[10px] text-amber-300">
                 <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
                 The project changed while this answer was being made, so applying it also undoes those changes.
@@ -106,6 +109,9 @@ const Row: React.FC<{ line: ChatLine; project: Record<string, unknown> | null; a
 
 export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApply, onUndo, onOpenModels }) => {
   const state = useSyncExternalStore(chatStore.subscribe, chatStore.get, chatStore.get)
+  // One print per project change instead of one per row per render: a long transcript is a lot of JSON otherwise.
+  const print = useMemo(() => projectPrint(project), [project])
+  const [pinning, setPinning] = useState<string | null>(null)
   const [text, setText] = useState(state.draft)
   const [withFrame, setWithFrame] = useState(false)
   const [health, setHealth] = useState<AgentHealth | null>(null)
@@ -123,6 +129,11 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
   }, [])
 
   useEffect(() => { void check() }, [check])
+  useEffect(() => {
+    if (!pinning) return
+    chatStore.markApplied(pinning, print)
+    setPinning(null)
+  }, [pinning, print])
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }) }, [state.lines, state.busy])
   // A failure hands the typed words back, and a busy turn may have cleared the box: follow the store.
   useEffect(() => { setText((old) => (old === state.draft ? old : state.draft)) }, [state.draft])
@@ -161,7 +172,9 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
   const apply = (turn: AgentTurn) => {
     try {
       onApply(turn.after)
-      chatStore.markApplied(turn.id)
+      // The print is taken after the studio has the new project (the effect below), not from the answer: applying a cut
+      // rewrites the clips, so the answer's own print would not match what the studio ends up holding.
+      setPinning(turn.id)
       toast.success('Applied. Undo puts the project back.')
     } catch (err) {
       toast.error(`Could not apply: ${err instanceof Error ? err.message : err}`)
@@ -223,10 +236,10 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
           </div>
         )}
         {state.lines.map((line, k) => (
-          <Row key={k} line={line} project={project} applied={state.applied} askedAbout={state.askedAbout}
+          <Row key={k} line={line} print={print} applied={state.applied} askedAbout={state.askedAbout}
             onApply={() => line.turn && apply(line.turn)}
             onDrop={() => void chatStore.drop(line.turn?.id ?? '')}
-            onUndoApply={() => { if (line.turn) chatStore.unmarkApplied(line.turn.id); onUndo() }} />
+            onUndoApply={onUndo} />
         ))}
         {state.busy && (
           <div className="flex items-center gap-2 text-[11px] text-ink-400" aria-live="polite">

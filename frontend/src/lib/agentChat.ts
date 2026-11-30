@@ -20,8 +20,12 @@ export interface ChatLine {
 export interface ChatState {
   lines: ChatLine[]
   busy: boolean
-  /** The turn ids that are already in the project, so Apply does not push the same answer twice. */
-  applied: string[]
+  /**
+   * The answers that are in the project right now: turn id → what the project looked like when it went in. The panel
+   * compares that print with the live project, so an undo elsewhere in the studio takes the "Applied" mark away by
+   * itself instead of leaving a button that would undo the wrong step.
+   */
+  applied: Record<string, string>
   /** The composer's text, kept so a failure does not eat what was typed. */
   draft: string
   /** What the project looked like when each question was asked, so an answer can tell whether it is still about it. */
@@ -29,13 +33,14 @@ export interface ChatState {
 }
 
 /**
- * One line that stands for everything the assistant can change. Two projects print the same exactly when the answer
- * made from one still fits the other, which is what "the project changed while this answer was being made" means.
+ * One line that stands for everything the assistant can change — the subtitle style included, because an answer may
+ * carry one and applying it replaces whatever the user picked in the meantime. Two projects print the same exactly
+ * when an answer made from one still fits the other.
  */
 export const projectPrint = (p: Record<string, unknown> | null) =>
-  p ? JSON.stringify([p.captions, p.overlays, p.texts, p.tracks, p.edit]) : ''
+  p ? JSON.stringify([p.captions, p.overlays, p.texts, p.tracks, p.edit, p.preset]) : ''
 
-let state: ChatState = { lines: [], busy: false, applied: [], draft: '', askedAbout: {} }
+let state: ChatState = { lines: [], busy: false, applied: {}, draft: '', askedAbout: {} }
 let controller: AbortController | null = null
 const listeners = new Set<() => void>()
 
@@ -51,10 +56,9 @@ export const chatStore = {
     return () => listeners.delete(fn)
   },
   setDraft: (draft: string) => write({ draft }),
-  markApplied: (turnId: string) => write({ applied: [...state.applied, turnId] }),
-  /** Drop the "already applied" mark, e.g. after Undo put the project back. */
-  unmarkApplied: (turnId: string) => write({ applied: state.applied.filter((id) => id !== turnId) }),
-  clear: () => write({ lines: [], applied: [], askedAbout: {} }),
+  /** Remember an answer as in the project, with the print of the project right after it went in. */
+  markApplied: (turnId: string, print: string) => write({ applied: { ...state.applied, [turnId]: print } }),
+  clear: () => write({ lines: [], applied: {}, askedAbout: {} }),
 
   /** Ask the agent for one turn. Resolves when the answer is written, or the request failed or was cancelled. */
   async send(body: Parameters<typeof chatAgent>[0]): Promise<void> {
@@ -95,7 +99,9 @@ export const chatStore = {
       /* the turn is only a cache entry: a failure to delete it must not block the page */
     }
     const askedAbout = { ...state.askedAbout }
+    const applied = { ...state.applied }
     delete askedAbout[turnId]
-    write({ lines: state.lines.filter((l) => l.turn?.id !== turnId), askedAbout })
+    delete applied[turnId]
+    write({ lines: state.lines.filter((l) => l.turn?.id !== turnId), askedAbout, applied })
   },
 }

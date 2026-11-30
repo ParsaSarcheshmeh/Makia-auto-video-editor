@@ -42,6 +42,7 @@ import { StudioInspector } from './components/Studio/StudioInspector'
 import type { PictureBatch, StudioCtx } from './components/Studio/types'
 import { addedWords, duplicate as duplicateCaption, handEdits, retime, snapshotOf, subtitleEdits, withWordTimes } from './lib/captions'
 import type { CaptionSnapshot } from './lib/captions'
+import { normaliseTracks } from './lib/audio'
 import { byStart, clipAt, clipEnd, clipLength, duplicateClip, editPoints, freeTrack, freezeFrame, insertClip, keepRange, mainClips, nextEdit, normaliseClips, nudgeClip, pasteClips, previousEdit, removeClips, removeRange, sourceTime, splitAt, timelineEnd, trackOf, trimToPlayhead, trimToWindow } from './lib/clips'
 import { clipFromMedia, describeMedia, importFile } from './lib/media'
 import { createDraft, getDraft, updateDraft } from './lib/drafts'
@@ -639,7 +640,7 @@ export function App() {
             captions: withWords(saved.captions),
             overlays: saved.overlays ?? [],
             texts: saved.texts ?? [],
-            tracks: (saved.tracks ?? []).map((t) => ({ ...t, fx: { ...DEFAULT_AUDIO_FX, ...(t.fx || {}) } })),
+            tracks: normaliseTracks(saved.tracks),
             edit: mergeEdit(saved.edit ?? {}),
           })
           if (saved.captions?.length) setActiveCaptionId(saved.captions[0].id)
@@ -1086,7 +1087,7 @@ export function App() {
       captions: withWords(p.captions),
       overlays: p.overlays ?? [],
       texts: p.texts ?? [],
-      tracks: (p.tracks ?? []).map((t) => ({ ...t, fx: { ...DEFAULT_AUDIO_FX, ...(t.fx || {}) } })),
+      tracks: normaliseTracks(p.tracks),
       edit: mergeEdit(p.edit ?? {}),
     })
     setVision(p.vision ?? null)
@@ -1137,7 +1138,7 @@ export function App() {
       captions: withWords(p.captions ?? []).map(retime).filter(keep),
       overlays: (p.overlays ?? []).map(retime).filter(keep),
       texts: (p.texts ?? []).map(retime).filter(keep),
-      tracks: (p.tracks ?? []).map((t) => ({ ...t, fx: { ...DEFAULT_AUDIO_FX, ...(t.fx || {}) }, start: moved(t.start ?? 0) })),
+      tracks: normaliseTracks(p.tracks).map((t) => ({ ...t, start: moved(t.start) })),
       edit: { ...edit, clips: cut.clips, zooms: edit.zooms.map(retime).filter(keep) },
     }))
     if (p.preset) setSelectedPreset(p.preset)
@@ -1686,7 +1687,7 @@ export function App() {
             captions: project.captions || [],
             overlays: project.overlays || [],
             texts: project.texts || [],
-            tracks: (project.tracks || []).map((t) => ({ ...t, fx: { ...DEFAULT_AUDIO_FX, ...(t.fx || {}) } })),
+            tracks: normaliseTracks(project.tracks),
             edit: mergeEdit(project.edit || {}),
           },
           file,

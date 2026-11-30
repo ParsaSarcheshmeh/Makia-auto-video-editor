@@ -76,15 +76,18 @@ export function useTrackPlayback(
           if (!el.paused) el.pause()
           continue
         }
-        let fileTime = pos * t.speed
+        // Levels and times come from a saved project as well, so they are checked before they reach the element: a NaN
+        // here throws on `el.volume` / `el.currentTime` and takes the whole page down with it.
+        const speed = Number.isFinite(t.speed) && t.speed > 0 ? t.speed : 1
+        let fileTime = pos * speed
         if (t.loop && usable > 0.1) fileTime %= usable
-        fileTime += t.trimIn
-        let gain = Math.min(1, t.volume)
+        fileTime += Number.isFinite(t.trimIn) ? t.trimIn : 0
+        let gain = Number.isFinite(t.volume) ? Math.min(1, t.volume) : 1
         if (t.fadeIn > 0) gain *= Math.min(1, pos / t.fadeIn)
         if (t.fadeOut > 0 && Number.isFinite(length)) gain *= Math.min(1, Math.max(0, (length - pos) / t.fadeOut))
         el.volume = Math.max(0, Math.min(1, gain))
-        if (Math.abs(el.playbackRate - t.speed) > 0.001) el.playbackRate = t.speed
-        if (Math.abs(el.currentTime - fileTime) > 0.25) el.currentTime = fileTime
+        if (Math.abs(el.playbackRate - speed) > 0.001) el.playbackRate = speed
+        if (Number.isFinite(fileTime) && Math.abs(el.currentTime - fileTime) > 0.25) el.currentTime = fileTime
         if (el.paused) void el.play().catch(() => undefined)
       }
     }
