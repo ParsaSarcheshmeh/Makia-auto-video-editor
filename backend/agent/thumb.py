@@ -1,4 +1,4 @@
-"""Covers for an episode: a 1600x1000 picture made of words, not a frame grabbed from the video.
+"""Covers for a video: a 1600x1000 picture made of words, not a frame grabbed from the video.
 
 A cover is a soft two-tone background in the brand palette, a headline in the display serif, a short kicker above
 it and the brand mark below — the same 1600x1000 shape and fonts the website's covers use.
@@ -64,7 +64,7 @@ def _clean(text: Any) -> str:
 def _wrap(text: Any, per_line: int = 16) -> str:
     """Break a long headline at a word boundary into at most two lines, joined by ASS's line break (\\\\N).
 
-    Example: "چرا صبحها خسته از خواب بیدار میشویم" becomes two centred lines instead of one that runs off the
+    Example: "چرا لپ‌تاپ وسط رندر هنگ می‌کند" becomes two centred lines instead of one that runs off the
     frame. A headline that needs a third line keeps the first two: the size limits in `plan()` are what normally
     stop that from happening.
     """
@@ -166,9 +166,9 @@ PLAN_SCHEMA = {
 }
 
 _PLAN_SYSTEM = (
-    "You write short Persian cover text for an episode. "
+    "You write short Persian cover text for a tech video. "
     "headline: at most 26 Persian characters, the hook, no full stop, no quotes. "
-    "kicker: at most 40 characters, a topic label like «درس تازه · خواب». accent: 'anar' (warm) or 'ink' (cool). "
+    "kicker: at most 40 characters, a topic label like «تست سخت‌افزار · رندر». accent: 'anar' (warm) or 'ink' (cool). "
     "No emojis, no numbering, no explanation.\n"
     'Answer with ONLY this JSON and nothing else: {"plans": [{"headline": "...", "kicker": "...", "accent": "anar"}]}'
 )

@@ -1,15 +1,15 @@
-"""How a picture editor chooses pictures for a talking-head lesson: the craft the director's models are taught.
+"""How a picture editor chooses pictures for a talking-head tech video: the craft the director's models are taught.
 
-These rules were written after reading three finished lessons line by line (sour foods, salty foods, salty foods against
-sour ones) beside the pictures the model had chosen for them and what the user then deleted. What was wrong with those
-pictures, in the order it hurt:
+These rules were written after reading three finished videos line by line (a graphics card review, a laptop that freezes
+under load, an SSD upgrade) beside the pictures the model had chosen for them and what the user then deleted. What was
+wrong with those pictures, in the order it hurt:
 
-* vague subjects: "salty food" drawn as one brown lump on a white page; nobody can tell what it is;
-* ideas drawn as things: "harmful substance", "penetration", "moisture loss", "food removal";
-* pictures on the wrong line: "sour foods" six seconds before the word, hung on a general word («غذاهایی») of another sentence;
-* things nobody said: kidneys in a sentence about nutritional value;
-* the moments that mattered left bare: the symptom a viewer recognises (heartburn), the people named (children), the next
-  video's subject.
+* vague subjects: "the hardware" drawn as one grey box on a white page; nobody can tell what it is;
+* ideas drawn as things: "performance", "efficiency", "thermal throttling", "compatibility";
+* pictures on the wrong line: "the fan" six seconds before the word, hung on a general word («دستگاه») of another sentence;
+* things nobody said: a server rack in a sentence about SSD speed;
+* the moments that mattered left bare: the error on screen a viewer recognises (a red line in a terminal), the people
+  named (beginners, editors), the next video's subject.
 
 `WHAT` says what earns a picture, `NAMING` how exact its subject must be, `LOOK` how the image prompt is written and
 `EXAMPLES` shows the three lessons as they should have been done. director.py puts them into the planner's and the second
@@ -23,55 +23,54 @@ from __future__ import annotations
 
 SINCE = 1791295785.0
 
-WHAT = """WHAT EARNS A PICTURE (in this order; a lesson of one minute has 6 to 9)
-a. The subject of the video the first time it is named, in the first sentence: the viewer must see what the talk is about before the hook is over.
-b. Every organ or part of the body that is named (stomach, digestive system, nerves, liver, arteries): the viewer cannot see inside.
-c. Every symptom or bodily effect a person can be SEEN having (heartburn, thirst, no appetite, feeling full, a headache): show a person having it,
-   as hands and a body without a face. This is the picture viewers recognise themselves in; never skip it for one more food.
-d. Every other food, drink or taste named beside the subject (sweet things after salty ones, fatty foods, water), and the subject of the NEXT video
-   when the presenter announces it at the end.
-e. People who are named (children, the elderly, athletes) doing the thing the sentence says.
-f. An amount or a way of doing, when hands can show it: "a little" is a pinch of salt between two fingers over a plate.
-NEVER a picture for a quality or a process nobody can see: warming, drying, moisture, temperament, property, nutritional value, benefit, harm,
-penetration, prevention, removal, stimulation, balance, importance. When a sentence is only about such a word, it gets no picture.
+WHAT = """WHAT EARNS A PICTURE (in this order; a video of one minute has 6 to 9)
+a. The subject of the video the first time it is named, in the first sentence: the viewer must see the machine or the app the talk is about before the hook is over.
+b. Every part of it that is named and cannot be seen from outside (die, heat pipes, controller, battery cells, the slot on the board): show it in a clean diagram or with the cover off.
+c. Every state or result a person can be SEEN looking at (a cursor that lags, a red error line in a terminal, a benchmark chart, a fan spinning up, a screen going dark): show the screen or the machine showing it, never a symbol for it.
+d. Every other device, part, cable or setting named beside the subject (the power brick, the thermal paste, the second monitor), and the subject of the NEXT video when the presenter announces it at the end.
+e. People who are named (beginners, editors, gamers) doing the thing the sentence says: hands plugging a cable in, unscrewing a back cover, typing.
+f. An amount or a way of doing, when hands can show it: "a little" is a short line of thermal paste between two fingers over the chip.
+NEVER a picture for a quality or a process nobody can see: speed, performance, efficiency, compatibility, value, quality, balance, improvement,
+throttling as a word, heating up as a word. When a sentence is only about such a word, it gets no picture.
 NEVER a thing the sentence does not say. Read the line again: if the word for your picture is not in it, there is no picture."""
 
 NAMING = """NAMING THE SUBJECT
-- `keyword` is the Persian word that NAMES what the picture shows («ترش» for sour foods, «معده» for the stomach), never a general word beside it
-  («غذا», «بدن», «مواد», «چیز»). The picture appears when that word is said, so a keyword from another line puts the picture at the wrong second.
-- `concept` names real, typical examples, not the category. A category cannot be drawn: "salty food" comes out as a lump. Say what is on the table,
-  from the kitchen of the narration's country:
-    salty foods  -> "pickled cucumbers, olives and salted nuts"        sour foods -> "lemons, sour cherries and green plums"
-    sweet foods  -> "dates, honey and Persian sweets"                  fatty foods -> "butter, oil and walnuts"
-    different tastes -> "four bowls: lemon slices, dates, olives, walnuts"
-  An organ is named exactly ("human stomach", "liver and gallbladder", "artery narrowed by plaque"); an effect by what is seen
-  ("hand on a burning chest", "hand pushing a full plate away", "hand reaching for a glass of water")."""
+- `keyword` is the Persian word that NAMES what the picture shows («فن» for the fan, «گرافیک» for the card), never a general word beside it
+  («دستگاه», «سیستم», «قطعه», «چیز»). The picture appears when that word is said, so a keyword from another line puts the picture at the wrong second.
+- `concept` names real, typical things, not the category. A category cannot be drawn: "the hardware" comes out as a grey box. Say what is on the desk,
+  the way a shop or a teardown shows it:
+    a laptop      -> "a thin laptop, lid open, keyboard backlit"       a graphics card -> "a graphics card, three fans on a metal heatsink"
+    a terminal    -> "a black terminal window, one red error line"    a benchmark     -> "a bar chart on a monitor, two tall bars"
+    an SSD        -> "an M.2 SSD held between two fingers"            a motherboard   -> "a motherboard, the M.2 slot empty and lit"
+  A part is named exactly ("the fan and heat pipes under the back cover", "an M.2 SSD in its slot on the board"); a state by what is seen
+  ("a frozen window with a spinning cursor", "a red error line under a command", "a temperature readout at 95 degrees")."""
 
 LOOK = """THE IMAGE PROMPT (English, 25 to 45 words)
-- Foods and things: two to four named items together, FILLING the frame, on a wooden table or in simple bowls, seen from slightly above, soft daylight.
+- Devices and parts: two to four named items or one part, FILLING the frame, on a dark desk or held by hands, seen from slightly above, cool soft light.
   Never one small object alone on an empty page.
-- Organs: one clean medical illustration, large and centred, on a soft plain background, correct shape and colour.
-- People and effects: hands and a body from the shoulders down or seen from behind, doing one clear thing with one object; no face. People are
+- Screens: the screen is the picture, straight on, the interface or the chart large enough to read as a shape; no readable text invented.
+- People: hands and a body from the shoulders down or seen from behind, doing one clear thing with one object; no face. People are
   fully and modestly dressed (long sleeves, loose clothes): never bare skin beyond the hands.
 - Say what is IN the picture, item by item. Never write the abstract word, never "representing", "concept of", "showing that", "symbol".
 - No text, no letters, no numbers, no faces."""
 
-EXAMPLES = """HOW THREE REAL LESSONS SHOULD BE DONE
-Lesson "sour foods" (84 s):
-  «طعم‌های مختلف» different tastes -> four bowls: lemon slices, dates, olives, walnuts (a) | «دستگاه گوارش» -> digestive system (b)
-  «طعم ترش … شروع می‌کنم» -> lemons, sour cherries and green plums, LONG: the subject arrives (a) | «کودکان» -> children's hands holding sour fruit leather (e)
-  «تجمع چربی» -> a bathroom scale and a measuring tape on a wooden floor (c) | «صفرا» bile -> liver and gallbladder (b) | «فشار خون» -> a blood pressure cuff on an arm (c)
-  «گرفتگی عروق» -> an artery narrowed by plaque (b) | «غذاهای شیرین» -> dates, honey and Persian sweets (d)
-  No picture: «طبع سرد» cold temperament, «نفوذ» penetration, «خاصیت» properties, «مخرب» harmful.
-Lesson "salty foods" (68 s):
-  «غذاهای شور» first line -> pickled cucumbers, olives and salted nuts (a) | «طعم شور» -> a wooden bowl of coarse salt with a spoon (d)
-  «طعم‌های شیرین» -> dates and honey, flash (d) | «اشتها آور» -> a hand with a spoon reaching into a full plate (c) | «دستگاه گوارش» -> digestive system (b)
-  «سیری کاذب» false fullness -> a hand pushing a full plate away (c) | «عفونت» infection -> bacteria seen under a magnifying glass (b)
-  No picture: «گرم کننده و خشک کننده» warming and drying, «رطوبات اضافی» excess moisture, «غذاییت» nutritional value. Nobody said kidneys: no kidneys.
-Lesson "salty against sour" (48 s):
-  «غذاهای شور» -> pickled cucumbers, olives and salted nuts (a) | «دستگاه عصبی» -> brain and nerves (b) | «سوزش معده» -> hand on a burning chest (c)
-  «دستگاه هاضمه» -> digestive system (b) | «شیرینی» -> Persian sweets and pastries (d) | «مقدار کم» -> a pinch of salt between two fingers over a plate (f)
-  «غذاهای چرب … ویدیو بعدی» -> butter, oil and walnuts: the next video's subject (d)"""
+EXAMPLES = """HOW THREE REAL VIDEOS SHOULD BE DONE
+Video "graphics card" (72 s):
+  «کارت گرافیک» first line -> a graphics card, three fans on a heatsink (a) | «دمای بالا» -> a temperature readout on a monitoring panel (c)
+  «فن‌ها … شروع می‌کنم» -> hands turning a fan on a card, LONG: the subject arrives (a) | «بنچمارک» -> a bar chart on a monitor, two tall bars (c)
+  «درایور» -> a settings window with a list of versions (c) | «توان» power draw -> a power supply cable going into the card (b)
+  «مانیتور بعدی» -> a monitor on a desk: the next video's subject (d)
+  No picture: «کارایی» performance, «ارزش خرید» value for money, «بهینه» optimized, «داغ شدن» heating up as a word.
+Video "freezes under load" (60 s):
+  «هنگ می‌کنه» first line -> a frozen window with a spinning cursor (c) | «رم» -> two RAM sticks standing on a dark desk (a)
+  «تسک منیجر» -> the task manager window, one row at 100 percent (c) | «فن» -> a laptop fan and heat pipes under the back cover (b)
+  «خمیر حرارتی» thermal paste -> a short line of paste on a chip between two fingers (f) | «اس اس دی» -> an M.2 SSD between two fingers (d)
+  No picture: «سرعت» speed, «کندی» slowness as a word, «مشکل» problem. Nobody said a server: no server.
+Video "SSD upgrade" (48 s):
+  «اس اس دی» -> an M.2 SSD held between two fingers (a) | «مادربرد» -> a motherboard, the M.2 slot empty and lit (b)
+  «کابل ساتا» -> a SATA cable being plugged into a drive (e) | «ویندوز» -> a plain blue setup screen, no readable text (c)
+  «مقدار کم» -> a short line of paste between two fingers over the chip (f)
+  «مانیتور … ویدیو بعدی» -> a monitor on a desk: the next video's subject (d)"""
 
 
 # ─────────────────────────────────────────────────────────────
@@ -92,11 +91,28 @@ _SMALL = {"with", "from", "into", "over", "under", "that", "this", "their", "som
           "table", "clean", "human", "illustration", "medical", "small", "large", "wooden", "full"}
 
 
-# How the things health lessons keep naming are shown. A model asked for "blood pressure" writes "blood pressure being regulated",
+# How the things videos keep naming are shown as something a painter can draw. A model asked for "blood pressure" writes "blood pressure being regulated",
 # which no one can paint; the editor shows the cuff. Each row: words that must ALL be in the concept (any order, as word
 # beginnings), then what is painted and whether it is a thing or somebody doing or feeling something. The first row that
 # fits wins, so the narrower rows come first.
 SHOWN_AS = (
+    # A tech video names these constantly and a model asked for "temperature" writes "temperature being regulated", which no one
+    # can paint; the editor shows the readout, the window or the part. Narrow keys only, so nothing else matches by accident.
+    (("temperature",), "a temperature readout on a monitoring panel", "object"),
+    (("benchmark",), "a bar chart on a monitor, two tall bars", "object"),
+    (("error",), "a red error line in a black terminal window", "object"),
+    (("crash",), "a frozen window with a spinning cursor", "object"),
+    (("frozen",), "a frozen window with a spinning cursor", "object"),
+    (("driver",), "a settings window listing installed versions", "object"),
+    (("graphics", "card"), "a graphics card, three fans on a metal heatsink", "object"),
+    (("gpu",), "a graphics card, three fans on a metal heatsink", "object"),
+    (("ssd",), "an M.2 SSD held between two fingers", "object"),
+    (("ram",), "two RAM sticks standing on a dark desk", "object"),
+    (("memory",), "two RAM sticks standing on a dark desk", "object"),
+    (("motherboard",), "a motherboard on a dark desk, one slot empty and lit", "object"),
+    (("fan",), "a laptop fan and heat pipes under the back cover", "object"),
+    (("cooler",), "a laptop fan and heat pipes under the back cover", "object"),
+    (("thermal", "paste"), "a short line of thermal paste on a chip between two fingers", "action"),
     (("blood", "pressure"), "a blood pressure cuff on an arm", "object"),
     (("heartburn",), "a hand on a burning chest", "action"),
     (("burning", "stomach"), "a hand on a burning chest", "action"),
@@ -132,16 +148,23 @@ _DESCRIBING = re.compile(r"\s*(?:\(|\bbeing\b|\bshowing\b|\brepresenting\b|\bto 
 # Words that make a concept a process or a quality (nobody can see it), and words that are only a category.
 _UNSEEN = {"gesture", "gesturing", "gratitude", "thanks", "thanking", "greeting", "waving", "smiling", "losing", "loss", "moisture", "processed", "processing", "removed", "removal", "removing", "relaxing", "regulated", "regulating", "regulation", "controlled",
            "compatible", "compatibility", "temperament", "penetration", "penetrating", "stimulation", "stimulating", "warming", "drying", "nutritional", "nutrition",
-           "accumulation", "absorption", "metabolism", "immunity", "energy", "toxins", "toxin", "function", "functions", "effect", "effects"}
+           "accumulation", "absorption", "metabolism", "immunity", "energy", "toxins", "toxin", "function", "functions", "effect", "effects",
+           # a tech video's own invisible words: the picture of "performance" is a bar chart at best, and a bar chart is only honest
+           # when the line is about a measurement
+           "performance", "efficiency", "speed", "throttling", "throttle", "optimized", "optimised", "optimization", "compatibility",
+           "benefit", "durability", "quality", "value", "latency", "bandwidth", "balance"}
 _SCREEN = {"button", "social", "follow", "subscribe", "screen", "website", "page", "logo", "comment", "notification", "app", "icon", "text", "word", "words", "letters"}
 _PEOPLE = {"children", "child", "kids", "kid"}
 _CATEGORY = {"fat", "fats", "portion", "portions", "typical", "small", "piece", "pieces", "common", "food", "foods", "item", "items", "variety", "various", "different", "thing", "things", "meal", "meals", "dish", "dishes", "something", "kind", "kinds",
-             "type", "types", "taste", "tastes", "collection", "assortment", "salty", "sour", "sweet", "fatty", "bitter", "spicy", "healthy", "unhealthy"}
+             "type", "types", "taste", "tastes", "collection", "assortment", "salty", "sour", "sweet", "fatty", "bitter", "spicy", "healthy", "unhealthy",
+             "hardware", "components", "gear", "device", "devices", "model", "models", "setup", "kit"}
 
 
 # What stands on the table for a taste named without an example (an Iranian kitchen: the narration is Persian).
 TYPICAL = (("salty", "pickled cucumbers, olives and salted nuts"), ("sour", "lemons, sour cherries and green plums"), ("sweet", "dates, honey and Persian sweets"),
-           ("fatty", "butter, olive oil and walnuts"), ("bitter", "dark coffee beans and bitter greens"), ("spicy", "red chili peppers and black pepper"))
+           ("fatty", "butter, olive oil and walnuts"), ("bitter", "dark coffee beans and bitter greens"), ("spicy", "red chili peppers and black pepper"),
+           ("hardware", "a graphics card, an SSD and a motherboard on a dark desk"), ("components", "a graphics card, an SSD and a motherboard on a dark desk"),
+           ("gear", "a mechanical keyboard, a mouse and a monitor on a desk"), ("device", "a thin laptop next to a phone on a dark desk"))
 
 
 def shown_as(concept: str, kind: str = "object") -> tuple:

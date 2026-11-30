@@ -494,7 +494,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
                 </label>
               </div>
               <Toggle label="Second opinion" hint={persian ? 'Shenava-Koochik writes the Persian text and Whisper listens too; where they disagree the AI model decides.' : 'A second listener is compared with the first; where they disagree the AI model decides.'} on={options.two_pass} onChange={(v) => set('two_pass', v)} />
-              <Toggle label="AI listens and votes on doubtful words" hint={persian ? 'Fixes things like «قضا» that should be «غذا» using the sound and the topic.' : 'Fixes words that were heard wrong (a sound-alike word that does not fit), using the sound and the topic.'} on={options.ai_correct} onChange={(v) => set('ai_correct', v)} />
+              <Toggle label="AI listens and votes on doubtful words" hint={persian ? 'کلمه‌هایی که اشتباه شنیده شدن رو با توجه به صدا و موضوع درست می‌کنه.' : 'Fixes words that were heard wrong (a sound-alike word that does not fit), using the sound and the topic.'} on={options.ai_correct} onChange={(v) => set('ai_correct', v)} />
               <Toggle label="AI re-listens to every sentence" hint="A second pair of ears on each few seconds of speech." on={options.listen_check} onChange={(v) => set('listen_check', v)} disabled={!options.ai_correct} />
               <Range label="Big highlighted words" value={Math.round(options.emphasis_density * 100)} min={10} max={80} step={5} unit="% of captions" onChange={(v) => set('emphasis_density', v / 100)} hint="Each highlighted caption gets one word drawn about 45% larger." />
               <div className="px-2">

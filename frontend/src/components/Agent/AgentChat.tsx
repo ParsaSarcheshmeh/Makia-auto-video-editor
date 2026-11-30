@@ -228,9 +228,9 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
           <div className="rounded-lg border border-ink-800 bg-ink-900/50 p-3 text-[11px] text-ink-400 leading-relaxed">
             <div className="text-ink-200 font-medium mb-1">Say what to change, in your own words.</div>
             <ul className="space-y-1">
-              <li>“add a zoom on the opening”</li>
-              <li>“more zooms, but keep it calm”</li>
-              <li>“cut everything after 7 minutes and take the music down”</li>
+              <li>“zoom in where he shows the benchmark”</li>
+              <li>“cut the slow intro and keep the demo”</li>
+              <li>“take the music down under the screen recording”</li>
             </ul>
             <div className="mt-2 text-ink-500">The reply is checked against the project before it is shown: a change it claims but the project does not show is marked.</div>
           </div>

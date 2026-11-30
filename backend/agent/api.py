@@ -268,7 +268,7 @@ def build_router(*, sync_broadcast: Callable, safe_task_id: Callable, resolve_me
         owner_only()
         brief = " ".join(str(body.brief or "").split())
         if not brief:
-            raise HTTPException(status_code=422, detail="Describe the episode first")
+            raise HTTPException(status_code=422, detail="Describe the video first")
         return {"brief": brief, "plans": thumb.plan(brief, count=body.count)}
 
     @api.get("/api/agent/site")

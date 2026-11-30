@@ -7,7 +7,7 @@ around them, what is already placed, how long the presenter has been alone, how 
 user showed in earlier reviews (taste.py). It answers in LINE NUMBERS and words, never seconds:
 
   * which line gets a picture and which Persian word triggers it (a picture is tied to ONE word),
-  * `concept`: what is in the picture, exact and typical, never a category (picture_craft.py holds this craft), `kind`: `object` (a named thing, an organ as a plain anatomical
+  * `concept`: what is in the picture, exact and typical, never a category (picture_craft.py holds this craft), `kind`: `object` (a named thing, a part as a plain diagram
     illustration) or `action` (someone eating, swallowing, drinking: hands or a faceless figure),
   * `stay`: flash 1.4 s / short 2.0 s / long 3.0 s after the word, so pictures leave before they lose relevance,
   * full screen or a card over the presenter, an image prompt, zooms on stressed sentences.
@@ -157,9 +157,9 @@ def lines_of(captions: List[Dict[str, Any]]) -> List[Line]:
 _GLOSS_SYSTEM = (
     "You translate Persian narration into plain English, line by line, for an editor who reads no Persian. The lines are fragments of continuous "
     "speech: a sentence often runs over several lines, so read the neighbouring lines for meaning, but write for each line only what THAT line says. "
-    "Translate exactly, not loosely: keep every thing the line names (foods, organs, plants, tools) and every action (eating, drinking, swallowing). "
-    "Taste words are easy to confuse: شور = salty, ترش = sour, شیرین = sweet, چرب = fatty, تلخ = bitter. Spoken words may be misspelled by the "
-    "speech recogniser: translate what was clearly meant. No notes, no Persian in the answer."
+    "Translate exactly, not loosely: keep every thing the line names (devices, parts, programs, cables, ports) and every action (plugging, typing, unscrewing). "
+    "Tech words are easy to confuse: فن = fan, رم = RAM, برد = board, هارد = hard drive, کارت گرافیک = graphics card, درایور = driver. Spoken words may be "
+    "misspelled by the speech recogniser: translate what was clearly meant. No notes, no Persian in the answer."
 )
 
 
@@ -172,7 +172,7 @@ def _even_chunk(n: int) -> int:
 def gloss(lines: List[Line], language: str, think: int) -> Dict[str, Any]:
     """Write every line's English meaning into `Line.english`, using the Persian-reading model, in chunks of GLOSS_CHUNK lines.
 
-    The planner reads Persian poorly (it once took شور, salty, for sour); with the English beside each line it plans on meaning instead of
+    The planner reads Persian poorly (it once took «فن», fan, for «فن», art); with the English beside each line it plans on meaning instead of
     guesses, and the second editor checks against the same words. The answer schema has one required key per line ("L12": "..."), so
     the grammar cannot skip or merge a line. A chunk that fails leaves its lines without English; nothing else depends on it.
     Returns {"lines": translated, "calls": n, "seconds": s, "error": "..."}.
@@ -283,21 +283,21 @@ def settle_timing(lines: List[Line], n: int, keyword: str, kind: str, proposed: 
 _UNDERSTAND_SYSTEM = (
     "You read the Persian narration of an educational talking-head video and mark, line by line, what a film editor could SHOW as a picture while "
     "the presenter talks. Each line is `L<number> Persian  =  English meaning`; a sentence often runs over several lines, so read the neighbours.\n"
-    "For a line that names a thing one can draw (a food, an organ, a plant, an animal, a tool, a place), a symptom or bodily effect a person can be "
-    "seen having (heartburn, thirst, no appetite, feeling full), people (children, the elderly), or somebody physically doing something (eating, "
-    "drinking, cooking, walking), give ONE mention, the most important of the line:\n"
+    "For a line that names a thing one can draw (a device, a part, a program, a cable, a port, a window on a screen, a place), a state a person can be "
+    "seen looking at (a red error line, a frozen window, a fan spinning up, a full progress bar), people (beginners, editors, gamers), or somebody "
+    "physically doing something (typing, plugging a cable in, unscrewing a cover), give ONE mention, the most important of the line:\n"
     "- `line`, and `keyword`: that word copied EXACTLY from the Persian of that line (one or two words).\n"
-    "- `subject`: the thing or the action in a few English words (\"lemon\", \"stomach\", \"heartburn\", \"children\", \"drinking water\"). The keyword "
-    "must be the word that names it («ترش», «معده»), never a general word beside it («غذا», «بدن»).\n"
-    "- `kind`: `object` for a thing, `action` for something being done.\n"
-    "- `sense`: `negated` ONLY when the narrator tells the viewer NOT to do, eat or use that thing, to avoid it, or to go without it («نمک نخورید», "
-    "«بدون شکر», «هرگز … نکنید», «پرهیز کنید»): its picture is then shown with a red cross. Otherwise `shown`. A negative verb is not enough: "
-    "when the thing is the one acting («غذاهای شور اجازه نمی‌دن …», salty foods do not let …; «لیمو نمی‌ذاره سرما بخورید») or the 'not' is about "
-    "something else, the sense is `shown`. For a condition («وقتی آب کافی نمی‌نوشید …», when you do not drink enough water) it is `shown` too, and the "
-    "`subject` is the lack itself when that can be drawn (\"empty glass\"). Read the verb at the end of the sentence, even on the next line.\n"
+    "- `subject`: the thing or the action in a few English words (\"a fan\", \"an SSD\", \"an error line\", \"beginners\", \"plugging a cable in\"). The keyword "
+    "must be the word that names it («فن», «اس اس دی»), never a general word beside it («دستگاه», «سیستم»).\n"
+    "- `kind`: `object` for a thing or a part, `action` for something being done.\n"
+    "- `sense`: `negated` ONLY when the narrator tells the viewer NOT to do or use that thing, to avoid it, or to go without it («بکاپ نگیرید», "
+    "«از این پورت استفاده نکنید», «هرگز … نکنید», «پرهیز کنید»): its picture is then shown with a red cross. Otherwise `shown`. A negative verb is not enough: "
+    "when the thing is the one acting («فن‌ها نمی‌ذارن دما بالا بره …», the fans do not let the temperature rise; «درایور نمی‌ذاره سیستم هنگ کنه») or the 'not' is about "
+    "something else, the sense is `shown`. For a condition («وقتی رم کافی نداشته باشید …», when you do not have enough RAM) it is `shown` too, and the "
+    "`subject` is the lack itself when that can be drawn (\"an empty RAM slot\"). Read the verb at the end of the sentence, even on the next line.\n"
     "- `timing`: `on` when the thing is simply named. `early` when the listener should already be looking at it as the word comes: an action whose "
     "verb only comes at the end of the sentence, the first item of a list that is being introduced, a thing described before it is named. `late` when "
-    "the picture is the payoff and seeing it first would spoil it: the answer to a question just asked, the result of a cause («… باعث سردرد میشه»), "
+    "the picture is the payoff and seeing it first would spoil it: the answer to a question just asked, the result of a cause («… باعث هنگ شدن میشه»), "
     "a surprise.\n"
     "Lines about qualities and processes nobody can see (benefit, property, warming, drying, moisture, temperament, importance, balance), greetings "
     "and thanks get no mention. Most videos have a mention on one line in two or three; never invent one: a thing that is not said is not there."
@@ -370,7 +370,7 @@ _FILLER = {"and", "the", "with", "for", "from", "into", "some", "piece", "plate"
 
 def _stems(text: str) -> set:
     """Content words of an English concept with plurals and adjective endings folded ("foods" -> "food", "properties" -> "property",
-    "fatty" -> "fat", "salty" -> "salt", "sweetness" -> "sweet") and fillers dropped, so near-repeats compare equal."""
+    "graphics" -> "graphic", "fans" -> "fan", "drivers" -> "driver") and fillers dropped, so near-repeats compare equal."""
     out = set()
     for w in re.findall(r"[a-z]{3,}", text.lower()):
         if w in _FILLER:
@@ -511,7 +511,7 @@ class Plan:
         concept, kind = picture_craft.shown_as(concept, kind)
         if kind == "action" and (" and " in concept.lower() or "bowl" in concept.lower()) and not re.search(r"hand|finger|arm|person|people|child|figure|eat|drink|hold|reach|push|pour", concept.lower()):
             kind = "object"         # a table of foods is a thing, whatever the model called it
-        # An organ is only shown where it is spoken of: "the human stomach" on a line about the whole body is the model's own idea.
+        # A part is only shown where it is spoken of: "the heat pipes" on a line about the whole laptop is the model's own idea.
         if not raw.get("sure") and picture_craft.is_body(concept) and not picture_craft.spoken_of(asked + " " + concept, " ".join(L[k].english for k in range(max(0, n - 1), min(len(L), n + 2)))):
             return None, f"'{concept}' is not named in line {n}"
         if general_keyword(str(raw.get("keyword", ""))):
@@ -730,16 +730,16 @@ class Plan:
 # which small models follow far better than any amount of description. Kept short: every token here is read again at every step.
 _PICTURE_RULES = """PICTURES (AI illustrations shown over the presenter)
 1. Read the lines as a picture editor: find the moments listed under WHAT EARNS A PICTURE below. About one picture every 7 to 9 seconds, and never a
-   stretch of 12 seconds bare when it names a thing, an organ, a symptom or people.
+   stretch of 12 seconds bare when it names a device, a part, a window on screen or people.
 2. `line` = the line the word is in. `keyword` = that word copied EXACTLY from the Persian text of that line (one or two Persian words): the word that
    NAMES what the picture shows (see NAMING THE SUBJECT).
 3. `concept` = what is in the picture, in two to eight English words, exact and typical (see NAMING THE SUBJECT). Read the English meaning, not your
    guess of the Persian.
-4. `kind` = `object` for things and organs, `action` for a person or hands doing or feeling something (a symptom, eating, reaching, pushing away).
-5. `sense` = `negated` ONLY when the narrator tells the viewer NOT to do, eat or use the thing, to avoid it or go without it («نمک نخورید»,
-   «بدون شکر», «هرگز … نکنید»): picture the thing or the action exactly as usual; the editor draws a red cross over it. Otherwise `shown`,
-   also when the thing itself does or prevents something ("salty foods do not let …") and for a condition ("when you do not drink enough
-   water": picture the lack itself, an empty glass, as an ordinary picture).
+4. `kind` = `object` for things and parts, `action` for a person or hands doing something (typing, plugging a cable in, unscrewing a cover).
+5. `sense` = `negated` ONLY when the narrator tells the viewer NOT to do or use the thing, to avoid it or go without it («بکاپ نگیرید»,
+   «از این پورت استفاده نکنید», «هرگز … نکنید»): picture the thing or the action exactly as usual; the editor draws a red cross over it. Otherwise `shown`,
+   also when the thing itself does or prevents something ("the fans do not let the temperature rise") and for a condition ("when you do not have
+   enough RAM": picture the lack itself, an empty RAM slot, as an ordinary picture).
    `timing` = when the picture arrives: `on` (as the word is said: a thing simply named), `early` (about a second before the word, so the eye is
    already on it: an action whose verb comes at the end of the sentence, the first item of a list being introduced), `late` (just after the word:
    the picture is the payoff, such as the answer to a question just asked or the result of a cause). A line marked `<- «word» subject (kind, sense,
@@ -763,14 +763,16 @@ the same line). Never on a line that has a picture. Zooms are short punches of a
 _EXAMPLE = picture_craft.EXAMPLES + """
 
 SENSE AND TIMING, one more example
-L3 [9.0s] وقتی آب کافی نمی‌نوشید  =  when you do not drink enough water
-L4 [11.2s] کلیه‌ها نمی‌تونن سموم رو  =  the kidneys cannot remove the toxins
-L5 [13.0s] دفع کنن و این باعث  =  from the body, and this causes
-L6 [15.4s] خستگی و سردرد میشه  =  tiredness and headache
-Good answer: L3 «آب» an empty glass on a table (object, shown: a condition, so the lack itself is pictured; on, short), L4 «کلیه‌ها» human kidneys
-(object, shown, on, short), L6 «سردرد» hands holding a head seen from behind (action, shown, LATE: it is the result; flash). L5 gets nothing.
-Had the narrator said «نوشابه نخورید» (do not drink soda): a glass of soda with ice (object, NEGATED: shown with a red cross; on, short).
-Bad: "toxins" (nobody can see them), "tiredness" as a word, "kidney health" (a quality), "kidneys" again later (rule 8)."""
+L3 [9.0s] اگه خنک‌کننده درست کار نکنه  =  when the cooler does not work properly
+L4 [11.2s] دما تا نود و پنج درجه  =  the temperature goes up to ninety-five
+L5 [13.0s] میره و سیستم  =  degrees and the system
+L6 [15.4s] خودش رو ری‌استارت می‌کنه  =  restarts by itself
+Good answer: L3 «خنک‌کننده» the fan and heat pipes under the back cover (object, shown: a condition, so the part itself is pictured; on, short),
+L4 «دما» a temperature readout on a monitoring panel (object, shown, on, short), L6 «ری‌استارت» a black screen with a spinning cursor (action, shown,
+LATE: it is the result; flash). L5 gets nothing.
+Had the narrator said «از این پورت استفاده نکنید» (do not use this port): a loose USB-C cable beside an empty port (object, NEGATED: shown with a red
+cross; on, short).
+Bad: "throttling" (nobody can see it), "performance" as a word, "thermal health" (a quality), "the fan" again later (rule 8)."""
 
 _THINKING = ("Think briefly, in a few short lines: go through a to f of WHAT EARNS A PICTURE for these lines, drop qualities, processes and repeats, pick; "
              "for each pick ask: is it said to be done or NOT done, and should it be seen before, with or after its word? Then answer. "
@@ -1059,8 +1061,8 @@ def fill_bare(plan: Plan) -> List[str]:
     added, for the report."""
     added: List[str] = []
     L = plan.lines
-    # First, pictures the models hung on a word the list knows better. A recogniser writes «سفرا» for «صفرا» (bile) and the model
-    # then reads "a spread of food"; the word list reads the sound. Only for organs and what a person can be seen having, where
+    # First, pictures the models hung on a word the list knows better. A recogniser writes «فن» for «فنر» (spring) and the model
+    # then reads "an art piece"; the word list reads the sound. Only for parts and what a person can be seen doing, where
     # a wrong picture is plainly wrong, and only when the model's picture is not already about it.
     for p in plan.pictures:
         for keyword, concept, kind in picture_craft.lexicon_hits(L[p["line"]].text.split()):
@@ -1141,23 +1143,23 @@ pictures (AI illustrations over the presenter) of a Persian educational talking-
 1. CHECK every picture listed; `checks` has one entry per picture id:
    - `keep` when its word is really said in its line, the keyword NAMES what is shown, and the concept and prompt follow NAMING THE SUBJECT and
      THE IMAGE PROMPT below.
-   - `change` when the moment is right but the concept or prompt is wrong: a wrong meaning (شور is salty, not sour), a category instead of named
-     examples ("salty food" must become "pickled cucumbers, olives and salted nuts"), one small object alone on an empty page, a sentence turned
+   - `change` when the moment is right but the concept or prompt is wrong: a wrong meaning (رم is RAM, not "mercy"), a category instead of named
+     examples ("the hardware" must become "a graphics card, three fans on a metal heatsink"), one small object alone on an empty page, a sentence turned
      into a scene, or the wrong `kind`/`sense`/`timing`/`stay`. Give the new `concept`, a new `prompt` and the right `kind` and `stay`.
-   - `drop` when the word is not really in that line, when the thing was never said (kidneys in a sentence about food value), or when it pictures
+   - `drop` when the word is not really in that line, when the thing was never said (a server rack in a sentence about SSD speed), or when it pictures
      a quality or a process nobody can see (see WHAT EARNS A PICTURE).
    For `keep` and `drop`, leave `concept` and `prompt` as "".
    Always fill `sense` and `timing` with what is right for the picture, reading the verb at the end of the Persian sentence:
-   `sense` = `negated` ONLY when the narrator tells the viewer NOT to do, eat or use the thing, to avoid it or go without it (it is then shown
-   with a red cross), else `shown`: a negative verb whose subject is the thing itself ("salty foods do not let …") is `shown`. `timing` = `on` (as the word is said), `early` (a second before: an action whose verb comes last, the first of a list),
+   `sense` = `negated` ONLY when the narrator tells the viewer NOT to do or use the thing, to avoid it or go without it (it is then shown
+   with a red cross), else `shown`: a negative verb whose subject is the thing itself ("the fans do not let the temperature rise") is `shown`. `timing` = `on` (as the word is said), `early` (a second before: an action whose verb comes last, the first of a list),
    `late` (just after the word: a result, the answer to a question, a surprise). A picture whose sense is wrong says the opposite of the narrator:
    that is the worst mistake, fix it with `change`.
-2. ADD in `adds` the pictures the junior MISSED, in the order of WHAT EARNS A PICTURE: the video's subject in its first sentence, a named organ,
-   a symptom or bodily effect a person can be seen having, another food or the next video's subject, named people, an amount hands can show; one
+2. ADD in `adds` the pictures the junior MISSED, in the order of WHAT EARNS A PICTURE: the video's subject in its first sentence, a named part,
+   a state on screen a viewer can be seen looking at, another device or the next video's subject, named people, an amount hands can show; one
    that has no picture yet, up to the number asked for, and ONLY on a line that is not marked
    `[no picture]` and is far enough from every picture (the Limits say how many lines). Never an idea, never a concept already in
    the junior's list or shown elsewhere: such an add is thrown away, so an empty `adds` is better than a doubtful one. An action
-   ("eating") is a good add next to an object ("sour food").
+   ("typing a command") is a good add next to an object ("a keyboard").
    Fields as the junior's: `line`, `keyword` (copied exactly from the Persian of that line), `kind` object/action, `sense`, `timing`, `stay`, `layout` cutaway/card,
    `strength` explicit/idea, `concept`, `prompt`, `why`.
 `stay`: flash 1.4 s (named in passing), short 2.0 s (default), long 3.0 s (the video's subject arriving, or the next line still explains it). `note`: one short sentence.

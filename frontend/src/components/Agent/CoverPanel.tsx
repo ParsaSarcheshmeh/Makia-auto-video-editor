@@ -48,7 +48,7 @@ export const CoverPanel: React.FC = () => {
 
   const think = async () => {
     const words = brief.trim()
-    if (!words) return toast.info('Describe the episode in a few words first.')
+    if (!words) return toast.info('Describe the video in a few words first.')
     setThinking(true)
     try {
       const out = await planCover(words)
@@ -126,10 +126,10 @@ export const CoverPanel: React.FC = () => {
     >
       <div className="space-y-2.5">
         <Field label="Headline" hint="The hook. Sixteen characters a line, two lines at most.">
-          <input value={headline} onChange={(e) => setHeadline(e.target.value)} className={inputCls} placeholder="چرا صبح‌ها خسته بیدار می‌شویم" />
+          <input value={headline} onChange={(e) => setHeadline(e.target.value)} className={inputCls} placeholder="چرا لپ‌تاپ وسط رندر هنگ می‌کنه" />
         </Field>
         <Field label="Kicker" hint="A topic label above the headline.">
-          <input value={kicker} onChange={(e) => setKicker(e.target.value)} className={inputCls} placeholder="درس تازه · خواب" />
+          <input value={kicker} onChange={(e) => setKicker(e.target.value)} className={inputCls} placeholder="تست سخت‌افزار · رندر" />
         </Field>
 
         <div className="flex flex-wrap items-end gap-2">
@@ -153,7 +153,7 @@ export const CoverPanel: React.FC = () => {
         <details className="rounded-lg border border-ink-800 bg-ink-900/50 px-2.5 py-2">
           <summary className="cursor-pointer text-[11px] text-ink-300 inline-flex items-center gap-1.5"><Sparkles className="w-3 h-3 text-signal-400" /> Let the model write the words</summary>
           <div className="mt-2 space-y-2">
-            <input value={brief} onChange={(e) => setBrief(e.target.value)} className={inputCls} placeholder="a lesson about why we wake up tired" />
+            <input value={brief} onChange={(e) => setBrief(e.target.value)} className={inputCls} placeholder="why laptops slow down under a long render" />
             <button type="button" onClick={() => void think()} disabled={thinking}
               className="inline-flex items-center gap-1.5 rounded-md border border-ink-700 px-2 py-1 text-[11px] text-ink-200 hover:border-ink-500 disabled:opacity-40">
               {thinking ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />} Suggest headlines

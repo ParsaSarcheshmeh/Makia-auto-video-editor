@@ -97,7 +97,7 @@ export const IdeasPanel: React.FC<Props> = ({ brief, transcript, onMakeMusic, on
         </div>
       )}
       <Field label="What is the video about?">
-        <textarea className={`${inputCls} h-16`} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. my grandmother's saffron tea recipe" maxLength={300} />
+        <textarea className={`${inputCls} h-16`} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. why my laptop slows down under load" maxLength={300} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Where will it be posted?">
