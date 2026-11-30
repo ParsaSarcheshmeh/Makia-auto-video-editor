@@ -384,6 +384,36 @@ def _keyframe_gap(path: Path) -> float:
         return 99.0
 
 
+# The codecs and pixel formats the preview element can show as they are. A phone that records HEVC, a camera that records
+# ProRes or a 10-bit file imports and exports fine but the browser paints nothing, so a proxy is made even when the file
+# seeks fast. H.264 8-bit is the common case and is played from the original.
+PREVIEW_CODECS = {"h264", "vp8", "vp9", "av1"}
+PREVIEW_PIX = {"yuv420p", "yuvj420p"}
+_preview_fast: Dict[str, bool] = {}
+
+
+def _preview_needs_copy(path: Path, key: str) -> bool:
+    """True when the preview should use a small H.264 copy instead of the file itself.
+
+    Two reasons: the file has few keyframes, so every jump after a cut waits for a decode; or its codec is one the
+    browser cannot decode at all. The answer is remembered per file (key includes size and modification time).
+    """
+    if key in _preview_fast:
+        return _preview_fast[key]
+    needs = _keyframe_gap(path) > 1.0
+    if not needs:
+        try:
+            from quality_detector import probe_metadata
+            meta = probe_metadata(path)
+            codec = (getattr(meta, "vcodec", "") or "").lower()
+            pix = (getattr(meta, "pix_fmt", "") or "").lower()
+            needs = codec not in PREVIEW_CODECS or pix not in PREVIEW_PIX
+        except Exception:
+            needs = False      # a probe that fails here says nothing about the browser: keep the original
+    _preview_fast[key] = needs
+    return needs
+
+
 def _proxy_key(path: Path) -> str:
     st = path.stat()
     return hashlib.sha1(f"{path}|{st.st_mtime_ns}|{st.st_size}".encode()).hexdigest()[:16]
@@ -412,7 +442,7 @@ def media_proxy(req: ProxyRequest):
 
     def work() -> None:
         try:
-            if _keyframe_gap(src) <= 1.0:
+            if not _preview_needs_copy(src, key):
                 _proxy_state[key] = "native"
                 return
             PROXY_DIR.mkdir(parents=True, exist_ok=True)

@@ -6,15 +6,16 @@ import type { Clip } from '../../types'
  *
  * A phone video has a full picture every few seconds, and after a cut the browser must decode from the last one up to the
  * frame it jumps to: a pause at every cut. The server makes (once, in the background) a small copy with a full picture every
- * 8 frames; once it is ready the preview plays that copy and the jumps are instant. Exports never use it. A file that already
- * seeks fast, or a failed build, keeps the original, and nothing is asked when the timeline has no cut at all.
+ * 8 frames; once it is ready the preview plays that copy and the jumps are instant. Exports never use it. Every file on the
+ * track is offered, because the server also answers `native` at once for a file the browser plays as it is, and makes the
+ * copy for a codec it cannot decode (HEVC from a phone, ProRes from a camera) even when there is no cut.
  */
 export function usePreviewProxies(clips: Clip[]): Clip[] {
   const [urls, setUrls] = useState<Record<string, string>>({})
   const paths = useMemo(() => {
-    const count = new Map<string, number>()
-    for (const c of clips) if (c.kind === 'video' && c.path && !c.track) count.set(c.path, (count.get(c.path) ?? 0) + 1)
-    return [...count.entries()].filter(([, n]) => n >= 2).map(([p]) => p).sort()
+    const seen = new Set<string>()
+    for (const c of clips) if (c.kind === 'video' && c.path && !c.track) seen.add(c.path)
+    return [...seen].sort()
   }, [clips])
   const key = paths.join('|')
 

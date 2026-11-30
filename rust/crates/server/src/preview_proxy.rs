@@ -5,9 +5,14 @@
 //! 0.3 to 1 s of frozen picture at every cut. A small copy (960 px on the long side) with a keyframe every 8 frames
 //! makes those jumps instant. It is only for the preview: exports always read the original file.
 //!
-//! `POST /api/media/proxy {path}` answers `{state}` at once: `native` (not a video type, or its keyframes are already
-//! less than a second apart), `building` (ask again in a moment), `ready` with `path` and `url`, or `failed`. The copy
-//! lives at `cache/proxies/<key>.mp4`, where the key changes when the file does (path, change time in ns, size).
+//! `POST /api/media/proxy {path}` answers `{state}` at once: `native` (the browser plays this file as it is: a picture
+//! codec it can decode, with keyframes already less than a second apart), `building` (ask again in a moment), `ready`
+//! with `path` and `url`, or `failed`. The copy lives at `cache/proxies/<key>.mp4`, where the key changes when the file
+//! does (path, change time in ns, size).
+//!
+//! A phone that records HEVC, a camera that records ProRes or any 10-bit file imports and exports fine, but the preview
+//! element paints nothing for them: the copy is made for those even when the file seeks fast, because it is the only way
+//! to see the picture while editing.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -50,6 +55,24 @@ fn proxy_key(path: &Path) -> std::io::Result<String> {
     Ok(digest.iter().map(|b| format!("{b:02x}")).collect::<String>()[..16].to_owned())
 }
 
+/// The picture codecs and pixel formats the preview element can show as they are. Anything else (HEVC, ProRes, 10-bit)
+/// is played from a copy, or the preview stays black.
+const PREVIEW_CODECS: [&str; 4] = ["h264", "vp8", "vp9", "av1"];
+const PREVIEW_PIX: [&str; 2] = ["yuv420p", "yuvj420p"];
+
+/// True when the browser can paint this file without a copy. A probe that fails says nothing about the browser, so the
+/// original is kept rather than spending a minute on a copy that may not be needed.
+async fn browser_playable(cfg: &Config, path: &Path) -> bool {
+    match crate::quality::probe_metadata(cfg, path).await {
+        Ok(m) => {
+            let codec = m.vcodec.to_lowercase();
+            let pix = m.pix_fmt.to_lowercase();
+            PREVIEW_CODECS.contains(&codec.as_str()) && PREVIEW_PIX.contains(&pix.as_str())
+        }
+        Err(_) => true,
+    }
+}
+
 /// Average seconds between keyframes of the first video stream; 99 when it cannot be told.
 async fn keyframe_gap(cfg: &Config, path: &Path) -> f64 {
     let p = path.to_string_lossy().into_owned();
@@ -66,7 +89,7 @@ async fn keyframe_gap(cfg: &Config, path: &Path) -> f64 {
 
 /// Makes the copy; the state is cleared when it is done, so the next ask finds the file.
 async fn build(cfg: Config, src: PathBuf, key: String, out: PathBuf) {
-    if keyframe_gap(&cfg, &src).await <= 1.0 {
+    if keyframe_gap(&cfg, &src).await <= 1.0 && browser_playable(&cfg, &src).await {
         return set_state(&key, Some("native"));
     }
     let tmp = out.with_extension("part.mp4");
