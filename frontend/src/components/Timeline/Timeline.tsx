@@ -73,18 +73,18 @@ const TRACK_COLORS: Record<AudioTrack['kind'], string> = {
   music: 'from-emerald-600/85 to-emerald-700/85 border-emerald-400/60',
   sfx: 'from-yellow-600/85 to-amber-700/85 border-yellow-300/60',
   voice: 'from-rose-600/85 to-rose-700/85 border-rose-300/60',
-  audio: 'from-sky-600/85 to-sky-700/85 border-sky-300/60',
+  audio: 'from-ink-600/85 to-ink-700/85 border-ink-300/60',
 }
 
 /** A row of the timeline: a fixed label on the left and the lane itself, which scrolls sideways with the time. */
 /** The colour that marks each kind of lane in the timeline, so a long project can be read at a glance. */
 const LANE_TINT: Record<Lane, string> = {
-  video: 'bg-sky-400',
-  effects: 'bg-fuchsia-400',
+  video: 'bg-ink-400',
+  effects: 'bg-signal-400',
   sound: 'bg-emerald-400',
   subtitles: 'bg-signal-400',
   pictures: 'bg-amber-400',
-  audio: 'bg-violet-400',
+  audio: 'bg-signal-400',
 }
 
 const Row: React.FC<{ id: Lane; label: string; icon: React.ReactNode; height: number; width: number; count?: number; children: React.ReactNode; highlight?: boolean; track?: number }> = ({
@@ -304,13 +304,13 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
   // ── what is on the lanes ──
   const layers = [
     ...overlays.map((o) => ({ kind: 'overlay' as const, id: o.id, start: o.start, end: o.end, label: o.name, thumb: o.kind === 'video' ? '' : o.url, tone: 'bg-amber-500/80 border-amber-300/70' })),
-    ...texts.map((t) => ({ kind: 'text' as const, id: t.id, start: t.start, end: t.end, label: t.text, thumb: '', tone: 'bg-fuchsia-500/80 border-fuchsia-300/70' })),
+    ...texts.map((t) => ({ kind: 'text' as const, id: t.id, start: t.start, end: t.end, label: t.text, thumb: '', tone: 'bg-signal-500/80 border-signal-300/70' })),
   ]
   const packedLayers = packRows(layers)
   const layerRows = Math.max(1, ...packedLayers.map((p) => p.row + 1))
   const fxItems = [
-    ...edit.zooms.map((z, i) => ({ kind: 'zoom' as const, id: String(i), start: z.start, end: z.end, label: `Zoom +${Math.round((0.05 + z.amount * 0.4) * 100)}%`, tone: 'bg-sky-500/80 border-sky-300/70' })),
-    ...edit.fxRanges.map((r) => ({ kind: 'fx' as const, id: r.id, start: r.start, end: r.end, label: r.name || (r.look !== 'none' ? `Filter · ${r.look}` : 'Filter'), tone: 'bg-teal-500/80 border-teal-300/70' })),
+    ...edit.zooms.map((z, i) => ({ kind: 'zoom' as const, id: String(i), start: z.start, end: z.end, label: `Zoom +${Math.round((0.05 + z.amount * 0.4) * 100)}%`, tone: 'bg-ink-500/80 border-ink-300/70' })),
+    ...edit.fxRanges.map((r) => ({ kind: 'fx' as const, id: r.id, start: r.start, end: r.end, label: r.name || (r.look !== 'none' ? `Filter · ${r.look}` : 'Filter'), tone: 'bg-ink-500/80 border-ink-300/70' })),
   ]
   const packedFx = packRows(fxItems)
   const fxRows = Math.max(1, ...packedFx.map((p) => p.row + 1))
@@ -491,12 +491,12 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
 
   const addItems: { label: string; hint: string; icon: React.ReactNode; run: () => void }[] = [
     { label: 'AI picture', hint: 'Describe it in the Studio', icon: <Sparkles className="w-3.5 h-3.5 text-signal-300" />, run: () => onAction({ type: 'ai-picture', at: currentTime }) },
-    { label: 'Video on a new track', hint: 'Picture in picture, blending, masks', icon: <Layers className="w-3.5 h-3.5 text-violet-300" />, run: () => onAction({ type: 'layer', at: currentTime }) },
+    { label: 'Video on a new track', hint: 'Picture in picture, blending, masks', icon: <Layers className="w-3.5 h-3.5 text-signal-300" />, run: () => onAction({ type: 'layer', at: currentTime }) },
     { label: 'Picture from file', hint: 'On top of the video', icon: <ImageIcon className="w-3.5 h-3.5 text-amber-300" />, run: () => onAction({ type: 'picture', ...rangeOrHere(4) }) },
-    { label: 'Title', hint: 'Text over the video', icon: <Type className="w-3.5 h-3.5 text-fuchsia-300" />, run: () => onAction({ type: 'title', ...rangeOrHere(3) }) },
-    { label: 'Filter on a part', hint: 'Colour, blur, black & white…', icon: <Film className="w-3.5 h-3.5 text-teal-300" />, run: () => onAction({ type: 'filter', ...rangeOrHere(3) }) },
-    { label: 'Zoom in', hint: 'A punch-in on a moment', icon: <ZoomIn className="w-3.5 h-3.5 text-sky-300" />, run: () => onAction({ type: 'zoom', ...rangeOrHere(2) }) },
-    { label: 'Freeze frame', hint: 'Hold the picture at the playhead', icon: <Magnet className="w-3.5 h-3.5 text-cyan-300" />, run: () => onAction({ type: 'freeze', at: currentTime }) },
+    { label: 'Title', hint: 'Text over the video', icon: <Type className="w-3.5 h-3.5 text-signal-300" />, run: () => onAction({ type: 'title', ...rangeOrHere(3) }) },
+    { label: 'Filter on a part', hint: 'Colour, blur, black & white…', icon: <Film className="w-3.5 h-3.5 text-ink-300" />, run: () => onAction({ type: 'filter', ...rangeOrHere(3) }) },
+    { label: 'Zoom in', hint: 'A punch-in on a moment', icon: <ZoomIn className="w-3.5 h-3.5 text-ink-300" />, run: () => onAction({ type: 'zoom', ...rangeOrHere(2) }) },
+    { label: 'Freeze frame', hint: 'Hold the picture at the playhead', icon: <Magnet className="w-3.5 h-3.5 text-signal-300" />, run: () => onAction({ type: 'freeze', at: currentTime }) },
     { label: 'Marker', hint: 'Flag this moment (M)', icon: <Flag className="w-3.5 h-3.5 text-rose-300" />, run: () => onAction({ type: 'marker', at: currentTime }) },
     { label: 'Music or sound', hint: 'Open the library', icon: <Music className="w-3.5 h-3.5 text-emerald-300" />, run: () => onAction({ type: 'audio', at: currentTime }) },
     { label: 'Record a voice-over', hint: 'From the microphone, at the playhead', icon: <AudioLines className="w-3.5 h-3.5 text-rose-300" />, run: () => onAction({ type: 'voice', at: currentTime }) },
@@ -514,7 +514,7 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
         <div
           onPointerDown={clipDrag(c, 'move')}
           onClick={pick('clip', c.id)}
-          className={`group absolute rounded overflow-hidden border-2 ${picked ? 'border-signal-300 z-10' : trackOf(c) > 0 ? 'border-violet-500/70 hover:border-violet-300' : 'border-ink-600 hover:border-ink-400'} ${cursor} ${c.kind === 'freeze' ? 'bg-cyan-900/50' : 'bg-ink-800'}`}
+          className={`group absolute rounded overflow-hidden border-2 ${picked ? 'border-signal-300 z-10' : trackOf(c) > 0 ? 'border-signal-500/70 hover:border-signal-300' : 'border-ink-600 hover:border-ink-400'} ${cursor} ${c.kind === 'freeze' ? 'bg-signal-900/50' : 'bg-ink-800'}`}
           style={{ left: c.start * pps, top, width: Math.max(8, len * pps), height: h, touchAction: 'none' }}
           title={`${c.name} · ${len.toFixed(1)}s${c.speed !== 1 ? ` · ${c.speed}×` : ''}${c.curve?.length ? ' · speed ramp' : ''}${c.reverse ? ' · backwards' : ''}`}
         >
@@ -522,10 +522,10 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
           <div className="absolute inset-x-0 top-0 px-1.5 py-0.5 text-[10px] font-semibold text-white bg-gradient-to-b from-black/70 to-transparent flex items-center gap-1 pointer-events-none">
             <span className="truncate">{c.kind === 'freeze' ? 'Freeze' : c.name}</span>
             {c.curve?.length ? <span className="px-1 rounded bg-orange-500 text-black shrink-0">ramp</span> : c.speed !== 1 && <span className="px-1 rounded bg-amber-500 text-black font-mono shrink-0">{c.speed}×</span>}
-            {c.reverse && <span className="px-1 rounded bg-sky-500 text-black shrink-0">◀</span>}
-            {(c.look !== 'none' || Object.keys(c.filters).length > 0) && <span className="text-teal-300 shrink-0">fx</span>}
-            {c.mask && <span className="text-pink-300 shrink-0">mask</span>}
-            {c.blend && c.blend !== 'normal' && <span className="text-violet-300 shrink-0">{c.blend}</span>}
+            {c.reverse && <span className="px-1 rounded bg-ink-500 text-black shrink-0">◀</span>}
+            {(c.look !== 'none' || Object.keys(c.filters).length > 0) && <span className="text-ink-300 shrink-0">fx</span>}
+            {c.mask && <span className="text-signal-300 shrink-0">mask</span>}
+            {c.blend && c.blend !== 'normal' && <span className="text-signal-300 shrink-0">{c.blend}</span>}
             {c.muted && <span className="text-rose-300 shrink-0">muted</span>}
           </div>
           {keys.map((k) => (
@@ -543,8 +543,8 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
               aria-label={`Keyframe at ${k.toFixed(2)} seconds`}
             />
           ))}
-          <div onPointerDown={clipDrag(c, 'start')} className="absolute left-0 inset-y-0 w-2 cursor-ew-resize bg-white/0 group-hover:bg-white/50 z-10" title={tool === 'roll' ? 'Drag to move the cut before this clip' : 'Drag to trim the start'} />
-          <div onPointerDown={clipDrag(c, 'end')} className="absolute right-0 inset-y-0 w-2 cursor-ew-resize bg-white/0 group-hover:bg-white/50 z-10" title={tool === 'roll' ? 'Drag to move the cut after this clip' : 'Drag to trim the end'} />
+          <div onPointerDown={clipDrag(c, 'start')} className="absolute left-0 inset-y-0 w-2 cursor-ew-resize bg-white/0 group-hover:bg-ink-8000 z-10" title={tool === 'roll' ? 'Drag to move the cut before this clip' : 'Drag to trim the start'} />
+          <div onPointerDown={clipDrag(c, 'end')} className="absolute right-0 inset-y-0 w-2 cursor-ew-resize bg-white/0 group-hover:bg-ink-8000 z-10" title={tool === 'roll' ? 'Drag to move the cut after this clip' : 'Drag to trim the end'} />
         </div>
         {touches && (
           <button
@@ -553,7 +553,7 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
               e.stopPropagation()
               onSelect({ kind: 'transition', id: c.id })
             }}
-            className={`absolute z-20 -ml-2.5 top-[22px] w-5 h-5 rounded-full border flex items-center justify-center text-[9px] font-bold ${c.transition && c.transition.type !== 'none' ? 'bg-fuchsia-500 border-white text-white' : 'bg-ink-900/90 border-ink-500 text-ink-300 hover:bg-ink-700'} ${is('transition', c.id) ? 'ring-2 ring-white' : ''}`}
+            className={`absolute z-20 -ml-2.5 top-[22px] w-5 h-5 rounded-full border flex items-center justify-center text-[9px] font-bold ${c.transition && c.transition.type !== 'none' ? 'bg-signal-500 border-white text-white' : 'bg-ink-900/90 border-ink-500 text-ink-300 hover:bg-ink-700'} ${is('transition', c.id) ? 'ring-2 ring-white' : ''}`}
             style={{ left: c.start * pps }}
             title={c.transition && c.transition.type !== 'none' ? `Transition: ${c.transition.type}` : 'Add a transition between these clips'}
           >
@@ -596,7 +596,7 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
               <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
               <div className="absolute bottom-full mb-1 left-0 z-50 w-64 glass rounded-xl shadow-black/60 p-1 max-h-[60vh] overflow-y-auto">
                 {addItems.map((item) => (
-                  <button key={item.label} onClick={() => { setMenu(false); item.run() }} className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-left">
+                  <button key={item.label} onClick={() => { setMenu(false); item.run() }} className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-ink-800 text-left">
                     {item.icon}
                     <span className="flex-1 min-w-0">
                       <span className="block text-[12px] text-ink-100 leading-tight">{item.label}</span>
@@ -631,9 +631,9 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
           {[
             ['Cut out', 'cut', 'text-rose-300'],
             ['Keep only', 'keep', 'text-emerald-300'],
-            ['Filter', 'filter', 'text-teal-300'],
-            ['Zoom', 'zoom', 'text-sky-300'],
-            ['Title', 'title', 'text-fuchsia-300'],
+            ['Filter', 'filter', 'text-ink-300'],
+            ['Zoom', 'zoom', 'text-ink-300'],
+            ['Title', 'title', 'text-signal-300'],
             ['Picture', 'picture', 'text-amber-300'],
           ].map(([label, type, tone]) => (
             <button
@@ -802,7 +802,7 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
                   </div>
                   <div className="text-[9px] text-ink-400 font-mono mt-0.5 pointer-events-none flex items-center gap-1">
                     {(cap.end - cap.start).toFixed(2)}s
-                    {cap.look && <span className="text-fuchsia-300" title="Has its own look">✦</span>}
+                    {cap.look && <span className="text-signal-300" title="Has its own look">✦</span>}
                     {doubtful?.has(cap.id) && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title="Has a doubtful word" />}
                   </div>
                   <div onPointerDown={captionBlock(cap, 'end')} style={{ touchAction: 'none' }} className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize bg-white/0 group-hover:bg-white/30 rounded-r" title="Drag to change the end" />

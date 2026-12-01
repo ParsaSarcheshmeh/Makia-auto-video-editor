@@ -25,7 +25,7 @@ const CopyRow: React.FC<{ label: string; value: string; secret?: boolean }> = ({
     <div className="min-w-0">
       <div className="text-[10px] text-ink-500 mb-1">{label}</div>
       <div className="flex items-center gap-1.5">
-        <code className="flex-1 min-w-0 truncate bg-ink-950 border border-ink-700 rounded-lg px-2 py-1.5 text-[11px] text-ink-200 select-text">
+        <code className="flex-1 min-w-0 truncate bg-ink-800 border-0 rounded-lg px-2 py-1.5 text-[11px] text-ink-200 select-text">
           {shown ? value : '•'.repeat(24)}
         </code>
         {secret && (
@@ -64,7 +64,7 @@ export const GatewayCard: React.FC<Props> = ({ prefs, owner, onChanged }) => {
   }
 
   return (
-    <Card title={<><Smartphone className="w-4 h-4 text-fuchsia-400" /> Use my models on other devices</>}>
+    <Card title={<><Smartphone className="w-4 h-4 text-signal-400" /> Use my models on other devices</>}>
       <p className="text-[11px] text-ink-400 leading-relaxed">
         Turn this on and your phone or another computer can chat with the models installed here, using any app that accepts an
         “OpenAI-compatible server”. It needs the key below, so nobody else on the network can use it.

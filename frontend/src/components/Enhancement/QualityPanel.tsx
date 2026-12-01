@@ -178,7 +178,7 @@ export const QualityPanel: React.FC<QualityPanelProps> = ({
           <button
             onClick={() => setActiveTab('audit')}
             className={`flex-1 md:flex-none whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold transition ${
-              activeTab === 'audit' ? 'seg-active text-white' : 'text-ink-400 hover:text-white hover:bg-white/5'
+              activeTab === 'audit' ? 'seg-active text-white' : 'text-ink-400 hover:text-white hover:bg-ink-800'
             }`}
           >
             Quality Audit
@@ -186,7 +186,7 @@ export const QualityPanel: React.FC<QualityPanelProps> = ({
           <button
             onClick={() => setActiveTab('enhance')}
             className={`flex-1 md:flex-none whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold transition ${
-              activeTab === 'enhance' ? 'seg-active text-white' : 'text-ink-400 hover:text-white hover:bg-white/5'
+              activeTab === 'enhance' ? 'seg-active text-white' : 'text-ink-400 hover:text-white hover:bg-ink-800'
             }`}
           >
             Enhancement Filters
@@ -194,7 +194,7 @@ export const QualityPanel: React.FC<QualityPanelProps> = ({
           <button
             onClick={() => setActiveTab('compress')}
             className={`flex-1 md:flex-none whitespace-nowrap px-3 py-1.5 rounded-lg font-semibold transition ${
-              activeTab === 'compress' ? 'seg-active text-white' : 'text-ink-400 hover:text-white hover:bg-white/5'
+              activeTab === 'compress' ? 'seg-active text-white' : 'text-ink-400 hover:text-white hover:bg-ink-800'
             }`}
           >
             Smart Compression

@@ -51,7 +51,7 @@ export const TitleInspector: React.FC<{ ctx: StudioCtx; t: TextOverlay }> = ({ c
                 <span>{field === 'start' ? 'From' : 'To'}</span>
                 <button onClick={() => patch(field === 'start' ? { start: Math.min(ctx.currentTime, t.end - 0.2) } : { end: Math.max(ctx.currentTime, t.start + 0.2) })} className="text-signal-300 hover:text-white">= playhead</button>
               </div>
-              <NumberField value={field === 'start' ? t.start : t.end} min={0} max={limit} step={0.1} sibling={field === 'start' ? t.end : t.start} isStart={field === 'start'} onChange={(v) => patch({ [field]: v })} className="w-full bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
+              <NumberField value={field === 'start' ? t.start : t.end} min={0} max={limit} step={0.1} sibling={field === 'start' ? t.end : t.start} isStart={field === 'start'} onChange={(v) => patch({ [field]: v })} className="w-full bg-ink-800 border-0 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
             </div>
           ))}
         </div>

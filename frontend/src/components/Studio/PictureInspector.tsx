@@ -147,7 +147,7 @@ export const PictureInspector: React.FC<{ ctx: StudioCtx; o: PictureOverlay }> =
                   = playhead
                 </button>
               </div>
-              <NumberField value={field === 'start' ? o.start : o.end} min={0} max={limit > 0 ? limit : Number.POSITIVE_INFINITY} step={0.1} sibling={field === 'start' ? o.end : o.start} isStart={field === 'start'} onChange={(v) => patch({ [field]: v })} className="w-full bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
+              <NumberField value={field === 'start' ? o.start : o.end} min={0} max={limit > 0 ? limit : Number.POSITIVE_INFINITY} step={0.1} sibling={field === 'start' ? o.end : o.start} isStart={field === 'start'} onChange={(v) => patch({ [field]: v })} className="w-full bg-ink-800 border-0 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
             </div>
           ))}
         </div>

@@ -50,7 +50,7 @@ export const ClipInspector: React.FC<{ ctx: StudioCtx; c: Clip }> = ({ ctx, c })
         <input value={c.name} onChange={(e) => patch({ name: e.target.value }, true)} className={inputCls} dir="auto" aria-label="Clip name" />
         <div className="grid grid-cols-2 gap-2 text-[10px] text-ink-500">
           <label>Starts at (s)
-            <NumberField value={c.start} min={0} max={Number.POSITIVE_INFINITY} step={0.1} onChange={(v) => ctx.setClips((list) => list.map((x) => (x.id === c.id ? { ...x, start: v } : x)))} className="mt-1 w-full bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
+            <NumberField value={c.start} min={0} max={Number.POSITIVE_INFINITY} step={0.1} onChange={(v) => ctx.setClips((list) => list.map((x) => (x.id === c.id ? { ...x, start: v } : x)))} className="mt-1 w-full bg-ink-800 border-0 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
           </label>
           {video ? (
             <div>
@@ -59,14 +59,14 @@ export const ClipInspector: React.FC<{ ctx: StudioCtx; c: Clip }> = ({ ctx, c })
             </div>
           ) : (
             <label>Lasts (s)
-              <NumberField value={len} min={0.1} max={600} step={0.1} onChange={setLength} className="mt-1 w-full bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
+              <NumberField value={len} min={0.1} max={600} step={0.1} onChange={setLength} className="mt-1 w-full bg-ink-800 border-0 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
             </label>
           )}
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <button onClick={() => ctx.onAction({ type: 'split' })} disabled={!inside} className={`${btn.soft} py-1.5 text-[11px] flex items-center justify-center gap-1`} title="Cut the clip at the playhead (S)"><Scissors className="w-3.5 h-3.5 text-signal-400" /> Split at playhead</button>
           <button onClick={() => ctx.onAction({ type: 'duplicate' })} className={`${btn.soft} py-1.5 text-[11px] flex items-center justify-center gap-1`}><Copy className="w-3.5 h-3.5" /> Duplicate</button>
-          <button onClick={() => ctx.onAction({ type: 'freeze', at: ctx.currentTime })} disabled={!inside || !video} className={`${btn.soft} py-1.5 text-[11px] flex items-center justify-center gap-1`} title="Hold the picture at the playhead for 1.5 seconds"><Magnet className="w-3.5 h-3.5 text-cyan-300" /> Freeze frame here</button>
+          <button onClick={() => ctx.onAction({ type: 'freeze', at: ctx.currentTime })} disabled={!inside || !video} className={`${btn.soft} py-1.5 text-[11px] flex items-center justify-center gap-1`} title="Hold the picture at the playhead for 1.5 seconds"><Magnet className="w-3.5 h-3.5 text-signal-300" /> Freeze frame here</button>
           <button onClick={() => ctx.onAction({ type: 'detach' })} disabled={!video || !c.hasAudio} className={`${btn.soft} py-1.5 text-[11px] flex items-center justify-center gap-1`} title="Move this clip's sound to its own track"><Volume2 className="w-3.5 h-3.5 text-emerald-300" /> Detach sound</button>
         </div>
       </Block>

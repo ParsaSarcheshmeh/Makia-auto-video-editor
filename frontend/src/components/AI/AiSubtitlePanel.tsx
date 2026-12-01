@@ -120,7 +120,7 @@ export const AiSubtitlePanel: React.FC<Props> = ({ captions, onUpdateCaptions, l
   return (
     <div className="p-2.5 border-b border-ink-800 space-y-2" aria-label="AI subtitle tools">
       <div className="flex items-center gap-2">
-        <Brain className="w-3.5 h-3.5 text-fuchsia-400" />
+        <Brain className="w-3.5 h-3.5 text-signal-400" />
         <span className="eyebrow !text-ink-300 flex-1">AI subtitles</span>
         <SpokenLanguageSelect className={`${selectCls} !w-auto !py-0.5 !text-[10px] max-w-[11rem]`} />
       </div>

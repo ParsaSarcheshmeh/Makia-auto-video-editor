@@ -118,7 +118,7 @@ export const EditPanel: React.FC<EditPanelProps> = ({
             <div key={o.id} className="absolute top-0 h-1/3 bg-amber-400/70" style={pctBand(o.start, o.end)} />
           ))}
           {texts.map((t) => (
-            <div key={t.id} className="absolute top-1/3 h-1/3 bg-fuchsia-400/70" style={pctBand(t.start, t.end)} />
+            <div key={t.id} className="absolute top-1/3 h-1/3 bg-signal-400/70" style={pctBand(t.start, t.end)} />
           ))}
           {tracks.map((t) => (
             <div
@@ -128,7 +128,7 @@ export const EditPanel: React.FC<EditPanelProps> = ({
             />
           ))}
           {edit.freezes.map((f, i) => (
-            <div key={i} className="absolute inset-y-0 w-0.5 bg-cyan-300" style={{ left: `${(f.at / Math.max(0.001, duration)) * 100}%` }} />
+            <div key={i} className="absolute inset-y-0 w-0.5 bg-signal-300" style={{ left: `${(f.at / Math.max(0.001, duration)) * 100}%` }} />
           ))}
           <div
             className="absolute inset-y-0 w-px bg-white shadow"
@@ -138,9 +138,9 @@ export const EditPanel: React.FC<EditPanelProps> = ({
         <p className="text-[10px] text-ink-500 flex justify-between font-mono">
           <span className="text-rose-400">cut</span>
           <span className="text-amber-400">layer</span>
-          <span className="text-fuchsia-400">title</span>
+          <span className="text-signal-400">title</span>
           <span className="text-emerald-400">audio</span>
-          <span className="text-cyan-300">freeze</span>
+          <span className="text-signal-300">freeze</span>
         </p>
       </div>
 
@@ -153,10 +153,10 @@ export const EditPanel: React.FC<EditPanelProps> = ({
           <span className="flex justify-between">
             <span>In {fmt(edit.trimStart)}</span>
             <button
-              className="text-signal-400 hover:text-signal-300"
+              className="text-signal-300 hover:text-signal-200"
               onClick={() => onEditPatch({ trimStart: Math.max(0, Math.min(currentTime, end - 0.1)) })}
             >
-              ⤫ set to playhead
+              Set to playhead
             </button>
           </span>
           <input
@@ -173,10 +173,10 @@ export const EditPanel: React.FC<EditPanelProps> = ({
           <span className="flex justify-between">
             <span>Out {fmt(end)}</span>
             <button
-              className="text-signal-400 hover:text-signal-300"
+              className="text-signal-300 hover:text-signal-200"
               onClick={() => onEditPatch({ trimEnd: Math.min(timeMax, Math.max(0, Math.max(currentTime, edit.trimStart + 0.1))) })}
             >
-              ⤫ set to playhead
+              Set to playhead
             </button>
           </span>
           <input
@@ -197,13 +197,13 @@ export const EditPanel: React.FC<EditPanelProps> = ({
         </p>
       </div>
 
-      <div className="rounded-xl border border-signal-500/30 bg-signal-500/5 p-3 text-[11px] text-ink-300 leading-relaxed">
-        <div className="font-bold text-white mb-1 flex items-center gap-1.5"><Scissors className="w-3.5 h-3.5 text-signal-400" /> Cutting, speed and freeze frames moved to the timeline</div>
+      <div className="rounded-lg bg-ink-800 p-3 text-[11px] text-ink-300 leading-relaxed">
+        <div className="font-semibold text-ink-100 mb-1 flex items-center gap-1.5"><Scissors className="w-3.5 h-3.5 text-ink-400" /> Cutting, speed and freeze frames live on the timeline</div>
         Split the picked clip with <b>S</b>, remove a stretch with <b>Cut out</b>, change a clip's speed or play it backwards in its own options, and hold a frame with <b>Add → Freeze frame</b>.
         Every clip has its own speed, sound, position and filters.
       </div>
 
-      <Section icon={<Volume2 className="w-4 h-4" />} title="Original sound" accent="text-emerald-400">
+      <Section icon={<Volume2 className="w-4 h-4" />} title="Original sound">
         <div className="mt-2 flex justify-between items-center text-[11px]">
           <span className="text-ink-400">Volume</span>
           <span className="font-mono text-emerald-300 text-sm font-bold">{pct(edit.volume)}</span>
@@ -238,7 +238,7 @@ export const EditPanel: React.FC<EditPanelProps> = ({
       </Section>
 
       {/* Framing */}
-      <Section icon={<Frame className="w-4 h-4" />} title="Framing & canvas" accent="text-violet-400">
+      <Section icon={<Frame className="w-4 h-4" />} title="Framing & canvas">
         <div className="flex items-center gap-1.5 mt-2">
           <Crop className="w-3.5 h-3.5 text-ink-500" />
           {[
@@ -381,7 +381,7 @@ export const EditPanel: React.FC<EditPanelProps> = ({
       </Section>
 
       {/* Export */}
-      <Section icon={<Download className="w-4 h-4" />} title="Export settings" accent="text-amber-400">
+      <Section icon={<Download className="w-4 h-4" />} title="Export settings">
         <div className="mt-2 flex flex-wrap gap-1">
           {FORMATS.map((f) => (
             <Chip key={f.id} active={output.format === f.id} onClick={() => patchOutput({ format: f.id })} title={f.hint}>

@@ -238,12 +238,12 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
     music: 'text-emerald-300',
     sfx: 'text-yellow-300',
     voice: 'text-rose-300',
-    audio: 'text-sky-300',
+    audio: 'text-ink-300',
   }
 
   return (
     <PanelShell wide>
-      <Section icon={<Music className="w-4 h-4" />} title="Add sound" accent="text-emerald-400">
+      <Section icon={<Music className="w-4 h-4" />} title="Add sound">
         <div className="grid grid-cols-2 gap-1.5 mt-2">
           <button onClick={() => onOpenLibrary('music')} className="py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 flex items-center justify-center gap-1.5">
             <Music className="w-3.5 h-3.5" /> Free music
@@ -252,7 +252,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
             <Zap className="w-3.5 h-3.5" /> Sound effects
           </button>
           <label className="py-2 rounded-lg bg-ink-800 text-[11px] text-ink-200 hover:bg-ink-700 flex items-center justify-center gap-1.5 cursor-pointer">
-            {busy === 'upload' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5 text-sky-400" />}
+            {busy === 'upload' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5 text-ink-400" />}
             Upload audio / video
             <input
               type="file"
@@ -266,7 +266,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
             />
           </label>
           <button onClick={() => onOpenLibrary('mine')} className="py-2 rounded-lg bg-ink-800 text-[11px] text-ink-200 hover:bg-ink-700 flex items-center justify-center gap-1.5">
-            <FolderOpen className="w-3.5 h-3.5 text-sky-400" /> My audio
+            <FolderOpen className="w-3.5 h-3.5 text-ink-400" /> My audio
           </button>
         </div>
 
@@ -302,14 +302,14 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
               dir="auto"
               rows={4}
               placeholder="Paste what you want to say — it scrolls on screen while you record."
-              className="mt-1 w-full bg-ink-950 border border-ink-700 rounded-lg p-2 text-[11px]"
+              className="mt-1 w-full bg-ink-800 border-0 rounded-lg p-2 text-[11px]"
             />
             <Slider label="Scroll speed" value={`${promptSpeed.toFixed(1)}×`} min={0.3} max={3} step={0.1} v={promptSpeed} onChange={setPromptSpeed} accent="rose" />
           </details>
         </div>
       </Section>
 
-      <Section icon={<Waves className="w-4 h-4" />} title={`Tracks (${tracks.length})`} accent="text-sky-400">
+      <Section icon={<Waves className="w-4 h-4" />} title={`Tracks (${tracks.length})`}>
         <div className="mt-2 space-y-2">
           {tracks.map((t) => {
             const usable = Math.max(0.1, (t.mediaDuration || 0) - t.trimIn)
@@ -382,7 +382,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                       disabled={busy !== null}
                       className="w-full py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 text-[11px] text-ink-200 flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
-                      {busy === `beats_${t.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5 text-sky-400" />}
+                      {busy === `beats_${t.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5 text-ink-400" />}
                       {t.beats?.length ? `${t.beats.length} beats marked — detect again` : 'Find the beats (for cutting on the beat)'}
                     </button>
                     {t.credit && <p className="text-[10px] text-ink-500 leading-snug" dir="auto">Credit: {t.credit}</p>}
@@ -395,7 +395,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
         </div>
       </Section>
 
-      <Section icon={<Mic className="w-4 h-4" />} title="Voice changer & EQ (original sound)" accent="text-rose-300">
+      <Section icon={<Mic className="w-4 h-4" />} title="Voice changer & EQ (original sound)">
         <div className="mt-2">
           <FxEditor fx={edit.audioFx} onChange={(fx) => onEditPatch({ audioFx: fx })} allowTempo={false} />
           {JSON.stringify(edit.audioFx) !== JSON.stringify(DEFAULT_AUDIO_FX) && (

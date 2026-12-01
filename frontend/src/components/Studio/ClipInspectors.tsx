@@ -77,7 +77,7 @@ export const Times: React.FC<{ start: number; end: number; max: number; now: num
           <span>{field === 'start' ? 'From' : 'To'}</span>
           <button className="text-signal-300 hover:text-white" onClick={() => onChange(field === 'start' ? { start: Math.min(now, end - 0.1) } : { end: Math.max(now, start + 0.1) })}>= playhead</button>
         </div>
-        <NumberField value={field === 'start' ? start : end} min={0} max={max} step={0.1} sibling={field === 'start' ? end : start} isStart={field === 'start'} onChange={(v) => onChange({ [field]: v })} className="w-full bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
+        <NumberField value={field === 'start' ? start : end} min={0} max={max} step={0.1} sibling={field === 'start' ? end : start} isStart={field === 'start'} onChange={(v) => onChange({ [field]: v })} className="w-full bg-ink-800 border-0 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
       </div>
     ))}
   </div>
@@ -156,10 +156,10 @@ export const TrackInspector: React.FC<{ ctx: StudioCtx; t: AudioTrack }> = ({ ct
         <audio controls preload="none" src={t.url} className="w-full h-8" />
         <div className="grid grid-cols-2 gap-2">
           <label className="text-[10px] text-ink-500">Starts at (s)
-            <NumberField value={t.start} min={0} max={ctx.mediaDuration} step={0.1} onChange={(v) => set({ start: v })} className="mt-1 w-full bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
+            <NumberField value={t.start} min={0} max={ctx.mediaDuration} step={0.1} onChange={(v) => set({ start: v })} className="mt-1 w-full bg-ink-800 border-0 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
           </label>
           <label className="text-[10px] text-ink-500">Skip the first (s)
-            <NumberField value={t.trimIn} min={0} max={Math.max(0.1, t.mediaDuration - 0.2)} step={0.1} onChange={(v) => set({ trimIn: v })} className="mt-1 w-full bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
+            <NumberField value={t.trimIn} min={0} max={Math.max(0.1, t.mediaDuration - 0.2)} step={0.1} onChange={(v) => set({ trimIn: v })} className="mt-1 w-full bg-ink-800 border-0 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
           </label>
         </div>
         <Slider label="Volume" value={`${Math.round(t.volume * 100)}%`} min={0} max={2} step={0.05} v={Math.min(2, t.volume)} onChange={(v) => set({ volume: v })} />

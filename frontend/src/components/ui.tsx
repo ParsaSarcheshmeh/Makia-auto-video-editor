@@ -11,10 +11,11 @@ export const Section: React.FC<{
   accent?: string
   right?: React.ReactNode
   children: React.ReactNode
-}> = ({ icon, title, accent = 'text-signal-400', right, children }) => (
+}> = ({ icon, title, accent = 'text-ink-300', right, children }) => (
   <div className="border-t border-ink-800 pt-3">
     <h2 className="h-title flex items-center gap-2">
-      <span className={accent}>{icon}</span> <span className="flex-1">{title}</span>
+      <span className={`w-6 h-6 rounded-md bg-signal-950 grid place-items-center shrink-0 ${accent === "text-ink-300" ? "text-signal-300" : accent}`}>{icon}</span>
+      <span className="flex-1">{title}</span>
       {right}
     </h2>
     {children}
@@ -23,13 +24,13 @@ export const Section: React.FC<{
 
 const ACCENT_CLASS: Record<string, string> = {
   signal: 'accent-signal-500',
-  sky: 'accent-sky-500',
+  sky: 'accent-ink-500',
   emerald: 'accent-emerald-500',
-  violet: 'accent-violet-500',
-  fuchsia: 'accent-fuchsia-500',
+  violet: 'accent-signal-500',
+  fuchsia: 'accent-signal-500',
   amber: 'accent-amber-500',
   rose: 'accent-rose-500',
-  cyan: 'accent-cyan-500',
+  cyan: 'accent-signal-500',
 }
 
 export const Slider: React.FC<{
@@ -179,5 +180,5 @@ export const btn = {
   primary:
     'rounded-lg cta font-semibold disabled:opacity-50 disabled:shadow-none transition',
   soft: 'rounded-lg bg-ink-800 hover:bg-ink-700 text-ink-200 transition disabled:opacity-50',
-  ghost: 'rounded-lg text-ink-400 hover:text-white hover:bg-white/5 transition',
+  ghost: 'rounded-lg text-ink-300 hover:text-ink-50 hover:bg-ink-800 transition',
 }

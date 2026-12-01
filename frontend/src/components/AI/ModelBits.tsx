@@ -21,7 +21,7 @@ export const PlacementView: React.FC<{ placement: AiPlacement }> = ({ placement:
     <div className="mt-2" title={p.notes.join('\n')}>
       <div className="flex h-1.5 rounded-full overflow-hidden bg-ink-800" role="img" aria-label={p.headline}>
         {seg(p.gpu_mb, 'bg-emerald-500', 'Video memory')}
-        {seg(inRam, 'bg-sky-500', 'RAM')}
+        {seg(inRam, 'bg-ink-500', 'RAM')}
         {seg(p.stream_mb, 'bg-amber-500', 'Read from disk')}
       </div>
       <div className="mt-1 text-[10px] text-ink-400 leading-snug">

@@ -55,18 +55,19 @@ export const toast = {
   update,
 }
 
+// A toast is the one light surface in the studio, the way the site inverts a small message: dark ink on light paper.
 const ICONS: Record<ToastKind, React.ReactNode> = {
-  success: <CheckCircle2 className="w-4 h-4 text-emerald-400" />,
-  error: <AlertTriangle className="w-4 h-4 text-rose-400" />,
-  info: <Info className="w-4 h-4 text-signal-400" />,
-  loading: <Loader2 className="w-4 h-4 text-signal-400 animate-spin" />,
+  success: <CheckCircle2 className="w-4 h-4 text-ink-950/80" />,
+  error: <AlertTriangle className="w-4 h-4 text-ink-950/80" />,
+  info: <Info className="w-4 h-4 text-ink-950/80" />,
+  loading: <Loader2 className="w-4 h-4 text-ink-950/80 animate-spin" />,
 }
 
-const RING: Record<ToastKind, string> = {
-  success: 'border-emerald-500/40',
-  error: 'border-rose-500/40',
-  info: 'border-signal-500/40',
-  loading: 'border-signal-500/40',
+const FILL: Record<ToastKind, string> = {
+  success: 'bg-emerald-400 text-ink-950',
+  error: 'bg-rose-400 text-ink-950',
+  info: 'bg-ink-50 text-ink-950',
+  loading: 'bg-ink-50 text-ink-950',
 }
 
 export const ToastHost: React.FC = () => {
@@ -84,13 +85,13 @@ export const ToastHost: React.FC = () => {
         <div
           key={t.id}
           role="status"
-          className={`pointer-events-auto flex items-start gap-2.5 bg-ink-850/95 backdrop-blur-md border ${RING[t.kind]} rounded-xl px-3.5 py-2.5 shadow-2xl shadow-black/60 animate-toast-in`}
+          className={`pointer-events-auto flex items-start gap-2.5 ${FILL[t.kind]} rounded-lg px-3.5 py-2.5 shadow-[0_20px_44px_-16px_rgba(0,0,0,0.8)] animate-toast-in`}
         >
           <div className="mt-0.5 shrink-0">{ICONS[t.kind]}</div>
-          <div className="text-xs text-ink-200 leading-relaxed flex-1 break-words">{t.message}</div>
+          <div className="text-xs leading-relaxed flex-1 break-words">{t.message}</div>
           <button
             onClick={() => dismiss(t.id)}
-            className="text-ink-500 hover:text-ink-200 transition shrink-0"
+            className="text-ink-950/50 hover:text-ink-950 transition shrink-0"
             aria-label="Dismiss notification"
           >
             <X className="w-3.5 h-3.5" />

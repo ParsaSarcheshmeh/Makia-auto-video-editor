@@ -11,7 +11,7 @@ import type { StudioCtx } from './types'
 import { Block } from './ui'
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t % 1) * 10)}`
-const TONE: Record<TidyItem['kind'], string> = { dead: 'bg-sky-500/20 text-sky-200', hiccup: 'bg-rose-500/20 text-rose-200', filler: 'bg-amber-500/20 text-amber-200', stretch: 'bg-violet-500/20 text-violet-200' }
+const TONE: Record<TidyItem['kind'], string> = { dead: 'bg-ink-500/20 text-ink-200', hiccup: 'bg-rose-500/20 text-rose-200', filler: 'bg-amber-500/20 text-amber-200', stretch: 'bg-signal-500/20 text-signal-200' }
 /** How tight a pause may be left: the shortest pause that is cut, and the breath of it that stays. */
 const PACE = [
   { id: 'gentle', label: 'Gentle', gap: 0.8, keep: 0.35 },
@@ -113,7 +113,7 @@ export const TidyPanel: React.FC<{ ctx: StudioCtx }> = ({ ctx }) => {
           <div className="grid grid-cols-3 gap-1" role="group" aria-label="How tight">
             {PACE.map((p) => {
               const on = Math.abs(minGap - p.gap) < 0.01 && Math.abs(keep - p.keep) < 0.01
-              return <button key={p.id} onClick={() => { setMinGap(p.gap); setKeep(p.keep) }} aria-pressed={on} className={`py-1 rounded-md text-[11px] border ${on ? 'border-signal-400 bg-signal-500/20 text-white' : 'border-ink-700 text-ink-300 hover:bg-white/5'}`}>{p.label}</button>
+              return <button key={p.id} onClick={() => { setMinGap(p.gap); setKeep(p.keep) }} aria-pressed={on} className={`py-1 rounded-md text-[11px] border ${on ? 'border-signal-400 bg-signal-500/20 text-white' : 'border-ink-700 text-ink-300 hover:bg-ink-800'}`}>{p.label}</button>
             })}
           </div>
           <Slider label="Cut pauses longer than" value={`${minGap.toFixed(2)} s`} min={0.25} max={3} step={0.05} v={minGap} onChange={setMinGap} accent="cyan" />

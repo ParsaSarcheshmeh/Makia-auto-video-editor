@@ -138,7 +138,7 @@ export const CoverPanel: React.FC = () => {
             <div className="flex gap-1" role="radiogroup" aria-label="Tone">
               {(['anar', 'ink'] as const).map((id) => (
                 <button key={id} type="button" role="radio" aria-checked={accent === id} onClick={() => setAccent(id)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition ${accent === id ? 'bg-signal-500/20 border-signal-400 text-white' : 'border-ink-700 text-ink-400 hover:text-white hover:border-ink-500'}`}>
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition ${accent === id ? 'bg-signal-600 border-transparent text-white' : 'border-ink-700 text-ink-400 hover:text-white hover:border-ink-500'}`}>
                   {id === 'anar' ? 'warm' : 'cool'}
                 </button>
               ))}

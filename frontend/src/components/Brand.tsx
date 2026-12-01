@@ -33,11 +33,11 @@ export const BrandMark: React.FC<{ size?: number; className?: string }> = ({ siz
   )
 }
 
-/** "MakiaAutoVideo" set like a film title: the middle word takes the signal colour. The caller picks the display (`inline-flex`, or `hidden xl:inline-flex`). */
+/** "MakiaAutoVideo": the site's wordmark weight, with the middle word in the signal colour. */
 export const Wordmark: React.FC<{ className?: string }> = ({ className = '' }) => (
   <span className={`items-baseline whitespace-nowrap ${className}`}>
-    <span className="title-serif text-[23px] leading-none text-ink-50">
-      Makia<span className="text-signal-400">Auto</span>Video
+    <span className="font-sans text-[17px] font-bold leading-none tracking-[-0.01em] text-ink-50">
+      Makia<span className="text-signal-300">Auto</span>Video
     </span>
   </span>
 )

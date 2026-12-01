@@ -159,7 +159,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({ providers, owner, on
 
   return (
     <Card
-      title={<><Server className="w-4 h-4 text-sky-400" /> Providers <span className="text-[11px] font-normal text-ink-500">({providers.length})</span></>}
+      title={<><Server className="w-4 h-4 text-ink-400" /> Providers <span className="text-[11px] font-normal text-ink-500">({providers.length})</span></>}
       right={owner && !editing && (
         <button onClick={() => startNew()} className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-signal-600 hover:bg-signal-500 text-white text-[11px] font-semibold">
           <Plus className="w-3.5 h-3.5" /> Add provider
@@ -230,7 +230,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({ providers, owner, on
               ))}
             </div>
           )}
-          {hint && <p className="text-[11px] text-sky-300 mb-2">{hint}</p>}
+          {hint && <p className="text-[11px] text-ink-300 mb-2">{hint}</p>}
           <div className="grid gap-2.5 md:grid-cols-2">
             <Field label="Name"><input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Living-room PC" maxLength={60} /></Field>
             <Field label="Kind">

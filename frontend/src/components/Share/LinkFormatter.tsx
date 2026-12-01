@@ -61,9 +61,9 @@ export const LinkFormatter: React.FC<LinkFormatterProps> = ({ seed }) => {
   }
 
   return (
-    <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2">
+    <div className="rounded-2xl border border-ink-500/30 bg-ink-500/5 p-3 space-y-2">
       <h3 className="h-title flex items-center gap-2">
-        <Link2 className="w-4 h-4 text-sky-400" /> Link formatter (Telegram & more)
+        <Link2 className="w-4 h-4 text-ink-400" /> Link formatter (Telegram & more)
       </h3>
       <p className="text-[11px] text-ink-400">Turn words into a link people can tap, e.g. “Watch our video” instead of a long address.</p>
       {rows.map((r, i) => {
@@ -75,7 +75,7 @@ export const LinkFormatter: React.FC<LinkFormatterProps> = ({ seed }) => {
               dir="auto"
               onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
               placeholder="Text people see"
-              className="bg-ink-950 border border-ink-700 rounded-lg px-2 py-1.5 text-xs"
+              className="bg-ink-800 border-0 rounded-lg px-2 py-1.5 text-xs"
             />
             <input
               value={r.url}
@@ -93,7 +93,7 @@ export const LinkFormatter: React.FC<LinkFormatterProps> = ({ seed }) => {
           </div>
         )
       })}
-      <button onClick={() => setRows((rs) => [...rs, { text: '', url: '' }])} className="text-[11px] text-sky-300 hover:text-sky-200 flex items-center gap-1">
+      <button onClick={() => setRows((rs) => [...rs, { text: '', url: '' }])} className="text-[11px] text-ink-300 hover:text-ink-200 flex items-center gap-1">
         <Plus className="w-3 h-3" /> Another link
       </button>
 
@@ -103,7 +103,7 @@ export const LinkFormatter: React.FC<LinkFormatterProps> = ({ seed }) => {
         ) : (
           valid.map((r, i) => (
             <div key={i}>
-              <a href={r.url} target="_blank" rel="noreferrer noopener" className="text-sky-400 underline underline-offset-2">
+              <a href={r.url} target="_blank" rel="noreferrer noopener" className="text-ink-400 underline underline-offset-2">
                 {r.text.trim() || r.url}
               </a>
             </div>
@@ -125,7 +125,7 @@ export const LinkFormatter: React.FC<LinkFormatterProps> = ({ seed }) => {
             {f.id === 'rich' ? 'Copy clickable text' : f.label}
           </button>
         ))}
-        <button onClick={tgShare} className="col-span-2 py-1.5 rounded-lg bg-[#229ED9]/20 border border-[#229ED9]/50 text-[11px] font-semibold text-sky-200 hover:bg-[#229ED9]/30 flex items-center justify-center gap-1">
+        <button onClick={tgShare} className="col-span-2 py-1.5 rounded-lg bg-[#229ED9]/20 border border-[#229ED9]/50 text-[11px] font-semibold text-ink-200 hover:bg-[#229ED9]/30 flex items-center justify-center gap-1">
           <Send className="w-3.5 h-3.5" /> Share to a Telegram chat
         </button>
       </div>

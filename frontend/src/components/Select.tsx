@@ -67,7 +67,7 @@ const MAX_LIST = 320
 /** Type-ahead letters typed within this many milliseconds are read as one word. */
 const TYPE_AHEAD_MS = 600
 
-const fallbackBox = 'w-full bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-ink-100'
+const fallbackBox = 'w-full bg-ink-800 border-0 rounded-lg px-2.5 py-1.5 text-xs text-ink-100'
 
 interface Place {
   left: number

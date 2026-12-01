@@ -46,7 +46,7 @@ const Machine: React.FC<{ data: AiOverview; onFree: () => void; busy: boolean }>
         <div className="min-w-0">
           <div className="text-[11px] text-ink-400">{m.cpu_threads} CPU threads</div>
           <div className="flex justify-between text-[11px] text-ink-300 mt-1"><span>Memory (RAM)</span><span className="font-mono">{mb(usedR)} / {mb(m.ram_total_mb)}</span></div>
-          <Bar percent={m.ram_total_mb ? (usedR / m.ram_total_mb) * 100 : 0} tone="bg-sky-500" />
+          <Bar percent={m.ram_total_mb ? (usedR / m.ram_total_mb) * 100 : 0} tone="bg-ink-500" />
           <div className="text-[10px] text-ink-500 mt-1">{m.disk_free_gb} GB free on disk</div>
         </div>
         <div className="min-w-0 text-[11px] space-y-1">
@@ -220,7 +220,7 @@ export const ModelsPanel: React.FC = () => {
               computer, on your phone, or from a hosted service.
             </p>
           </div>
-          <button onClick={() => void refresh()} className="p-2 rounded-lg text-ink-400 hover:text-white hover:bg-white/5" aria-label="Refresh"><RefreshCw className="w-4 h-4" /></button>
+          <button onClick={() => void refresh()} className="p-2 rounded-lg text-ink-400 hover:text-white hover:bg-ink-800" aria-label="Refresh"><RefreshCw className="w-4 h-4" /></button>
         </header>
 
         {!data.is_owner && (

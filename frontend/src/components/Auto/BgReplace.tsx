@@ -164,10 +164,10 @@ export const BgReplace: React.FC<Props> = ({ enabled, onEnabled, value, onChange
         <div className="rounded-lg border border-ink-700 p-2 space-y-2">
           <textarea dir="auto" value={text} onChange={(e) => setText(e.target.value)} rows={2} aria-label="What the background should be"
             placeholder="Describe the background you want, in any language. Leave it empty and the AI proposes rooms that suit this video and what you chose before."
-            className="w-full bg-ink-950 border border-ink-700 rounded-md px-2 py-1 text-[11px] text-ink-100 placeholder:text-ink-600 resize-none" />
+            className="w-full bg-ink-800 border-0 rounded-md px-2 py-1 text-[11px] text-ink-100 placeholder:text-ink-600 resize-none" />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <label className="flex items-center gap-1.5 text-[10px] text-ink-400">How many
-              <Select value={count} onChange={setCount} ariaLabel="How many" className="bg-ink-950 border border-ink-700 rounded px-1 py-0.5 text-[11px] text-ink-100"
+              <Select value={count} onChange={setCount} ariaLabel="How many" className="bg-ink-800 border-0 rounded px-1 py-0.5 text-[11px] text-ink-100"
                 options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))} />
             </label>
             {text.trim() && (
@@ -175,7 +175,7 @@ export const BgReplace: React.FC<Props> = ({ enabled, onEnabled, value, onChange
                 <span className="text-[10px] text-ink-400 mr-0.5">They differ by</span>
                 {([['seeds', 'chance only', 'The same words painted again: the same room, seen a little differently'], ['words', 'AI rewording', 'The AI model writes your description out as different rooms of that kind'], ['both', 'both', 'Reworded by the AI model and painted with different chance']] as [Vary, string, string][]).map(([id, label, hint]) => (
                   <button key={id} type="button" role="radio" aria-checked={vary === id} title={hint} onClick={() => setVary(id)}
-                    className={`px-2 py-0.5 rounded text-[10px] border ${vary === id ? 'bg-signal-500/20 border-signal-400 text-white' : 'border-ink-700 text-ink-400 hover:text-white'}`}>{label}</button>
+                    className={`px-2 py-0.5 rounded text-[10px] border ${vary === id ? 'bg-signal-600 border-transparent text-white' : 'border-ink-700 text-ink-400 hover:text-white'}`}>{label}</button>
                 ))}
               </div>
             )}
@@ -205,7 +205,7 @@ export const BgReplace: React.FC<Props> = ({ enabled, onEnabled, value, onChange
           <span className="text-[10px] text-ink-400 mr-1">Background focus</span>
           {FOCUS.map((f) => (
             <button key={f.id} type="button" role="radio" aria-checked={Math.abs(blur - f.id) < 0.05} onClick={() => onBlur(f.id)}
-              className={`px-2 py-0.5 rounded text-[10px] border ${Math.abs(blur - f.id) < 0.05 ? 'bg-signal-500/20 border-signal-400 text-white' : 'border-ink-700 text-ink-400 hover:text-white'}`}>{f.label}</button>
+              className={`px-2 py-0.5 rounded text-[10px] border ${Math.abs(blur - f.id) < 0.05 ? 'bg-signal-600 border-transparent text-white' : 'border-ink-700 text-ink-400 hover:text-white'}`}>{f.label}</button>
           ))}
         </div>
       )}

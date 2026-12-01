@@ -220,7 +220,7 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ isOpen, initialTab, 
                   search({ q: query })
                 }}
               >
-                <div className="flex-1 flex items-center gap-1.5 bg-ink-950 border border-ink-700 rounded-lg px-2">
+                <div className="flex-1 flex items-center gap-1.5 bg-ink-800 border-0 rounded-lg px-2">
                   <Search className="w-3.5 h-3.5 text-ink-500" />
                   <input
                     value={query}
@@ -260,7 +260,7 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ isOpen, initialTab, 
           )}
           {tab === 'ai' ? null : tab === 'mine'
             ? local.map((f) => (
-                <div key={f.path} className="flex items-center gap-2 p-2 rounded-lg hover:bg-white/5">
+                <div key={f.path} className="flex items-center gap-2 p-2 rounded-lg hover:bg-ink-800">
                   <button
                     onClick={() => togglePreview(f.path, async () => f.url)}
                     className="w-8 h-8 rounded-full bg-ink-800 flex items-center justify-center text-emerald-300 shrink-0"
@@ -282,7 +282,7 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ isOpen, initialTab, 
                 </div>
               ))
             : results.map((r) => (
-                <div key={r.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-white/5">
+                <div key={r.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-ink-800">
                   <button
                     onClick={() => togglePreview(r.id, async () => (await ensureLocal(r)).url)}
                     disabled={fetching !== null && fetching !== r.id}
@@ -308,7 +308,7 @@ export const MusicLibrary: React.FC<MusicLibraryProps> = ({ isOpen, initialTab, 
                   </div>
                   <span
                     className={`text-[9px] px-1.5 py-0.5 rounded font-mono ${
-                      r.commercial_ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-sky-500/15 text-sky-300'
+                      r.commercial_ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-ink-500/15 text-ink-300'
                     }`}
                     title={r.commercial_ok ? 'Free for any use' : 'Free for non-commercial (family/personal) use'}
                   >

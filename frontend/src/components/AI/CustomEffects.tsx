@@ -122,7 +122,7 @@ export const CustomEffects: React.FC<Props> = ({ edit, onEditPatch, videoPath, c
 
   return (
     <>
-      <Section icon={<Sparkles className="w-4 h-4" />} title="Create an effect with AI" accent="text-fuchsia-300">
+      <Section icon={<Sparkles className="w-4 h-4" />} title="Create an effect with AI">
         <p className="text-[11px] text-ink-500 mt-1 leading-relaxed">Describe the feeling. The AI combines the studio's looks, effects and effect nodes: it can only use things that really render.</p>
         <textarea className={`${inputCls} h-16 mt-2`} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="a dreamy 80s VHS memory with a warm glow" maxLength={300} />
         <button onClick={() => void create()} disabled={!prompt.trim() || job.running} className="mt-2 w-full py-1.5 rounded-lg cta text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50">
@@ -130,7 +130,7 @@ export const CustomEffects: React.FC<Props> = ({ edit, onEditPatch, videoPath, c
         </button>
         <JobStatus job={job} onDismiss={job.clearError} />
         {created && (
-          <div className="mt-2 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/5 p-2.5">
+          <div className="mt-2 rounded-xl border border-signal-500/30 bg-signal-500/5 p-2.5">
             <div className="text-xs font-bold text-white break-words" dir="auto">{created.recipe.name}</div>
             <div className="flex flex-wrap gap-1 mt-1.5">{summary(created.recipe).map((t) => <Badge key={t} tone="violet">{t}</Badge>)}</div>
             <p className="text-[10px] text-ink-500 mt-1.5">{created.engine === 'ai' ? `Designed by ${created.model}.` : 'Made from keywords (no writing model available).'}{created.error && created.engine === 'rules' ? ` ${created.error}` : ''}</p>
@@ -143,7 +143,7 @@ export const CustomEffects: React.FC<Props> = ({ edit, onEditPatch, videoPath, c
         )}
       </Section>
 
-      <Section icon={<Wand2 className="w-4 h-4" />} title="Effect nodes" accent="text-sky-300" right={<span className="text-[10px] text-ink-500">{edit.customFx.length}/8</span>}>
+      <Section icon={<Wand2 className="w-4 h-4" />} title="Effect nodes" right={<span className="text-[10px] text-ink-500">{edit.customFx.length}/8</span>}>
         <p className="text-[11px] text-ink-500 mt-1 leading-relaxed">Stack your own effects. They run in this order, after the look and effects above.</p>
         <div className="space-y-2 mt-2">
           {edit.customFx.map((n, i) => {
@@ -165,7 +165,7 @@ export const CustomEffects: React.FC<Props> = ({ edit, onEditPatch, videoPath, c
                 ) : (
                   <label key={p.id} className="block text-[11px] text-ink-400 mt-2">
                     <span className="flex justify-between"><span>{p.label || p.id}</span><span className="font-mono text-ink-300">{Number(n.params[p.id] ?? p.default).toFixed(stepFor(p) < 1 ? 2 : 0)}</span></span>
-                    <input type="range" min={p.min} max={p.max} step={stepFor(p)} value={Number(n.params[p.id] ?? p.default)} onChange={(e) => setParam(i, p.id, parseFloat(e.target.value))} className="w-full accent-sky-500" />
+                    <input type="range" min={p.min} max={p.max} step={stepFor(p)} value={Number(n.params[p.id] ?? p.default)} onChange={(e) => setParam(i, p.id, parseFloat(e.target.value))} className="w-full accent-ink-500" />
                   </label>
                 ))}
               </div>
@@ -182,7 +182,7 @@ export const CustomEffects: React.FC<Props> = ({ edit, onEditPatch, videoPath, c
           <button onClick={() => void render(recipeOf(edit))} disabled={!videoPath || previewing} className="flex-1 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 text-ink-100 text-[11px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">
             {previewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />} Preview this frame
           </button>
-          <label className="flex items-center gap-1 text-[10px] text-ink-400 cursor-pointer"><input type="checkbox" className="accent-sky-500" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live</label>
+          <label className="flex items-center gap-1 text-[10px] text-ink-400 cursor-pointer"><input type="checkbox" className="accent-ink-500" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live</label>
         </div>
         {preview && <img src={preview} alt="Effect preview" className="mt-2 w-full rounded-lg border border-ink-800" />}
         <p className="text-[10px] text-ink-600 mt-1">The preview is rendered by the same engine as the export, so it is exact. The player itself shows only the basic looks.</p>
@@ -192,7 +192,7 @@ export const CustomEffects: React.FC<Props> = ({ edit, onEditPatch, videoPath, c
       </Section>
 
       {saved.length > 0 && (
-        <Section icon={<Save className="w-4 h-4" />} title="My effects" accent="text-amber-300">
+        <Section icon={<Save className="w-4 h-4" />} title="My effects">
           <div className="space-y-1.5 mt-2">
             {saved.map((s) => (
               <div key={s.id} className="flex items-center gap-2 rounded-lg border border-ink-800 bg-ink-925 px-2.5 py-1.5">

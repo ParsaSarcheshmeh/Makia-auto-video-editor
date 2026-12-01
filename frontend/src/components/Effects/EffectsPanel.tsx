@@ -69,7 +69,7 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
       <Section
         icon={<Palette className="w-4 h-4" />}
         title="Looks"
-        accent="text-pink-400"
+       
         right={
           <button onClick={() => setThumb(grabFrame())} className="text-ink-500 hover:text-white" title="Refresh previews from the current frame">
             <RefreshCw className="w-3.5 h-3.5" />
@@ -91,11 +91,11 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
                 key={look.id}
                 onClick={() => onEditPatch({ look: look.id })}
                 className={`rounded-lg overflow-hidden border text-left transition ${
-                  active ? 'border-pink-400 ring-2 ring-pink-500/40' : 'border-ink-800 hover:border-ink-600'
+                  active ? 'border-signal-400 ring-2 ring-signal-500/40' : 'border-ink-800 hover:border-ink-600'
                 }`}
               >
                 <div
-                  className="h-14 bg-gradient-to-br from-sky-700 via-amber-500 to-rose-600 bg-cover bg-center"
+                  className="h-14 bg-gradient-to-br from-ink-700 via-amber-500 to-rose-600 bg-cover bg-center"
                   style={{ backgroundImage: thumb ? `url(${thumb})` : undefined, filter: look.css || undefined }}
                 />
                 <div className={`px-1 py-0.5 text-[9px] truncate ${active ? 'bg-signal-600 text-white' : 'bg-ink-900 text-ink-300'}`}>
@@ -122,7 +122,6 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
       <Section
         icon={<SlidersHorizontal className="w-4 h-4" />}
         title="Adjust"
-        accent="text-violet-400"
         right={
           <button
             onClick={() =>
@@ -158,7 +157,6 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
       <Section
         icon={<Wand2 className="w-4 h-4" />}
         title="Effects"
-        accent="text-cyan-400"
         right={
           activeFx > 0 ? (
             <button onClick={() => onEditPatch({ effects: {} })} className="text-[10px] text-ink-500 hover:text-white font-normal">
@@ -178,11 +176,11 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
                   return (
                     <div
                       key={e.id}
-                      className={`rounded-lg border px-2 py-1.5 transition ${v > 0 ? 'border-cyan-500/60 bg-cyan-500/10' : 'border-ink-800'}`}
+                      className={`rounded-lg border px-2 py-1.5 transition ${v > 0 ? 'border-signal-500/60 bg-signal-500/10' : 'border-ink-800'}`}
                     >
                       <button onClick={() => setEffect(e.id, v > 0 ? 0 : 0.6)} className="w-full text-left text-[11px] font-semibold text-ink-200 flex justify-between">
                         {e.name}
-                        <span className="text-[9px] font-mono text-cyan-300">{v > 0 ? pct(v) : 'off'}</span>
+                        <span className="text-[9px] font-mono text-signal-300">{v > 0 ? pct(v) : 'off'}</span>
                       </button>
                       {v > 0 && (
                         <input
@@ -192,7 +190,7 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
                           step={0.05}
                           value={v}
                           onChange={(ev) => setEffect(e.id, parseFloat(ev.target.value))}
-                          className="w-full accent-cyan-500"
+                          className="w-full accent-signal-500"
                         />
                       )}
                     </div>
@@ -204,10 +202,10 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
         <p className="text-[10px] text-ink-500 mt-2">Motion effects (zoom, shake) and textures render fully in the export.</p>
       </Section>
 
-      <Section icon={<ZoomIn className="w-4 h-4" />} title="Zoom moments" accent="text-teal-300">
+      <Section icon={<ZoomIn className="w-4 h-4" />} title="Zoom moments">
         <button
           onClick={() => onEditPatch({ zooms: [...edit.zooms, { start: currentTime, end: currentTime + 2, amount: 0.5 }] })}
-          className="mt-2 w-full py-1.5 rounded-lg bg-teal-500/15 border border-teal-500/40 text-[11px] font-semibold text-teal-200 hover:bg-signal-500/25 flex items-center justify-center gap-1"
+          className="mt-2 w-full py-1.5 rounded-lg bg-ink-500/15 border border-ink-500/40 text-[11px] font-semibold text-ink-200 hover:bg-signal-500/25 flex items-center justify-center gap-1"
         >
           <Plus className="w-3.5 h-3.5" /> Punch-in zoom at playhead
         </button>
@@ -215,7 +213,7 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
           {edit.zooms.map((z, i) => (
             <div key={i} className="rounded-lg border border-ink-800 px-2 py-1">
               <div className="flex items-center gap-2 text-[10px]">
-                <span className="font-mono text-teal-300">
+                <span className="font-mono text-ink-300">
                   {fmtTime(z.start)} → {fmtTime(z.end)}
                 </span>
                 <span className="flex-1" />
@@ -233,7 +231,7 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({ edit, onEditPatch, g
         </div>
       </Section>
 
-      <Section icon={<Clapperboard className="w-4 h-4" />} title="Transitions" accent="text-amber-400">
+      <Section icon={<Clapperboard className="w-4 h-4" />} title="Transitions">
         <p className="text-[11px] text-ink-400 mt-2">At every cut</p>
         <div className="flex flex-wrap gap-1 mt-1">
           {(catalog?.transitions ?? []).map((t) => (

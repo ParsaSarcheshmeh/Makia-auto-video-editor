@@ -145,7 +145,7 @@ export const BgTuneModal: React.FC<Props> = ({ video, backdrop, blur, language, 
             <label htmlFor="bg-describe" className="block text-[11px] text-ink-400 mb-1">Or say it in your own words</label>
             <textarea id="bg-describe" dir="auto" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Keep the painting on the wall, remove the blue box"
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); describe() } }}
-              className="w-full bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-ink-100 placeholder:text-ink-600 resize-none" />
+              className="w-full bg-ink-800 border-0 rounded-lg px-2.5 py-1.5 text-xs text-ink-100 placeholder:text-ink-600 resize-none" />
             <button type="button" onClick={describe} disabled={!!busy || !text.trim()} className="mt-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-signal-500 text-white disabled:opacity-40">Do it</button>
           </div>
 

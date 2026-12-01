@@ -153,13 +153,13 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
   return (
     <PanelShell wide>
       {/* Titles */}
-      <Section icon={<Type className="w-4 h-4" />} title="Text" accent="text-fuchsia-400">
+      <Section icon={<Type className="w-4 h-4" />} title="Text">
         <div className="grid grid-cols-3 gap-1 mt-2">
           {TEXT_PRESETS.map((p) => (
             <button
               key={p.label}
               onClick={() => onAddText(p.preset)}
-              className="py-1.5 rounded-lg bg-fuchsia-500/10 border border-fuchsia-500/30 text-[10px] font-semibold text-fuchsia-200 hover:bg-signal-500/25 transition"
+              className="py-1.5 rounded-lg bg-signal-500/10 border border-signal-500/30 text-[10px] font-semibold text-signal-200 hover:bg-signal-500/25 transition"
             >
               + {p.label}
             </button>
@@ -297,7 +297,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
       </Section>
 
       {/* Pictures & video */}
-      <Section icon={<ImagePlus className="w-4 h-4" />} title="Pictures & video layers" accent="text-amber-400">
+      <Section icon={<ImagePlus className="w-4 h-4" />} title="Pictures & video layers">
         <div className="grid grid-cols-2 gap-1.5 mt-2">
           <label className="px-2 py-1.5 rounded-lg bg-ink-800 text-[11px] text-center cursor-pointer hover:bg-ink-700 flex items-center justify-center gap-1">
             <ImagePlus className="w-3.5 h-3.5 text-amber-400" /> Add pictures

@@ -346,7 +346,7 @@ export const HuggingFaceBrowser: React.FC<Props> = ({ owner, downloads, onChange
 
   // ── search view ──
   return (
-    <Card title={<><Globe className="w-4 h-4 text-sky-400" /> Browse Hugging Face</>} right={
+    <Card title={<><Globe className="w-4 h-4 text-ink-400" /> Browse Hugging Face</>} right={
       <button onClick={() => void loadUpgrades()} className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold ${showUpgrades ? 'bg-amber-500/20 text-amber-200' : 'bg-ink-800 text-ink-200 hover:bg-ink-700'}`}>
         <ArrowUpCircle className="w-3 h-3" /> Newer versions
       </button>

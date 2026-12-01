@@ -2870,7 +2870,7 @@ export function App() {
         onClick={() => { setMobileMenuOpen(false); onClick() }}
         disabled={disabled}
         className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-left w-full transition ${
-          disabled ? 'text-ink-600 cursor-not-allowed' : 'text-ink-200 hover:bg-white/5'
+          disabled ? 'text-ink-600 cursor-not-allowed' : 'text-ink-200 hover:bg-ink-800'
         }`}
       >
         <Icon className="w-4 h-4 text-signal-400" />
@@ -2890,13 +2890,13 @@ export function App() {
             {isTranscribing && <span className="text-[10px] text-emerald-400 animate-pulse ml-1">transcribing…</span>}
           </div>
           <div className="flex items-center gap-1">
-            <button onClick={handleUndo} disabled={!history.canUndo} className={`p-2 rounded-lg ${history.canUndo ? 'text-ink-200 hover:bg-white/5' : 'text-ink-600'}`} aria-label="Undo">
+            <button onClick={handleUndo} disabled={!history.canUndo} className={`p-2 rounded-lg ${history.canUndo ? 'text-ink-200 hover:bg-ink-800' : 'text-ink-600'}`} aria-label="Undo">
               <Undo2 className="w-4 h-4" />
             </button>
-            <button onClick={handleRedo} disabled={!history.canRedo} className={`p-2 rounded-lg ${history.canRedo ? 'text-ink-200 hover:bg-white/5' : 'text-ink-600'}`} aria-label="Redo">
+            <button onClick={handleRedo} disabled={!history.canRedo} className={`p-2 rounded-lg ${history.canRedo ? 'text-ink-200 hover:bg-ink-800' : 'text-ink-600'}`} aria-label="Redo">
               <Redo2 className="w-4 h-4" />
             </button>
-            <button onClick={() => setMobileMenuOpen((v) => !v)} className="p-2 rounded-lg text-ink-200 hover:bg-white/5" aria-label="Menu">
+            <button onClick={() => setMobileMenuOpen((v) => !v)} className="p-2 rounded-lg text-ink-200 hover:bg-ink-800" aria-label="Menu">
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>

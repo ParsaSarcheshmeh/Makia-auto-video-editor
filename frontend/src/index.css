@@ -1,97 +1,87 @@
-@import url('https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Lalezar&family=Montserrat:wght@400;600;700;800;900&family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap');
-@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/figtree/wght.css';
+@import '@fontsource-variable/vazirmatn/wght.css';
 @import '@fontsource-variable/geist-mono/wght.css';
-@import '@fontsource/instrument-serif/latin-400.css';
-@import '@fontsource/instrument-serif/latin-400-italic.css';
 @import "tailwindcss";
 
 /*
- * Look of the studio: "darkroom". Warm graphite surfaces (the `ink` scale), cream text, and one signal colour (the
- * `signal` scale) that marks whatever is active: the chosen tab, the playhead, a primary button. `signal` is ember
- * orange by default; `[data-theme]` on <html> swaps only that scale (see the end of this file), everything else is
- * built from `ink` and `signal`, so a new look is one block of eleven colours.
+ * Look of the studio: graphite and one pink signal, the same foundation as makiamc.ir.
  *
- * Type: Geist for the interface, Geist Mono for numbers and timecodes, Instrument Serif italic for the few places that
- * should feel like a film title (the wordmark, panel headlines). Vazirmatn is the fallback that draws Persian.
+ * Surfaces are flat (#101113 page, #151618 panel, #202225 raised) and separated by a single hairline (#303338), not by
+ * gradients or glows. Corners are small (4-8px), shadows are a deep drop plus a hair of light on the top edge, and the
+ * only colour on the page is the signal: the section in use, the playhead, a primary button.
+ *
+ * Type: Figtree for the interface, Vazirmatn for Persian (both bundled, so the studio looks the same offline), Geist
+ * Mono for numbers and timecodes. A look (`[data-theme]` on <html>) swaps only the `signal` scale; every surface and
+ * every control is built from `ink` and `signal`, so a new accent is one block of eleven colours.
  */
 @theme {
-  --font-sans: 'Geist Variable', 'Vazirmatn', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Figtree Variable', 'Vazirmatn Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --font-display: 'Instrument Serif', 'Vazirmatn', Georgia, 'Times New Roman', serif;
+  --font-display: 'Figtree Variable', 'Vazirmatn Variable', ui-sans-serif, system-ui, sans-serif;
 
   --radius-xs: 0.1875rem;
   --radius-sm: 0.25rem;
-  --radius-md: 0.3125rem;
-  --radius-lg: 0.4375rem;
-  --radius-xl: 0.6875rem;
-  --radius-2xl: 1rem;
-  --radius-3xl: 1.375rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
 
-  --color-ink-50: #faf6f1;
-  --color-ink-100: #efeae3;
-  --color-ink-200: #dcd7cf;
-  --color-ink-300: #bfbab1;
-  --color-ink-400: #a09a93;
-  --color-ink-500: #7d7871;
-  --color-ink-600: #534f4a;
-  --color-ink-700: #393632;
-  --color-ink-750: #2e2c29;
-  --color-ink-800: #262420;
-  --color-ink-850: #1d1b19;
-  --color-ink-900: #151411;
-  --color-ink-925: #100e0c;
-  --color-ink-950: #0a0907;
+  /* Neutral graphite, cold like the site: no warm cast anywhere. 700 is the hairline, 800 the raised surface. */
+  --color-ink-50: #f4f4f5;
+  --color-ink-100: #e6e7e9;
+  --color-ink-200: #c6c8cc;
+  --color-ink-300: #a1a5ad;
+  --color-ink-400: #8b8f96;
+  --color-ink-500: #6f7379;
+  --color-ink-600: #575b60;
+  --color-ink-700: #303338;
+  --color-ink-750: #292c30;
+  --color-ink-800: #202225;
+  --color-ink-850: #1a1b1d;
+  --color-ink-900: #151618;
+  --color-ink-925: #121315;
+  --color-ink-950: #101113;
 
-  --color-signal-50: #fff4ef;
-  --color-signal-100: #ffe7db;
-  --color-signal-200: #ffcfb6;
-  --color-signal-300: #fdae90;
-  --color-signal-400: #fe8351;
-  --color-signal-500: #e95c12;
-  --color-signal-600: #bc4706;
-  --color-signal-700: #933707;
-  --color-signal-800: #6d2602;
-  --color-signal-900: #4b1a05;
-  --color-signal-950: #2c0e03;
+  /* The makia pink: 600 is the fill of a primary button, 300 the readable tint on a dark surface. */
+  --color-signal-50: #fff1f6;
+  --color-signal-100: #ffe0ec;
+  --color-signal-200: #ffc2da;
+  --color-signal-300: #ff9ac3;
+  --color-signal-400: #f4659b;
+  --color-signal-500: #e01f70;
+  --color-signal-600: #c91864;
+  --color-signal-700: #a61353;
+  --color-signal-800: #7f0e41;
+  --color-signal-900: #560a2c;
+  --color-signal-950: #2e0518;
 
-  --color-amber-50: #fffaeb;
-  --color-amber-100: #fff1c9;
-  --color-amber-200: #fee79f;
-  --color-amber-300: #fbd452;
-  --color-amber-400: #edc32b;
-  --color-amber-500: #cfa80f;
-  --color-amber-600: #9c7e0b;
-  --color-amber-700: #7f6604;
-  --color-amber-800: #5e4b02;
-  --color-amber-900: #443606;
-  --color-amber-950: #292105;
-
-  --color-rose-50: #fff1f3;
-  --color-rose-100: #ffe3e7;
-  --color-rose-200: #fecbd3;
-  --color-rose-300: #fea8b7;
-  --color-rose-400: #fd7493;
-  --color-rose-500: #f93574;
-  --color-rose-600: #d40c5b;
-  --color-rose-700: #a70c47;
-  --color-rose-800: #810935;
-  --color-rose-900: #5a0c26;
-  --color-rose-950: #330814;
+  /* Meaning colours from the same palette, soft enough to read as text on paper. */
+  --color-emerald-300: #8fe6cd;
+  --color-emerald-400: #5fd8b4;
+  --color-emerald-500: #3fc7a1;
+  --color-emerald-600: #1f9d7c;
+  --color-amber-300: #ffd39b;
+  --color-amber-400: #ffb65c;
+  --color-amber-500: #f5a139;
+  --color-amber-600: #c97f22;
+  --color-rose-300: #ffb0aa;
+  --color-rose-400: #ff8078;
+  --color-rose-500: #f4665c;
+  --color-rose-600: #c9463d;
 }
 
 :root {
   --bg-main: var(--color-ink-950);
-  --bg-panel: var(--color-ink-900);
-  --bg-card: var(--color-ink-850);
-  --border: var(--color-ink-750);
-  --accent: var(--color-signal-500);
-  --accent-hover: var(--color-signal-600);
-  --accent-glow: color-mix(in oklab, var(--color-signal-500) 28%, transparent);
-  /* A fine film grain, white specks at a few percent: laid over panels so flat fills read as a material. */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .96 0 0 0 0 .9 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
-  --hairline: rgb(255 244 230 / 0.075);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  /* The studio is dark: the browser's own controls (scroll bars, colour and number fields) are drawn dark to match. */
+  --bg-panel: var(--color-ink-925);
+  --bg-card: var(--color-ink-900);
+  --border: var(--color-ink-700);
+  --accent: var(--color-signal-600);
+  --accent-hover: #b31558;
+  --accent-glow: color-mix(in oklab, var(--color-signal-600) 24%, transparent);
+  --page-gradient: linear-gradient(155deg, #181a1d 0%, var(--color-ink-950) 44%, #0c0d0f 100%);
+  --hairline: var(--color-ink-700);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: dark;
 }
 
@@ -105,11 +95,17 @@
   body {
     margin: 0;
     background-color: var(--bg-main);
+    background-image: var(--page-gradient);
+    background-attachment: fixed;
     color: var(--color-ink-100);
     font-family: var(--font-sans);
-    font-feature-settings: 'ss01' 1, 'cv11' 1;
     overflow: hidden;
     user-select: none;
+  }
+
+  h1, h2, h3, h4 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   /* Numbers that change (timecodes, sizes, percentages) keep their width so they do not shake. */
@@ -119,11 +115,11 @@
   }
 
   button, [role='button'], summary {
-    transition: background-color 0.16s var(--ease-out), border-color 0.16s var(--ease-out), color 0.16s var(--ease-out),
-      box-shadow 0.2s var(--ease-out), opacity 0.16s, transform 0.12s var(--ease-out);
+    transition: background-color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), color 0.12s var(--ease-out),
+      box-shadow 0.15s var(--ease-out), opacity 0.12s, transform 0.1s var(--ease-out);
   }
   button:not(:disabled):active {
-    transform: translateY(0.5px) scale(0.985);
+    transform: scale(0.985);
   }
   button:disabled {
     cursor: not-allowed;
@@ -131,7 +127,7 @@
 
   input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']),
   textarea {
-    transition: border-color 0.16s var(--ease-out), box-shadow 0.2s var(--ease-out), background-color 0.16s;
+    transition: border-color 0.12s var(--ease-out), box-shadow 0.15s var(--ease-out), background-color 0.12s;
   }
   input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']):not(:disabled):hover,
   textarea:not(:disabled):hover {
@@ -141,19 +137,19 @@
     color: var(--color-ink-500);
   }
   input[type='checkbox'], input[type='radio'] {
-    accent-color: var(--color-signal-500);
+    accent-color: var(--color-signal-600);
   }
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--color-signal-500) 45%, transparent);
+  background: color-mix(in oklab, var(--color-signal-600) 55%, transparent);
   color: #fff;
 }
 
-/* Scroll bars: thin, warm, and they light up on the one being used. */
+/* Scroll bars: thin and quiet until used, then the hairline gets lighter. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-ink-600) transparent;
+  scrollbar-color: var(--color-ink-700) transparent;
 }
 ::-webkit-scrollbar {
   width: 8px;
@@ -169,7 +165,7 @@
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-signal-600);
+  background: var(--color-ink-500);
   background-clip: content-box;
 }
 ::-webkit-scrollbar-corner {
@@ -184,124 +180,83 @@
   }
 }
 
-/* A small mono caption in capitals: the label above a group, a column head, a unit. */
+/* A small caption in capitals above a group or a column: the quiet grey label the site uses. */
 @utility eyebrow {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--color-ink-500);
+  color: var(--color-ink-400);
 }
 
-/* The film-title voice: Instrument Serif italic, for a panel's headline and the wordmark. */
+/* A panel or card headline: Figtree at 600, no serif, no italics. */
 @utility title-serif {
   font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
+  font-style: normal;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-/* App backdrop: a pool of ember light from the top corner over a faint dot grid, so empty areas still have a floor. */
+/* App backdrop: flat paper. The gradient lives on body; the shell adds nothing on top of it. */
 .app-shell {
   background-color: var(--color-ink-950);
-  background-image:
-    radial-gradient(64rem 34rem at 6% -10%, color-mix(in oklab, var(--color-signal-500) 12%, transparent), transparent 62%),
-    radial-gradient(44rem 28rem at 104% 2%, color-mix(in oklab, var(--color-signal-400) 6%, transparent), transparent 60%),
-    radial-gradient(circle at 1px 1px, rgb(255 244 230 / 0.05) 1px, transparent 0);
-  background-size: auto, auto, 22px 22px;
 }
 
 /* ─────────────────────────────────────────────────────────────
    Surfaces
    ───────────────────────────────────────────────────────────── */
 
-.studio-panel {
-  background-color: var(--bg-panel);
-  border-color: var(--border);
-}
-
-.studio-card {
-  background-color: var(--bg-card);
-  border-color: var(--border);
-}
-
 .glow-accent {
-  box-shadow: 0 0 18px var(--accent-glow);
+  box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.7);
 }
 
 /* The bars across the top and bottom of the window (header, transport, timeline toolbar, phone navigation). */
 .chrome-bar {
-  background:
-    linear-gradient(180deg, rgb(255 244 230 / 0.035), transparent 60%),
-    color-mix(in oklab, var(--color-ink-925) 92%, transparent);
-  backdrop-filter: blur(14px) saturate(1.25);
-  -webkit-backdrop-filter: blur(14px) saturate(1.25);
-  border-color: var(--hairline);
-  box-shadow: inset 0 1px 0 rgb(255 244 230 / 0.045), 0 12px 32px -22px rgb(0 0 0 / 0.9);
+  background: var(--color-ink-950);
+  border-color: var(--color-ink-700);
+  box-shadow: none;
 }
 
-/* Side panels: a slightly lifted graphite with grain, so they read as a surface and not as the page. */
+/* Side panels: the panel colour, separated by the hairline instead of a shadow. */
 .surface {
-  background-color: color-mix(in oklab, var(--color-ink-900) 94%, transparent);
-  background-image: var(--grain), linear-gradient(180deg, rgb(255 244 230 / 0.022), transparent 160px);
+  background-color: var(--bg-panel);
   border-color: var(--hairline);
 }
 
-/* Floating things (menus, dialogs): frosted, with a bright top edge. */
+/* Floating things (menus, dialogs): the card colour, a hairline, and the deep drop of the site. */
 .glass {
-  background: color-mix(in oklab, var(--color-ink-850) 94%, transparent);
-  background-image: var(--grain);
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  border: 1px solid var(--hairline);
-  box-shadow: inset 0 1px 0 rgb(255 244 230 / 0.07), 0 28px 70px -14px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(0 0 0 / 0.4);
+  background: var(--color-ink-900);
+  border: 1px solid var(--color-ink-700);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 24px 60px -20px rgb(0 0 0 / 0.85);
 }
 
-/* A raised card inside a panel. */
+/* A raised card inside a panel: the card colour, a hairline, and a deep drop only when it floats. */
 .tile {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--color-ink-800) 70%, transparent), color-mix(in oklab, var(--color-ink-850) 70%, transparent));
-  border: 1px solid var(--hairline);
-  box-shadow: inset 0 1px 0 rgb(255 244 230 / 0.04), 0 1px 2px rgb(0 0 0 / 0.35);
+  background: var(--color-ink-900);
+  border: 1px solid var(--color-ink-700);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
 }
 
-/* Brand / heading text: cream fading to the signal colour's light end. */
+/* Brand / heading text: plain ink. The accent is for one word, not a gradient. */
 .grad-brand {
-  background: linear-gradient(90deg, var(--color-ink-50), var(--color-signal-100) 70%, var(--color-signal-200));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--color-ink-50);
 }
 
-/* The chosen option of a segmented row: a lit signal pill. */
+/* The chosen option of a segmented row: the primary fill, flat. */
 .seg-active {
-  background: linear-gradient(180deg, var(--color-signal-500), var(--color-signal-600));
-  box-shadow: 0 2px 12px color-mix(in oklab, var(--color-signal-500) 40%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  background: var(--color-signal-600);
+  color: #fff;
+  box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.7);
 }
 
 /* Gentle lift on interactive cards/blocks */
 .lift {
-  transition: transform 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out), border-color 0.16s var(--ease-out);
+  transition: transform 0.12s var(--ease-out), box-shadow 0.15s var(--ease-out), border-color 0.12s var(--ease-out);
 }
 .lift:hover {
   transform: translateY(-1px);
-}
-
-/* Buttons that carry a fill get a bevel and, for the primary ones, a glow in their own colour. Written for the fills the
-   studio uses, in the components layer so any utility on the element still wins. */
-@layer components {
-  button.bg-signal-600, button.bg-signal-500, a.bg-signal-600 {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(0 0 0 / 0.18), 0 6px 16px -8px color-mix(in oklab, var(--color-signal-500) 75%, transparent);
-  }
-  button.bg-emerald-600, button.bg-emerald-500 {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(0 0 0 / 0.18), 0 6px 16px -8px rgb(16 185 129 / 0.6);
-  }
-  button.bg-rose-600, button.bg-rose-500 {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.2), 0 6px 16px -8px rgb(249 53 116 / 0.6);
-  }
-  button.bg-ink-800, button.bg-ink-700 {
-    box-shadow: inset 0 1px 0 rgb(255 244 230 / 0.06), 0 1px 0 rgb(0 0 0 / 0.3);
-  }
+  border-color: var(--color-ink-600);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -309,24 +264,23 @@
    ───────────────────────────────────────────────────────────── */
 
 .tl-block {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--color-ink-700) 95%, transparent), color-mix(in oklab, var(--color-ink-800) 95%, transparent));
-  box-shadow: inset 0 1px 0 rgb(255 244 230 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4);
+  background: var(--color-ink-750);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 .tl-block-active {
-  background: linear-gradient(180deg, var(--color-signal-500), var(--color-signal-600));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 4px 18px -4px color-mix(in oklab, var(--color-signal-500) 55%, transparent);
+  background: color-mix(in oklab, var(--color-signal-600) 26%, var(--color-ink-800));
+  box-shadow: inset 0 0 0 1.5px var(--color-signal-500), inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
-/* The playhead: a hairline in the signal colour with a glow; its round head is the same fill. */
+/* The playhead: a 2px signal line with a small square head, no glow. */
 .playhead {
-  background: linear-gradient(180deg, var(--color-signal-300), var(--color-signal-500));
-  box-shadow: 0 0 10px color-mix(in oklab, var(--color-signal-500) 75%, transparent);
+  background: var(--color-signal-500);
 }
 
 /* A recording light: the dot breathes while something is running. */
 @keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(16 185 129 / 0.55); }
-  50% { box-shadow: 0 0 0 5px rgb(16 185 129 / 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgb(63 199 161 / 0.5); }
+  50% { box-shadow: 0 0 0 4px rgb(63 199 161 / 0); }
 }
 .pulse-dot {
   animation: pulseGlow 2.2s ease-in-out infinite;
@@ -336,7 +290,7 @@
    Controls
    ───────────────────────────────────────────────────────────── */
 
-/* Sliders are mixing-desk faders: a groove, and a cap with a signal line across it. */
+/* Sliders: a flat groove with a small light cap, the same square language as the rest of the controls. */
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
@@ -347,51 +301,46 @@ input[type='range'] {
 input[type='range']::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.55), var(--color-ink-800));
-  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.6), 0 1px 0 rgb(255 244 230 / 0.05);
+  background: var(--color-ink-800);
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.5);
 }
 input[type='range']::-moz-range-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.55), var(--color-ink-800));
-  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.6);
+  background: var(--color-ink-800);
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.5);
 }
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  margin-top: -6.5px;
-  width: 9px;
-  height: 17px;
+  margin-top: -5px;
+  width: 14px;
+  height: 14px;
   border-radius: 3px;
-  background:
-    linear-gradient(90deg, transparent 3.5px, var(--color-signal-500) 3.5px 5.5px, transparent 5.5px),
-    linear-gradient(180deg, var(--color-ink-100), var(--color-ink-300));
-  border: 1px solid rgb(0 0 0 / 0.55);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 2px 5px rgb(0 0 0 / 0.55);
-  transition: transform 0.12s var(--ease-out), box-shadow 0.15s var(--ease-out);
+  background: var(--color-ink-100);
+  border: 1px solid rgb(0 0 0 / 0.5);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  transition: box-shadow 0.12s var(--ease-out);
 }
 input[type='range']::-webkit-slider-thumb:hover {
-  transform: scaleY(1.08);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 2px 5px rgb(0 0 0 / 0.55), 0 0 0 4px var(--accent-glow);
+  box-shadow: 0 0 0 4px var(--accent-glow);
 }
 input[type='range']:active::-webkit-slider-thumb {
-  transform: scaleY(1.12);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 0 0 5px var(--accent-glow);
+  background: #fff;
+  box-shadow: 0 0 0 5px var(--accent-glow);
 }
 input[type='range']::-moz-range-thumb {
-  width: 9px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   border-radius: 3px;
-  background:
-    linear-gradient(90deg, transparent 3.5px, var(--color-signal-500) 3.5px 5.5px, transparent 5.5px),
-    linear-gradient(180deg, var(--color-ink-100), var(--color-ink-300));
-  border: 1px solid rgb(0 0 0 / 0.55);
-  box-shadow: 0 2px 5px rgb(0 0 0 / 0.55);
+  background: var(--color-ink-100);
+  border: 1px solid rgb(0 0 0 / 0.5);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
 }
 
 /* Keyboard focus visibility for accessibility (mouse clicks stay clean). */
 :focus-visible {
-  outline: 2px solid var(--color-signal-400);
+  outline: 2px solid var(--color-signal-300);
   outline-offset: 2px;
 }
 
@@ -407,7 +356,7 @@ input[type='number'] {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   Motion
+   Motion: short, ease-out only.
    ───────────────────────────────────────────────────────────── */
 
 @keyframes subPop {
@@ -432,12 +381,12 @@ input[type='number'] {
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 .animate-toast-in {
-  animation: toastIn 0.22s var(--ease-out) forwards;
+  animation: toastIn 0.18s var(--ease-out) forwards;
 }
 
 /* A panel's content settles in when its tab opens: each direct child rises a few pixels, one after the other. */
 @keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes fadeIn {
@@ -445,31 +394,20 @@ input[type='number'] {
   to { opacity: 1; }
 }
 @keyframes popIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.975); }
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
   to { opacity: 1; transform: none; }
 }
 .tab-enter > * {
-  animation: rise 0.42s var(--ease-out) both;
+  animation: rise 0.22s var(--ease-out) both;
 }
-.tab-enter > *:nth-child(2) { animation-delay: 45ms; }
-.tab-enter > *:nth-child(3) { animation-delay: 90ms; }
-.tab-enter > *:nth-child(n + 4) { animation-delay: 135ms; }
+.tab-enter > *:nth-child(2) { animation-delay: 35ms; }
+.tab-enter > *:nth-child(3) { animation-delay: 70ms; }
+.tab-enter > *:nth-child(n + 4) { animation-delay: 100ms; }
 .modal-backdrop {
-  animation: fadeIn 0.2s ease-out both;
+  animation: fadeIn 0.16s ease-out both;
 }
 .modal-pop {
-  animation: popIn 0.28s var(--ease-out) both;
-}
-
-/* A slow sweep of light over something that is still loading. */
-@keyframes sheen {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-.skeleton {
-  background: linear-gradient(100deg, var(--color-ink-850) 30%, var(--color-ink-750) 50%, var(--color-ink-850) 70%);
-  background-size: 200% 100%;
-  animation: sheen 1.8s linear infinite;
+  animation: popIn 0.2s var(--ease-out) both;
 }
 
 /* The studio's drop-down list (components/Select.tsx): a short fade and grow from the edge it opens on. */
@@ -483,7 +421,7 @@ input[type='number'] {
 }
 .vs-select-pop {
   transform-origin: top;
-  animation: selectIn 0.14s var(--ease-out);
+  animation: selectIn 0.12s var(--ease-out);
 }
 .vs-select-pop.vs-select-up {
   transform-origin: bottom;
@@ -491,7 +429,7 @@ input[type='number'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vs-select-pop, .tab-enter > *, .modal-backdrop, .modal-pop, .skeleton, .pulse-dot, .animate-toast-in {
+  .vs-select-pop, .tab-enter > *, .modal-backdrop, .modal-pop, .pulse-dot, .animate-toast-in {
     animation: none;
   }
   button:not(:disabled):active {
@@ -504,112 +442,83 @@ input[type='number'] {
    ───────────────────────────────────────────────────────────── */
 
 :root[data-theme='aurora'] {
-  --color-signal-50: #eef9fb;
-  --color-signal-100: #d9f2f8;
-  --color-signal-200: #afe6f2;
-  --color-signal-300: #6fd7e2;
-  --color-signal-400: #1dc0cf;
-  --color-signal-500: #18a1ae;
+  --color-signal-200: #b8ecf4;
+  --color-signal-300: #7fdbe6;
+  --color-signal-400: #3cc4d3;
+  --color-signal-500: #1aa6b4;
   --color-signal-600: #0b818b;
   --color-signal-700: #00646d;
-  --color-signal-800: #03494f;
-  --color-signal-900: #013237;
-  --color-signal-950: #001d21;
+  --accent-hover: #0b818b;
 }
 :root[data-theme='orchid'] {
-  --color-signal-50: #f9f4ff;
-  --color-signal-100: #f3e7ff;
   --color-signal-200: #e7cfff;
-  --color-signal-300: #ceb5fd;
-  --color-signal-400: #bb92fe;
-  --color-signal-500: #a36df0;
-  --color-signal-600: #8254c4;
+  --color-signal-300: #cfb2fb;
+  --color-signal-400: #b38cf6;
+  --color-signal-500: #9463e4;
+  --color-signal-600: #7a4cc4;
   --color-signal-700: #654199;
-  --color-signal-800: #492f70;
-  --color-signal-900: #32204d;
-  --color-signal-950: #1c112d;
+  --accent-hover: #8254c4;
 }
 :root[data-theme='moss'] {
-  --color-signal-50: #f2f9f1;
-  --color-signal-100: #e3f2df;
   --color-signal-200: #c5e6be;
-  --color-signal-300: #abd38a;
-  --color-signal-400: #88bd58;
-  --color-signal-500: #69a229;
+  --color-signal-300: #a6d489;
+  --color-signal-400: #84bb57;
+  --color-signal-500: #6a9f2b;
   --color-signal-600: #508213;
   --color-signal-700: #3e650f;
-  --color-signal-800: #2c490b;
-  --color-signal-900: #1e320a;
-  --color-signal-950: #101d05;
+  --accent-hover: #508213;
 }
 :root[data-theme='graphite'] {
-  --color-signal-50: #f7f7f7;
-  --color-signal-100: #ededed;
   --color-signal-200: #dbdbdb;
   --color-signal-300: #c4c4c4;
   --color-signal-400: #ababab;
   --color-signal-500: #8f8f8f;
   --color-signal-600: #717171;
   --color-signal-700: #585858;
-  --color-signal-800: #404040;
-  --color-signal-900: #2b2b2b;
-  --color-signal-950: #181818;
+  --accent-hover: #585858;
 }
 
-/* The chosen section in the header: a lit lamp under the tab, as on a mixing desk. */
+/* The chosen section in the header: the raised surface with a signal underline, the way the site marks a page. */
 .tab-on {
   color: var(--color-ink-50);
-  background: linear-gradient(180deg, color-mix(in oklab, var(--color-signal-500) 24%, transparent), color-mix(in oklab, var(--color-signal-500) 7%, transparent));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-signal-400) 38%, transparent), 0 0 22px -8px var(--color-signal-500);
+  background: var(--color-ink-800);
+  box-shadow: inset 0 -2px 0 var(--color-signal-600);
 }
 .tab-on svg {
   color: var(--color-signal-300);
 }
-.tab-on::after {
-  content: '';
-  position: absolute;
-  left: 24%;
-  right: 24%;
-  bottom: -3px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-signal-400);
-  box-shadow: 0 0 8px 1px var(--color-signal-400);
-}
 
-/* Titles. A panel or card headline is set like a film title; the big one opens a whole tab. */
+/* Titles. A panel or card headline is Figtree 600; the big one opens a whole tab. */
 @utility h-title {
   font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 17px;
-  line-height: 1.15;
-  letter-spacing: -0.005em;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   color: var(--color-ink-50);
 }
 @utility h-display {
   font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 30px;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   color: var(--color-ink-50);
 }
 
-/* The picture frame of the player, and of anything drawn like a screen: a dark bezel, a hair of light on its edge, a pool of the signal colour behind it. */
+/* The picture frame of the player: a hairline and a deep drop, no coloured pool behind it. */
 .monitor {
-  border-radius: 10px;
+  border-radius: 8px;
   box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.75),
-    0 0 0 2px rgb(255 244 230 / 0.07),
-    0 30px 70px -22px rgb(0 0 0 / 0.95),
-    0 0 90px -34px color-mix(in oklab, var(--color-signal-500) 38%, transparent);
+    0 0 0 1px var(--color-ink-800),
+    0 30px 70px -26px rgb(0 0 0 / 0.9);
 }
 
 /* Faint horizontal scan lines over a drawn screen. */
 .scanlines {
-  background: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.16) 0 1px, transparent 1px 3px);
+  background: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.14) 0 1px, transparent 1px 3px);
   mix-blend-mode: multiply;
 }
 
@@ -624,26 +533,26 @@ input[type='number'] {
   .caret-blink { animation: none; }
 }
 
-/* Text fields: sunk into the surface, and a soft signal halo while one is being typed in. */
+/* Text fields: sunk into the surface, and a signal ring while one is being typed in. */
 @layer base {
   input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']),
   textarea {
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+    box-shadow: inset 0 0 0 1.5px transparent;
   }
   input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):focus,
   textarea:focus {
-    border-color: var(--color-signal-500);
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5), 0 0 0 3px color-mix(in oklab, var(--color-signal-500) 24%, transparent);
+    border-color: transparent;
+    box-shadow: inset 0 0 0 2px var(--color-signal-500);
   }
 }
 
-/* The main button of a panel or dialog: one lit signal fill, with a bevel and a glow in its own colour. */
+/* The main button of a panel or dialog: one flat signal fill, the same as the site's primary button. */
 @utility cta {
-  background: linear-gradient(180deg, var(--color-signal-500), var(--color-signal-600));
+  background: var(--color-signal-600);
   color: #fff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), inset 0 -1px 0 rgb(0 0 0 / 0.22), 0 8px 22px -10px color-mix(in oklab, var(--color-signal-500) 85%, transparent);
+  box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.7);
   &:hover:not(:disabled) {
-    background: linear-gradient(180deg, var(--color-signal-400), var(--color-signal-500));
+    background: var(--accent-hover);
   }
   &:disabled {
     box-shadow: none;
@@ -653,11 +562,11 @@ input[type='number'] {
 /* A panel arrives when its tab opens: a short fade and rise. It runs once, when the panel mounts, so switching between
    two views of the same panel does not replay it, and the player (which stays mounted) never moves. */
 @keyframes panelIn {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 .panel-in {
-  animation: panelIn 0.34s var(--ease-out) both;
+  animation: panelIn 0.2s var(--ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .panel-in { animation: none; }

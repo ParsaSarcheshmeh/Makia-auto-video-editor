@@ -152,7 +152,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
 
   return (
     <PanelShell wide>
-      <Section icon={<ScanSearch className="w-4 h-4" />} title="Video analyzer" accent="text-teal-300">
+      <Section icon={<ScanSearch className="w-4 h-4" />} title="Video analyzer">
         <p className="text-[11px] text-ink-400 mt-2 leading-relaxed">
           Listens for pauses and dead air, watches for static shots, black frames and missing cuts, then suggests fixes you can apply in one click.
         </p>
@@ -174,11 +174,11 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
         <>
           <div className="grid grid-cols-3 gap-1.5">
             <Stat Icon={Gauge} label="Pace score" value={`${analysis.pace_score}`} tone={analysis.pace_score >= 70 ? 'text-emerald-300' : analysis.pace_score >= 45 ? 'text-amber-300' : 'text-rose-300'} />
-            <Stat Icon={VolumeX} label="Silent" value={`${(analysis.audio.silent_seconds ?? 0).toFixed(1)}s`} tone="text-sky-300" />
-            <Stat Icon={Film} label="Cuts / min" value={`${analysis.cuts_per_minute}`} tone="text-violet-300" />
+            <Stat Icon={VolumeX} label="Silent" value={`${(analysis.audio.silent_seconds ?? 0).toFixed(1)}s`} tone="text-ink-300" />
+            <Stat Icon={Film} label="Cuts / min" value={`${analysis.cuts_per_minute}`} tone="text-signal-300" />
           </div>
 
-          <Section icon={<Wand2 className="w-4 h-4" />} title="Quick fixes" accent="text-teal-300">
+          <Section icon={<Wand2 className="w-4 h-4" />} title="Quick fixes">
             <button
               onClick={() => {
                 addCuts(cuts)
@@ -206,7 +206,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
                 }}
                 className="py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 text-[11px] text-ink-200 flex items-center justify-center gap-1"
               >
-                <ZoomIn className="w-3.5 h-3.5 text-teal-300" /> Auto zooms
+                <ZoomIn className="w-3.5 h-3.5 text-ink-300" /> Auto zooms
               </button>
               <button
                 onClick={() => {
@@ -215,12 +215,12 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
                 }}
                 className="py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 text-[11px] text-ink-200 flex items-center justify-center gap-1"
               >
-                <Film className="w-3.5 h-3.5 text-teal-300" /> Punch on cuts
+                <Film className="w-3.5 h-3.5 text-ink-300" /> Punch on cuts
               </button>
             </div>
           </Section>
 
-          <Section icon={<ScanSearch className="w-4 h-4" />} title={`Suggestions (${analysis.suggestions.length})`} accent="text-teal-300">
+          <Section icon={<ScanSearch className="w-4 h-4" />} title={`Suggestions (${analysis.suggestions.length})`}>
             <div className="mt-2 space-y-1.5">
               {analysis.suggestions.map((s) => {
                 const action = ACTION_LABEL[s.action]
@@ -228,7 +228,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
                 return (
                   <div key={s.id} className={`rounded-lg border p-2 ${SEVERITY[s.severity]}`}>
                     <div className="flex items-center gap-2">
-                      <button onClick={() => onSeek(s.start)} className="text-[10px] font-mono text-teal-300 hover:underline" title="Jump there">
+                      <button onClick={() => onSeek(s.start)} className="text-[10px] font-mono text-ink-300 hover:underline" title="Jump there">
                         {fmtTime(s.start)}
                       </button>
                       <span className="text-[11px] font-semibold text-ink-100 flex-1">{s.title}</span>
@@ -259,7 +259,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
           </Section>
 
           {analysis.audio.loudness.length > 0 && (
-            <Section icon={<Volume2 className="w-4 h-4" />} title="Loudness over time" accent="text-sky-300">
+            <Section icon={<Volume2 className="w-4 h-4" />} title="Loudness over time">
               <div className="mt-2 h-14 flex items-end gap-px cursor-pointer" title="Click to jump">
                 {analysis.audio.loudness.map((db, i) => {
                   const h = Math.max(2, Math.min(100, ((db + 60) / 60) * 100))
@@ -267,7 +267,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
                     <div
                       key={i}
                       onClick={() => onSeek(i)}
-                      className={`flex-1 rounded-t-sm ${db < (analysis.audio.threshold_db ?? -45) ? 'bg-ink-700' : 'bg-sky-500/70 hover:bg-sky-400'}`}
+                      className={`flex-1 rounded-t-sm ${db < (analysis.audio.threshold_db ?? -45) ? 'bg-ink-700' : 'bg-ink-500/70 hover:bg-ink-400'}`}
                       style={{ height: `${h}%` }}
                     />
                   )
@@ -279,7 +279,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
         </>
       )}
 
-      <Section icon={<Brain className="w-4 h-4" />} title="AI understanding" accent="text-fuchsia-300">
+      <Section icon={<Brain className="w-4 h-4" />} title="AI understanding">
         <VisionSection
           videoPath={videoPath} duration={duration} language={language} transcript={transcript} analysis={analysis}
           result={vision} onResult={onVision} onSeek={onSeek} onApplyLook={onApplyLook} onMakeMusic={onMakeMusic}
@@ -287,7 +287,7 @@ export const AnalyzePanel: React.FC<AnalyzePanelProps> = ({
         />
       </Section>
 
-      <Section icon={<Sparkles className="w-4 h-4" />} title="Improve the picture" accent="text-emerald-300">
+      <Section icon={<Sparkles className="w-4 h-4" />} title="Improve the picture">
         <ImproveSection videoPath={videoPath} brief={vision?.brief ?? null} analysis={analysis} trimStart={edit.trimStart} trimEnd={edit.trimEnd} onUseVideo={onUseVideo} />
       </Section>
     </PanelShell>

@@ -26,7 +26,7 @@ export const Relight: React.FC<Props> = ({ mode, light, onChange, video, backdro
   const chip = (id: AutoOptions['relight'], label: string, hint: string) => (
     <button key={id} type="button" role="radio" aria-checked={mode === id} title={hint}
       onClick={() => { if (id === 'custom' && !has) { if (video) setOpen(true) } else onChange(id) }}
-      className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition ${mode === id ? 'bg-signal-500/20 border-signal-400 text-white' : 'border-ink-700 text-ink-400 hover:text-white hover:border-ink-500'}`}>{label}</button>
+      className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition ${mode === id ? 'bg-signal-600 border-transparent text-white' : 'border-ink-700 text-ink-400 hover:text-white hover:border-ink-500'}`}>{label}</button>
   )
   return (
     <div className="px-2 space-y-1.5">

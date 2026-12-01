@@ -28,7 +28,7 @@ interface Props {
   onAction: (action: TimelineAction) => void
 }
 
-const field = 'w-[4.5rem] bg-ink-950 border border-ink-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-center'
+const field = 'w-[4.5rem] bg-ink-800 border-0 rounded px-1.5 py-0.5 text-[11px] font-mono text-center'
 
 const Num: React.FC<{ label: string; value: number; max: number; sibling?: number; isStart?: boolean; onChange: (v: number) => void }> = ({ label, value, max, sibling, isStart, onChange }) => (
   <label className="flex items-center gap-1 text-ink-500 whitespace-nowrap">
@@ -80,7 +80,7 @@ export const ItemBar: React.FC<Props> = ({ selected, edit, onEditPatch, onClips,
     title = `Title · ${t.text.slice(0, 24)}`
     body = (
       <>
-        <input value={t.text} dir="auto" onChange={(e) => onUpdateText(id, { text: e.target.value }, { coalesce: true })} className="w-44 bg-ink-950 border border-ink-700 rounded px-1.5 py-0.5 text-[11px]" aria-label="Title text" />
+        <input value={t.text} dir="auto" onChange={(e) => onUpdateText(id, { text: e.target.value }, { coalesce: true })} className="w-44 bg-ink-800 border-0 rounded px-1.5 py-0.5 text-[11px]" aria-label="Title text" />
         <Num label="From" value={t.start} max={total} sibling={t.end} isStart onChange={(v) => onUpdateText(id, { start: v })} />
         <Num label="To" value={t.end} max={total} sibling={t.start} onChange={(v) => onUpdateText(id, { end: v })} />
       </>
@@ -122,7 +122,7 @@ export const ItemBar: React.FC<Props> = ({ selected, edit, onEditPatch, onClips,
       <>
         <Num label="From" value={r.start} max={total} sibling={r.end} isStart onChange={(v) => set({ start: v })} />
         <Num label="To" value={r.end} max={total} sibling={r.start} onChange={(v) => set({ end: v })} />
-        <Select value={r.look} onChange={(v) => set({ look: v })} className="bg-ink-950 border border-ink-700 rounded px-1 py-0.5 text-[11px] text-ink-200" ariaLabel="Look"
+        <Select value={r.look} onChange={(v) => set({ look: v })} className="bg-ink-800 border-0 rounded px-1 py-0.5 text-[11px] text-ink-200" ariaLabel="Look"
           options={[{ value: 'none', label: 'No look' }, ...(catalog?.looks ?? []).map((l) => ({ value: l.id, label: l.name }))]} />
         <Slide label="Strength" value={r.lookStrength} min={0} max={1} step={0.05} show={`${Math.round(r.lookStrength * 100)}%`} onChange={(v) => set({ lookStrength: v })} />
         <Slide label="Colour" value={r.filters.saturation ?? 1} min={0} max={2} step={0.05} show={`${Math.round((r.filters.saturation ?? 1) * 100)}%`} onChange={(v) => set({ filters: { ...r.filters, saturation: v } })} />
@@ -140,7 +140,7 @@ export const ItemBar: React.FC<Props> = ({ selected, edit, onEditPatch, onClips,
         {c.kind === 'video' && (
           <label className="flex items-center gap-1 text-ink-500 whitespace-nowrap">
             Speed
-            <Select value={c.speed} onChange={(v) => onClips((list) => setSpeed(list, id, v, edit.magnet))} className="bg-ink-950 border border-ink-700 rounded px-1 py-0.5 text-[11px] text-ink-200" ariaLabel="Speed"
+            <Select value={c.speed} onChange={(v) => onClips((list) => setSpeed(list, id, v, edit.magnet))} className="bg-ink-800 border-0 rounded px-1 py-0.5 text-[11px] text-ink-200" ariaLabel="Speed"
               options={SPEEDS.concat(!SPEEDS.includes(c.speed) ? [c.speed] : []).sort((a, b) => a - b).map((s) => ({ value: s, label: `${s}×` }))} />
           </label>
         )}
@@ -160,7 +160,7 @@ export const ItemBar: React.FC<Props> = ({ selected, edit, onEditPatch, onClips,
     title = 'Transition'
     body = (
       <>
-        <Select value={c.transition?.type ?? 'none'} onChange={(v) => onClips((list) => list.map((x) => (x.id === id ? { ...x, transition: { type: v, duration: x.transition?.duration ?? 0.4 } } : x)))} className="bg-ink-950 border border-ink-700 rounded px-1 py-0.5 text-[11px] text-ink-200" ariaLabel="Transition"
+        <Select value={c.transition?.type ?? 'none'} onChange={(v) => onClips((list) => list.map((x) => (x.id === id ? { ...x, transition: { type: v, duration: x.transition?.duration ?? 0.4 } } : x)))} className="bg-ink-800 border-0 rounded px-1 py-0.5 text-[11px] text-ink-200" ariaLabel="Transition"
           options={(catalog?.transitions ?? [{ id: 'none', name: 'None' }]).map((t) => ({ value: t.id, label: t.name }))} />
         <span className="text-ink-500">between “{c.name}” and the clip before it</span>
       </>
@@ -172,7 +172,7 @@ export const ItemBar: React.FC<Props> = ({ selected, edit, onEditPatch, onClips,
     title = 'Marker'
     body = (
       <>
-        <input value={m.label} onChange={(e) => setMarker({ label: e.target.value })} placeholder="Note" dir="auto" className="w-44 bg-ink-950 border border-ink-700 rounded px-1.5 py-0.5 text-[11px]" aria-label="Marker note" />
+        <input value={m.label} onChange={(e) => setMarker({ label: e.target.value })} placeholder="Note" dir="auto" className="w-44 bg-ink-800 border-0 rounded px-1.5 py-0.5 text-[11px]" aria-label="Marker note" />
         <Num label="At" value={m.t} max={total} onChange={(v) => setMarker({ t: v })} />
         <input type="color" value={m.color} onChange={(e) => setMarker({ color: e.target.value })} className="w-6 h-5 bg-transparent border border-ink-700 rounded cursor-pointer" aria-label="Marker colour" />
       </>

@@ -28,13 +28,13 @@ export const StudioTools: React.FC<{ ctx: StudioCtx }> = ({ ctx }) => (
     <Block icon={<Plus className="w-4 h-4" />} title="Add more" hint="Everything lands at the playhead">
       <div className="grid grid-cols-2 gap-1.5">
         <button onClick={() => ctx.select({ kind: 'text', id: ctx.addText() })} className={`${btn.soft} py-2 text-[11px] flex items-center justify-center gap-1.5`}>
-          <Type className="w-3.5 h-3.5 text-fuchsia-400" /> Title
+          <Type className="w-3.5 h-3.5 text-signal-400" /> Title
         </button>
         <button onClick={ctx.addImagesFromFiles} className={`${btn.soft} py-2 text-[11px] flex items-center justify-center gap-1.5`}>
           <ImagePlus className="w-3.5 h-3.5 text-amber-400" /> My own picture
         </button>
         <button onClick={ctx.addZoomHere} className={`${btn.soft} py-2 text-[11px] flex items-center justify-center gap-1.5`} title="A slow zoom in for two seconds">
-          <ZoomIn className="w-3.5 h-3.5 text-sky-400" /> Zoom in here
+          <ZoomIn className="w-3.5 h-3.5 text-ink-400" /> Zoom in here
         </button>
         <button onClick={ctx.openMusic} className={`${btn.soft} py-2 text-[11px] flex items-center justify-center gap-1.5`}>
           <Music className="w-3.5 h-3.5 text-emerald-400" /> Music & sounds

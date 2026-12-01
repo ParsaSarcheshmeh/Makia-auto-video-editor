@@ -24,8 +24,8 @@ export const Badge: React.FC<{ tone?: 'ink' | 'emerald' | 'amber' | 'rose' | 'sk
 }) => {
   const tones: Record<string, string> = {
     ink: 'bg-ink-800 text-ink-300', emerald: 'bg-emerald-500/15 text-emerald-300', amber: 'bg-amber-500/15 text-amber-300',
-    rose: 'bg-rose-500/15 text-rose-300', sky: 'bg-sky-500/15 text-sky-300', signal: 'bg-signal-500/20 text-signal-300',
-    violet: 'bg-violet-500/15 text-violet-300',
+    rose: 'bg-rose-500/15 text-rose-300', sky: 'bg-ink-500/15 text-ink-300', signal: 'bg-signal-500/20 text-signal-300',
+    violet: 'bg-signal-500/15 text-signal-300',
   }
   // `wrap`: a long label (a model's full name) may continue on a second line instead of running out of its box.
   return <span title={title} className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${wrap ? 'max-w-full whitespace-normal break-words text-left' : 'whitespace-nowrap'} ${tones[tone]}`}>{children}</span>
@@ -69,5 +69,5 @@ export const Field: React.FC<{ label: string; hint?: string; children: React.Rea
   </label>
 )
 
-export const inputCls = 'w-full min-w-0 bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-ink-100 placeholder:text-ink-500 focus:border-signal-500 focus:outline-none'
+export const inputCls = 'w-full min-w-0 bg-ink-800 border-0 rounded-lg px-2.5 py-1.5 text-xs text-ink-100 placeholder:text-ink-500 focus:border-signal-500 focus:outline-none'
 export const selectCls = inputCls

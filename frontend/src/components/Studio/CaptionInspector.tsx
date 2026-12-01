@@ -170,7 +170,7 @@ export const CaptionInspector: React.FC<{ ctx: StudioCtx; cap: Caption }> = ({ c
               </div>
               <div className="flex items-center gap-1">
                 <button onClick={() => nudge(field, -NUDGE)} className="px-1.5 py-1 rounded bg-ink-800 text-ink-300 hover:bg-ink-700 text-[11px]" aria-label={`${field} 0.1 s earlier`}>−</button>
-                <NumberField value={field === 'start' ? cap.start : cap.end} min={0} max={bounds} step={0.05} sibling={field === 'start' ? cap.end : cap.start} isStart={field === 'start'} onChange={(v) => setTime(field, v)} className="flex-1 min-w-0 bg-ink-950 border border-ink-700 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
+                <NumberField value={field === 'start' ? cap.start : cap.end} min={0} max={bounds} step={0.05} sibling={field === 'start' ? cap.end : cap.start} isStart={field === 'start'} onChange={(v) => setTime(field, v)} className="flex-1 min-w-0 bg-ink-800 border-0 rounded px-1.5 py-1 text-[11px] text-center font-mono" />
                 <button onClick={() => nudge(field, NUDGE)} className="px-1.5 py-1 rounded bg-ink-800 text-ink-300 hover:bg-ink-700 text-[11px]" aria-label={`${field} 0.1 s later`}>+</button>
               </div>
             </div>
@@ -195,12 +195,12 @@ export const CaptionInspector: React.FC<{ ctx: StudioCtx; cap: Caption }> = ({ c
             <button
               key={c.id}
               onClick={() => go(c)}
-              className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-left text-[11px] ${c.id === cap.id ? 'bg-signal-500/25 text-white' : 'text-ink-300 hover:bg-white/5'}`}
+              className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-left text-[11px] ${c.id === cap.id ? 'bg-signal-500/25 text-white' : 'text-ink-300 hover:bg-ink-800'}`}
             >
               <span className="w-6 text-right font-mono text-[10px] text-ink-500 shrink-0">{i + 1}</span>
               <span className="font-mono text-[10px] text-ink-500 shrink-0">{fmtTime(c.start)}</span>
               <span dir="auto" className="flex-1 min-w-0 truncate">{c.text}</span>
-              {c.look && <span className="text-fuchsia-300 shrink-0" title="Has its own look">✦</span>}
+              {c.look && <span className="text-signal-300 shrink-0" title="Has its own look">✦</span>}
               {ctx.doubtful.some((d) => d.caption_id === c.id) && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" title="Has a doubtful word" />}
             </button>
           ))}

@@ -61,7 +61,7 @@ export const SetupWelcome: React.FC<Props> = ({ language, onOpenModels }) => {
               They were picked for this computer; press the button and keep using the studio meanwhile.
             </p>
           </div>
-          <button onClick={close} className="p-1.5 rounded-lg text-ink-400 hover:text-white hover:bg-white/5" aria-label="Close"><X className="w-4 h-4" /></button>
+          <button onClick={close} className="p-1.5 rounded-lg text-ink-400 hover:text-white hover:bg-ink-800" aria-label="Close"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-4 space-y-3">
           <SetupCard language={language} owner={owner} compact onReady={() => setOpen(false)} />

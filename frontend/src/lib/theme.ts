@@ -1,13 +1,14 @@
 /**
- * The studio's colour looks. A look replaces only the `signal` colour scale (src/index.css, `[data-theme]`); the dark
- * graphite surfaces and the cream text stay. The choice is kept in this browser (`vse:look`) and index.html applies it
- * before the first paint, so the page never flashes the default look.
+ * The studio's colour looks. A look replaces only the `signal` colour scale (src/index.css, `[data-theme]`); the
+ * graphite surfaces and the light text stay. The default is the site's own pink; the others are quieter accents for
+ * anyone who wants the studio to follow a different brand. The choice is kept in this browser (`vse:look`) and
+ * index.html applies it before the first paint, so the page never flashes the default look.
  */
 
-export type Look = 'ember' | 'aurora' | 'orchid' | 'moss' | 'graphite'
+export type Look = 'makia' | 'aurora' | 'orchid' | 'moss' | 'graphite'
 
 export const LOOKS: { id: Look; name: string; hint: string; swatch: [string, string, string] }[] = [
-  { id: 'ember', name: 'Ember', hint: 'Warm orange, like a safelight', swatch: ['#fe8351', '#e95c12', '#bc4706'] },
+  { id: 'makia', name: 'Makia', hint: 'The site pink', swatch: ['#f4659b', '#c91864', '#7f0e41'] },
   { id: 'aurora', name: 'Aurora', hint: 'Cool teal', swatch: ['#1dc0cf', '#18a1ae', '#0b818b'] },
   { id: 'orchid', name: 'Orchid', hint: 'Soft violet', swatch: ['#bb92fe', '#a36df0', '#8254c4'] },
   { id: 'moss', name: 'Moss', hint: 'Calm green', swatch: ['#88bd58', '#69a229', '#508213'] },
@@ -15,7 +16,7 @@ export const LOOKS: { id: Look; name: string; hint: string; swatch: [string, str
 ]
 
 export const LOOK_KEY = 'vse:look'
-export const DEFAULT_LOOK: Look = 'ember'
+export const DEFAULT_LOOK: Look = 'makia'
 
 /** The look named by a stored value, or the default for anything that is not one of ours. */
 export function parseLook(value: unknown): Look {

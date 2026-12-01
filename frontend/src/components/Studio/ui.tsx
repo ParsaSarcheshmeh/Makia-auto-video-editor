@@ -15,7 +15,7 @@ export const Block: React.FC<{
 }> = ({ icon, title, hint, right, open = true, onToggle, children }) => (
   <section className="tile rounded-2xl">
     <div className={`flex items-center gap-2 px-3 py-2.5 ${onToggle ? 'cursor-pointer select-none' : ''}`} onClick={onToggle} role={onToggle ? 'button' : undefined} aria-expanded={onToggle ? open : undefined}>
-      {icon && <span className="text-signal-400 shrink-0">{icon}</span>}
+      {icon && <span className="w-6 h-6 rounded-md bg-signal-950 text-signal-300 grid place-items-center shrink-0">{icon}</span>}
       <div className="flex-1 min-w-0">
         <h3 className="text-[13px] font-semibold text-ink-50 leading-tight">{title}</h3>
         {hint && <p className="text-[10px] text-ink-500 leading-snug mt-0.5">{hint}</p>}

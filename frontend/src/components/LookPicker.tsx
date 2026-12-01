@@ -46,7 +46,7 @@ export const LookPicker: React.FC<{ variant?: 'icon' | 'row' }> = ({ variant = '
               aria-label={l.name}
               title={l.name}
               onClick={() => choose(l.id)}
-              className={`w-5 h-5 rounded-full ring-2 ring-offset-2 ring-offset-ink-850 ${look === l.id ? 'ring-ink-100' : 'ring-transparent'}`}
+              className={`w-5 h-5 rounded-md ring-2 ring-offset-2 ring-offset-ink-850 ${look === l.id ? 'ring-ink-100' : 'ring-transparent'}`}
               style={{ background: `linear-gradient(135deg, ${l.swatch[0]}, ${l.swatch[2]})` }}
             />
           ))}
@@ -62,9 +62,9 @@ export const LookPicker: React.FC<{ variant?: 'icon' | 'row' }> = ({ variant = '
         aria-haspopup="menu"
         aria-expanded={open}
         title="Colour look"
-        className="p-1.5 rounded-lg border border-ink-700 bg-ink-800/80 hover:bg-ink-700 text-ink-200"
+        className="h-8 w-8 grid place-items-center rounded-md bg-ink-800 hover:bg-ink-750 text-ink-300"
       >
-        <Palette className="w-3.5 h-3.5 text-signal-400" />
+        <Palette className="w-3.5 h-3.5 text-signal-300" />
       </button>
       {open && (
         <div role="menu" className="glass modal-pop absolute right-0 top-full mt-2 w-60 rounded-xl p-1.5 z-50">
@@ -75,9 +75,9 @@ export const LookPicker: React.FC<{ variant?: 'icon' | 'row' }> = ({ variant = '
               role="menuitemradio"
               aria-checked={look === l.id}
               onClick={() => choose(l.id)}
-              className={`w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left ${look === l.id ? 'bg-signal-500/15' : 'hover:bg-white/5'}`}
+              className={`w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left ${look === l.id ? 'bg-signal-950 text-signal-100' : 'hover:bg-ink-800'}`}
             >
-              <span className="w-6 h-6 rounded-full shrink-0 ring-1 ring-white/15" style={{ background: `linear-gradient(135deg, ${l.swatch[0]}, ${l.swatch[1]} 55%, ${l.swatch[2]})` }} />
+              <span className="w-6 h-6 rounded-md shrink-0 ring-1 ring-white/10" style={{ background: `linear-gradient(135deg, ${l.swatch[0]}, ${l.swatch[1]} 55%, ${l.swatch[2]})` }} />
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-medium text-ink-50">{l.name}</span>
                 <span className="block text-[10px] text-ink-500">{l.hint}</span>

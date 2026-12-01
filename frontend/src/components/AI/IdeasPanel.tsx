@@ -137,8 +137,8 @@ export const IdeasPanel: React.FC<Props> = ({ brief, transcript, onMakeMusic, on
           )}
           {idea.cta && <p className="text-[10px] text-ink-500">Ending: {idea.cta}</p>}
           <div className="flex flex-wrap gap-1.5 pt-1">
-            <button onClick={() => onMakeMusic(idea.music_style)} className="flex items-center gap-1 px-2 py-1 rounded-md bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-200 text-[10px] font-semibold"><Music className="w-3 h-3" /> Music: {idea.music_style.replace(/_/g, ' ')}</button>
-            {idea.look !== 'none' && <button onClick={() => onApplyLook(idea.look)} className="flex items-center gap-1 px-2 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[10px] font-semibold"><Palette className="w-3 h-3" /> Look: {idea.look}</button>}
+            <button onClick={() => onMakeMusic(idea.music_style)} className="flex items-center gap-1 px-2 py-1 rounded-md bg-signal-500/15 hover:bg-signal-500/25 text-signal-200 text-[10px] font-semibold"><Music className="w-3 h-3" /> Music: {idea.music_style.replace(/_/g, ' ')}</button>
+            {idea.look !== 'none' && <button onClick={() => onApplyLook(idea.look)} className="flex items-center gap-1 px-2 py-1 rounded-md bg-ink-500/15 hover:bg-ink-500/25 text-ink-200 text-[10px] font-semibold"><Palette className="w-3 h-3" /> Look: {idea.look}</button>}
             <button onClick={() => void expand(i)} disabled={expanding === i} className="flex items-center gap-1 px-2 py-1 rounded-md bg-ink-800 hover:bg-ink-700 text-ink-200 text-[10px] font-semibold disabled:opacity-50"><ScrollText className="w-3 h-3" /> {expanded[i] ? 'Rewrite script' : 'Write the script'}</button>
             <button onClick={() => void copy(ideaText(idea, expanded[i]))} className="p-1 rounded-md hover:bg-white/10 text-ink-400" aria-label="Copy idea"><Copy className="w-3.5 h-3.5" /></button>
             <button onClick={() => downloadText(`${idea.title.slice(0, 40).trim() || 'idea'}.txt`, ideaText(idea, expanded[i]))} className="p-1 rounded-md hover:bg-white/10 text-ink-400" aria-label="Download idea" title="Download as a text file"><Download className="w-3.5 h-3.5" /></button>
@@ -173,9 +173,9 @@ export const IdeasPanel: React.FC<Props> = ({ brief, transcript, onMakeMusic, on
             {pack.hooks.map((t, k) => <CopyLine key={k} label={`Opening ${k + 1}`} text={t} />)}
             <CopyLine label="Caption" text={pack.post_text} />
             <CopyLine label="Hashtags" text={pack.hashtags.map((h) => `#${h}`).join(' ')} />
-            <div className="flex items-center gap-2 text-[11px]"><span className="text-ink-500">Thumbnail idea:</span><span className="text-ink-300 flex-1 min-w-0 break-words">{pack.thumbnail_prompt}</span><button onClick={() => onMakeImage(pack.thumbnail_prompt)} className="text-sky-300 hover:text-sky-200 text-[10px] shrink-0">Draw it</button></div>
+            <div className="flex items-center gap-2 text-[11px]"><span className="text-ink-500">Thumbnail idea:</span><span className="text-ink-300 flex-1 min-w-0 break-words">{pack.thumbnail_prompt}</span><button onClick={() => onMakeImage(pack.thumbnail_prompt)} className="text-ink-300 hover:text-ink-200 text-[10px] shrink-0">Draw it</button></div>
             {pack.tips.length > 0 && <ul className="list-disc pl-4 text-[11px] text-ink-400 space-y-0.5 pt-1">{pack.tips.map((t, k) => <li key={k}>{t}</li>)}</ul>}
-            <button onClick={() => downloadText('posting-material.txt', [...pack.titles.map((t, k) => `Title ${k + 1}: ${t}`), ...pack.hooks.map((t, k) => `Opening ${k + 1}: ${t}`), '', pack.post_text, '', pack.hashtags.map((h) => `#${h}`).join(' ')].join('\n'))} className="flex items-center gap-1 text-[10px] text-sky-300 hover:text-sky-200"><Download className="w-3 h-3" /> Download as a text file</button>
+            <button onClick={() => downloadText('posting-material.txt', [...pack.titles.map((t, k) => `Title ${k + 1}: ${t}`), ...pack.hooks.map((t, k) => `Opening ${k + 1}: ${t}`), '', pack.post_text, '', pack.hashtags.map((h) => `#${h}`).join(' ')].join('\n'))} className="flex items-center gap-1 text-[10px] text-ink-300 hover:text-ink-200"><Download className="w-3 h-3" /> Download as a text file</button>
             <p className="text-[10px] text-ink-600">Written by {pack.model}</p>
           </div>
         )}

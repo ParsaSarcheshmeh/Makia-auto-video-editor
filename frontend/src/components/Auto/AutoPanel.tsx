@@ -38,7 +38,7 @@ const Toggle: React.FC<{ label: string; hint?: string; on: boolean; onChange: (v
     aria-checked={on}
     disabled={disabled}
     onClick={() => onChange(!on)}
-    className={`w-full flex items-start gap-3 text-left rounded-lg px-2 py-1.5 transition ${disabled ? 'opacity-40' : 'hover:bg-white/5'}`}
+    className={`w-full flex items-start gap-3 text-left rounded-lg px-2 py-1.5 transition ${disabled ? 'opacity-40' : 'hover:bg-ink-800'}`}
   >
     <span className={`mt-0.5 w-8 h-[18px] rounded-full shrink-0 relative transition ${on ? 'bg-signal-500' : 'bg-ink-700'}`}>
       <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all ${on ? 'left-[16px]' : 'left-[2px]'}`} />
@@ -62,7 +62,7 @@ function Choice<T extends string>({ label, value, options, onChange, hint }: { l
             role="radio"
             aria-checked={value === o.id}
             onClick={() => onChange(o.id)}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition ${value === o.id ? 'bg-signal-500/20 border-signal-400 text-white' : 'border-ink-700 text-ink-400 hover:text-white hover:border-ink-500'}`}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition ${value === o.id ? 'bg-signal-600 border-transparent text-white' : 'border-ink-700 text-ink-400 hover:text-white hover:border-ink-500'}`}
           >
             {o.label}
           </button>
@@ -296,13 +296,13 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
                 </span>
               ) : (
                 <>
-                  <button onClick={onOpenVideo} className="px-3 py-1.5 rounded-lg border border-ink-700 text-xs text-ink-200 hover:bg-white/5">Open a video path</button>
-                  <button onClick={onUpload} className="px-3 py-1.5 rounded-lg border border-ink-700 text-xs text-ink-200 hover:bg-white/5">Upload a video</button>
+                  <button onClick={onOpenVideo} className="px-3 py-1.5 rounded-lg border border-ink-700 text-xs text-ink-200 hover:bg-ink-800">Open a video path</button>
+                  <button onClick={onUpload} className="px-3 py-1.5 rounded-lg border border-ink-700 text-xs text-ink-200 hover:bg-ink-800">Upload a video</button>
                 </>
               )}
               <input ref={manyInput} type="file" accept="video/*" multiple className="hidden" onChange={(e) => { if (e.target.files?.length) void addMany(e.target.files); e.target.value = '' }} />
               <button onClick={() => manyInput.current?.click()} disabled={!!adding} title="Choose several recordings: each is uploaded and edited in turn with the options on the right"
-                className="ml-auto flex items-center gap-1.5 px-3 py-2 rounded-lg border border-ink-700 text-xs text-ink-200 hover:bg-white/5 disabled:opacity-40">
+                className="ml-auto flex items-center gap-1.5 px-3 py-2 rounded-lg border border-ink-700 text-xs text-ink-200 hover:bg-ink-800 disabled:opacity-40">
                 {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ListPlus className="w-3.5 h-3.5" />} Several videos
               </button>
               <button
@@ -391,7 +391,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
                   {report && <Summary report={report} />}
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => onReview(job.id)} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-signal-600 hover:bg-signal-500 text-white text-xs font-bold"><ClipboardCheck className="w-4 h-4" /> Review & edit {report && report.flags.length > 0 ? `(${report.flags.length} to check)` : ''}</button>
-                    {job.outputs.video && <a className="flex items-center gap-2 px-3 py-2 rounded-lg border border-ink-700 text-ink-200 text-xs hover:bg-white/5" href={streamUrl(job.outputs.video)} download={fileName(job.outputs.video)}><Download className="w-4 h-4" /> Download</a>}
+                    {job.outputs.video && <a className="flex items-center gap-2 px-3 py-2 rounded-lg border border-ink-700 text-ink-200 text-xs hover:bg-ink-800" href={streamUrl(job.outputs.video)} download={fileName(job.outputs.video)}><Download className="w-4 h-4" /> Download</a>}
                   </div>
                 </div>
               )}
@@ -446,7 +446,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
                         <button onClick={() => void install(m.id)} className="px-2 py-0.5 rounded bg-signal-600 hover:bg-signal-500 text-white text-[10px] font-bold shrink-0">Get</button>
                       )}
                     </div>
-                    {dl && ['running', 'queued', 'installing'].includes(dl.state) && <div className="mt-1 ml-5"><Bar percent={dl.percent} tone="bg-sky-500" /></div>}
+                    {dl && ['running', 'queued', 'installing'].includes(dl.state) && <div className="mt-1 ml-5"><Bar percent={dl.percent} tone="bg-ink-500" /></div>}
                   </li>
                 )
               })}
@@ -458,7 +458,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
 
           {memory && <MemoryCard memory={memory} reload={loadMemory} />}
 
-          <Card title={<><Volume2 className="w-4 h-4 text-sky-400" /> Sound</>}>
+          <Card title={<><Volume2 className="w-4 h-4 text-ink-400" /> Sound</>}>
             <div className="space-y-3">
               <Choice label="Noise removal" value={options.denoise} onChange={(v) => set('denoise', v)}
                 options={[{ id: 'ai', label: 'AI (DeepFilterNet)' }, { id: 'rnnoise', label: 'RNNoise' }, { id: 'classic', label: 'Classic filter' }, { id: 'off', label: 'Off' }]}
@@ -486,11 +486,11 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
             </div>
           </Card>
 
-          <Card title={<><Captions className="w-4 h-4 text-violet-400" /> Subtitles</>}>
+          <Card title={<><Captions className="w-4 h-4 text-signal-400" /> Subtitles</>}>
             <div className="space-y-2">
               <div className="px-2">
                 <label className="block text-[11px] text-ink-400">Language spoken in the video
-                  <SpokenLanguageSelect className="mt-1 w-full bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-ink-100" />
+                  <SpokenLanguageSelect className="mt-1 w-full bg-ink-800 border-0 rounded-lg px-2.5 py-1.5 text-xs text-ink-100" />
                 </label>
               </div>
               <Toggle label="Second opinion" hint={persian ? 'Shenava-Koochik writes the Persian text and Whisper listens too; where they disagree the AI model decides.' : 'A second listener is compared with the first; where they disagree the AI model decides.'} on={options.two_pass} onChange={(v) => set('two_pass', v)} />
@@ -499,7 +499,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
               <Range label="Big highlighted words" value={Math.round(options.emphasis_density * 100)} min={10} max={80} step={5} unit="% of captions" onChange={(v) => set('emphasis_density', v / 100)} hint="Each highlighted caption gets one word drawn about 45% larger." />
               <div className="px-2">
                 <label className="block text-[11px] text-ink-400">Subtitle style
-                  <Select className="mt-1 w-full bg-ink-950 border border-ink-700 rounded-lg px-2.5 py-1.5 text-xs text-ink-100" value={options.preset_id} onChange={(v) => set('preset_id', v)} ariaLabel="Subtitle style"
+                  <Select className="mt-1 w-full bg-ink-800 border-0 rounded-lg px-2.5 py-1.5 text-xs text-ink-100" value={options.preset_id} onChange={(v) => set('preset_id', v)} ariaLabel="Subtitle style"
                     options={[{ value: '', label: 'Default (Shifting pill · Solar Yellow)' }, ...presets.map((p) => ({ value: p.id, label: p.name }))]} />
                 </label>
               </div>
@@ -597,7 +597,7 @@ const MemoryCard: React.FC<{ memory: AutoMemory; reload: () => Promise<void> }> 
   }
   if (m.taste_text) facts.push(m.taste_text)
   return (
-    <Card title={<><Brain className="w-4 h-4 text-fuchsia-400" /> What it has learned</>} right={<Badge tone={m.reviewed ? 'emerald' : 'ink'} title="Videos edited, and how many of them you exported (exporting or rendering a result counts as reviewing it)">{m.videos} videos · {m.reviewed} reviewed</Badge>}>
+    <Card title={<><Brain className="w-4 h-4 text-signal-400" /> What it has learned</>} right={<Badge tone={m.reviewed ? 'emerald' : 'ink'} title="Videos edited, and how many of them you exported (exporting or rendering a result counts as reviewing it)">{m.videos} videos · {m.reviewed} reviewed</Badge>}>
       {m.videos === 0 ? (
         <p className="text-[11px] text-ink-500 leading-relaxed">Nothing yet. After each Auto Edit it remembers how you spoke and what it did; when you fix the result in Review and render, it compares your version with its own and adjusts the next edit: cuts, pictures and their timing, highlighted words, sound levels, subtitle style.</p>
       ) : (

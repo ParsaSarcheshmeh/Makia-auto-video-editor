@@ -139,7 +139,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
   return (
     <PanelShell>
       <div className="flex items-center gap-2">
-        <button onClick={onBack} className="p-1.5 rounded-md border border-ink-700 text-ink-300 hover:bg-white/5" aria-label="Back to Auto Edit" title="Back to Auto Edit"><ArrowLeft className="w-3.5 h-3.5" /></button>
+        <button onClick={onBack} className="p-1.5 rounded-md border border-ink-700 text-ink-300 hover:bg-ink-800" aria-label="Back to Auto Edit" title="Back to Auto Edit"><ArrowLeft className="w-3.5 h-3.5" /></button>
         <div className="min-w-0 flex-1">
           <div className="text-sm font-bold text-white">Review</div>
           <div className="text-[11px] text-ink-500 truncate">{report ? `${open.length} to check · ${report.brain || 'AI model'}` : 'Loading…'}</div>
@@ -156,7 +156,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
         </div>
       )}
 
-      <Section icon={<AlertTriangle className="w-4 h-4" />} title="To check" accent="text-amber-400" right={<Badge tone={open.length ? 'amber' : 'emerald'}>{open.length ? `${open.length} open` : 'all clear'}</Badge>}>
+      <Section icon={<AlertTriangle className="w-4 h-4" />} title="To check" right={<Badge tone={open.length ? 'amber' : 'emerald'}>{open.length ? `${open.length} open` : 'all clear'}</Badge>}>
         {open.length === 0 && <Empty>Nothing left the AI was unsure about. Watch the video once to be sure.</Empty>}
         <ul className="mt-2 space-y-2">
           {open.map((f) => {
@@ -204,7 +204,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
         </ul>
       </Section>
 
-      <Section icon={<ImageIcon className="w-4 h-4" />} title={`Pictures (${aiOverlays.length})`} accent="text-emerald-400">
+      <Section icon={<ImageIcon className="w-4 h-4" />} title={`Pictures (${aiOverlays.length})`}>
         {aiOverlays.length === 0 && <Empty>No AI pictures in this edit.</Empty>}
         <ul className="mt-2 space-y-2">
           {aiOverlays.map((o) => {
@@ -231,7 +231,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
       </Section>
 
       {spokenCuts.length > 0 && (
-        <Section icon={<Scissors className="w-4 h-4" />} title={`Cut out of the speech (${spokenCuts.length})`} accent="text-rose-400">
+        <Section icon={<Scissors className="w-4 h-4" />} title={`Cut out of the speech (${spokenCuts.length})`}>
           <div className="mt-1 text-[10px] text-ink-500 leading-snug">Sentences said twice, restarts and thinking sounds the editor removed. Putting one back teaches it to cut less of that kind.</div>
           <ul className="mt-2 space-y-1">
             {spokenCuts.map((c) => {
@@ -245,7 +245,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
                     {c.kept && <span className="block text-emerald-300 break-words" dir="auto">{c.kept}</span>}
                   </span>
                   {restored.has(key) ? <span className="text-[10px] text-emerald-400 shrink-0 mt-0.5">back in</span> : (
-                    <button title="Put this back into the video" aria-label="Put this cut back" onClick={() => { if (onRestoreSource(c.start, c.end)) { setRestored((r) => new Set(r).add(key)); if (jobId) void sendFeedback(jobId, key, 'cut', 'restored', c.removed) } }} className="p-1 rounded text-ink-500 hover:text-white hover:bg-white/5 shrink-0"><Undo2 className="w-3 h-3" /></button>
+                    <button title="Put this back into the video" aria-label="Put this cut back" onClick={() => { if (onRestoreSource(c.start, c.end)) { setRestored((r) => new Set(r).add(key)); if (jobId) void sendFeedback(jobId, key, 'cut', 'restored', c.removed) } }} className="p-1 rounded text-ink-500 hover:text-white hover:bg-ink-800 shrink-0"><Undo2 className="w-3 h-3" /></button>
                   )}
                 </li>
               )
@@ -255,14 +255,14 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
       )}
 
       {kit && (kit.titles.length > 0 || kit.thumbnail) && (
-        <Section icon={<Megaphone className="w-4 h-4" />} title="To publish with" accent="text-sky-400">
+        <Section icon={<Megaphone className="w-4 h-4" />} title="To publish with">
           {kit.thumbnail && (
             <div className="mt-2 flex gap-2 items-start">
               <img src={streamUrl(kit.thumbnail.path)} alt="Thumbnail" className="w-24 rounded-lg border border-ink-800 bg-black" loading="lazy" />
               <div className="min-w-0 text-[10px] text-ink-500 leading-snug">
                 <div className="text-xs text-ink-100 font-semibold" dir="auto">{kit.thumbnail_text}</div>
                 Thumbnail from {kit.thumbnail.t.toFixed(1)}s{kit.thumbnail.presenter ? '' : ' (the presenter was not found in the frames tried)'}.
-                <a className="mt-1 flex items-center gap-1 text-sky-300 hover:text-white" href={streamUrl(kit.thumbnail.path)} download><Download className="w-3 h-3" /> Download</a>
+                <a className="mt-1 flex items-center gap-1 text-ink-300 hover:text-white" href={streamUrl(kit.thumbnail.path)} download><Download className="w-3 h-3" /> Download</a>
               </div>
             </div>
           )}
@@ -270,7 +270,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
             {kit.titles.map((t) => (
               <li key={t} className="flex items-center gap-2 text-xs rounded-lg bg-ink-900/50 border border-ink-800 px-2 py-1">
                 <span className="flex-1 min-w-0 text-ink-100 break-words" dir="auto">{t}</span>
-                <button aria-label="Copy this title" onClick={() => copy(t, 'Title')} className="p-1 rounded text-ink-500 hover:text-white hover:bg-white/5 shrink-0"><Copy className="w-3 h-3" /></button>
+                <button aria-label="Copy this title" onClick={() => copy(t, 'Title')} className="p-1 rounded text-ink-500 hover:text-white hover:bg-ink-800 shrink-0"><Copy className="w-3 h-3" /></button>
               </li>
             ))}
           </ul>
@@ -290,7 +290,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
       )}
 
       {report?.chapters && report.chapters.items.length > 0 && (
-        <Section icon={<Film className="w-4 h-4" />} title={`Chapters (${report.chapters.items.length})`} accent="text-amber-400">
+        <Section icon={<Film className="w-4 h-4" />} title={`Chapters (${report.chapters.items.length})`}>
           <ul className="mt-2 space-y-1">
             {report.chapters.items.map((c) => (
               <li key={c.t} className="flex items-center gap-2 text-xs rounded-lg bg-ink-900/50 border border-ink-800 px-2 py-1">
@@ -303,7 +303,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
         </Section>
       )}
 
-      <Section icon={<Mic className="w-4 h-4" />} title={`What the AI changed in the subtitles (${changes.length})`} accent="text-violet-400">
+      <Section icon={<Mic className="w-4 h-4" />} title={`What the AI changed in the subtitles (${changes.length})`}>
         {changes.length === 0 && <Empty>No words were changed.</Empty>}
         <ul className="mt-2 space-y-1">
           {changes.map((c) => (
@@ -313,7 +313,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
               <span className="text-emerald-300 font-semibold" dir="auto">{c.after}</span>
               <span className="ml-auto flex items-center gap-1 shrink-0">
                 <span className="text-[10px] text-ink-500" title={`heard by ${c.heard_by.join(', ')}`}>{Math.round(c.p * 100)}%</span>
-                <button title="Put the original word back" aria-label="Undo this change" onClick={() => { if (replaceWord(c.t, stripPunct(c.before), c.after, c.word)) { if (jobId) void sendFeedback(jobId, `w${c.word}`, 'subtitle', 'undone', `${c.before} ← ${c.after}`) } }} className="p-1 rounded text-ink-500 hover:text-white hover:bg-white/5"><Undo2 className="w-3 h-3" /></button>
+                <button title="Put the original word back" aria-label="Undo this change" onClick={() => { if (replaceWord(c.t, stripPunct(c.before), c.after, c.word)) { if (jobId) void sendFeedback(jobId, `w${c.word}`, 'subtitle', 'undone', `${c.before} ← ${c.after}`) } }} className="p-1 rounded text-ink-500 hover:text-white hover:bg-ink-800"><Undo2 className="w-3 h-3" /></button>
               </span>
             </li>
           ))}
@@ -321,7 +321,7 @@ export const ReviewPanel: React.FC<Props> = ({ jobId, captions, onUpdateCaptions
       </Section>
 
       {report && (
-        <Section icon={<Check className="w-4 h-4" />} title="How it was checked" accent="text-sky-400">
+        <Section icon={<Check className="w-4 h-4" />} title="How it was checked">
           <ul className="mt-2 space-y-1 text-[11px] text-ink-400">
             {report.director && report.director.answered > 0 && (
               <li>
@@ -361,7 +361,7 @@ const SubtitleFix: React.FC<{ flag: AutoFlag; onPick: (word: string) => void; on
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5">
       {options.map((o) => <button key={o} onClick={() => onPick(o)} dir="auto" className="px-2 py-1 rounded-md bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-semibold">{o}</button>)}
-      <input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && custom.trim()) onPick(custom.trim()) }} dir="auto" placeholder="type the right word" aria-label="Type the correct word" className="flex-1 min-w-[96px] bg-ink-950 border border-ink-700 rounded-md px-2 py-1 text-[11px] text-ink-100 focus:border-signal-500 focus:outline-none" />
+      <input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && custom.trim()) onPick(custom.trim()) }} dir="auto" placeholder="type the right word" aria-label="Type the correct word" className="flex-1 min-w-[96px] bg-ink-800 border-0 rounded-md px-2 py-1 text-[11px] text-ink-100 focus:border-signal-500 focus:outline-none" />
       {custom.trim() && <button onClick={() => onPick(custom.trim())} className="px-2 py-1 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[11px] font-bold">Use</button>}
       <button onClick={onKeep} className="px-2 py-1 rounded-md bg-ink-800 hover:bg-ink-700 text-[11px] text-ink-200">It is right</button>
     </div>
@@ -395,14 +395,14 @@ const PictureRow: React.FC<{
         <div className="text-[10px] text-ink-500 font-mono">{overlay.start.toFixed(1)}–{overlay.end.toFixed(1)}s · {(overlay.end - overlay.start).toFixed(1)}s{overlay.ai?.layout ? ` · ${overlay.ai.layout === 'card' ? 'card' : 'full screen'}` : ''}</div>
         {why && <div className="text-[10px] text-ink-400 mt-0.5 leading-snug">{why}</div>}
         {typeof score === 'number' && <div className="mt-1"><Bar percent={score * 100} tone={score >= 0.65 ? 'bg-emerald-500' : 'bg-amber-500'} /><div className="text-[10px] text-ink-500 mt-0.5">AI score {Math.round(score * 100)}%</div></div>}
-        {busy !== undefined && <div className="mt-1"><Bar percent={busy} tone="bg-sky-500" /></div>}
+        {busy !== undefined && <div className="mt-1"><Bar percent={busy} tone="bg-ink-500" /></div>}
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           <button disabled={busy !== undefined} onClick={() => onRemake(edit ? prompt : undefined)} className="flex items-center gap-1 px-2 py-1 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[10px] font-bold disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Remake</button>
           {showPrompt && <button onClick={() => setEdit((v) => !v)} className="px-2 py-1 rounded-md bg-ink-800 hover:bg-ink-700 text-[10px] text-ink-200">{edit ? 'Hide prompt' : 'Edit prompt'}</button>}
           {onKeep && <button onClick={onKeep} className="px-2 py-1 rounded-md bg-ink-800 hover:bg-ink-700 text-[10px] text-ink-200">Keep it</button>}
           <button onClick={onRemove} className="flex items-center gap-1 px-2 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-[10px] text-rose-200"><Trash2 className="w-3 h-3" /> Remove</button>
         </div>
-        {showPrompt && edit && <textarea value={prompt || ''} onChange={(e) => onPrompt(e.target.value)} rows={4} spellCheck={false} aria-label="Picture prompt" className="mt-1.5 w-full bg-ink-950 border border-ink-700 rounded-md px-2 py-1 text-[10px] text-ink-100 focus:border-signal-500 focus:outline-none" />}
+        {showPrompt && edit && <textarea value={prompt || ''} onChange={(e) => onPrompt(e.target.value)} rows={4} spellCheck={false} aria-label="Picture prompt" className="mt-1.5 w-full bg-ink-800 border-0 rounded-md px-2 py-1 text-[10px] text-ink-100 focus:border-signal-500 focus:outline-none" />}
       </div>
     </div>
   )

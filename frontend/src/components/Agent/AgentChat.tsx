@@ -258,7 +258,7 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
             { label: 'Cinematic pass', ask: 'give this video the cinematic look, great visuals' },
           ].map(({ label, ask }) => (
             <button key={label} type="button" disabled={state.busy || !ready} onClick={() => void send(ask)}
-              className="rounded-md border border-ink-700 px-2 py-0.5 text-[11px] text-ink-300 hover:text-white hover:border-ink-500 disabled:opacity-40">
+              className="rounded-md bg-ink-800 px-2 py-0.5 text-[11px] text-ink-200 hover:bg-ink-750 hover:text-white disabled:opacity-40">
               {label}
             </button>
           ))}
@@ -298,7 +298,7 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
           )}
           <button type="button" role="switch" aria-checked={withFrame} onClick={() => setWithFrame(!withFrame)}
             title="Send the first frame of the kept part, so the model can see the shot"
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] transition ${withFrame ? 'border-signal-400 bg-signal-500/20 text-white' : 'border-ink-700 text-ink-400 hover:text-white hover:border-ink-500'}`}>
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition ${withFrame ? 'bg-signal-950 text-signal-200' : 'bg-ink-800 text-ink-300 hover:bg-ink-750 hover:text-ink-100'}`}>
             {withFrame ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />} Show it the frame
           </button>
           {state.lines.length > 0 && (

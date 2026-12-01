@@ -37,7 +37,7 @@ const EngineInstall: React.FC<{ id: string; label: string }> = ({ id, label }) =
       {running && dl ? (
         <><div className="flex justify-between mb-1"><span>{dl.state === 'installing' ? 'Unpacking…' : `Downloading ${label}…`}</span><span>{Math.round(dl.percent)}%</span></div><Bar percent={dl.percent} /></>
       ) : (
-        <button onClick={() => void start()} className="flex items-center gap-1 text-sky-300 hover:text-sky-200"><Download className="w-3 h-3" /> Install {label} ({m.size_gb >= 0.1 ? `${Math.round(m.size_gb * 1000)} MB` : `${Math.round(m.size_gb * 1000)} MB`})</button>
+        <button onClick={() => void start()} className="flex items-center gap-1 text-ink-300 hover:text-ink-200"><Download className="w-3 h-3" /> Install {label} ({m.size_gb >= 0.1 ? `${Math.round(m.size_gb * 1000)} MB` : `${Math.round(m.size_gb * 1000)} MB`})</button>
       )}
     </div>
   )

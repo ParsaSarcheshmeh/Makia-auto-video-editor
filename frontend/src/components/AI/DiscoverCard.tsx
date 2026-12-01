@@ -85,7 +85,7 @@ export const DiscoverCard: React.FC<Props> = ({ owner, onChanged }) => {
   const servers = found?.servers ?? []
   return (
     <Card
-      title={<><Radar className="w-4 h-4 text-sky-400" /> Found on this computer</>}
+      title={<><Radar className="w-4 h-4 text-ink-400" /> Found on this computer</>}
       right={
         <button onClick={() => void search()} disabled={busy || !owner} className="flex items-center gap-1 px-2 py-1 rounded-md bg-ink-800 hover:bg-ink-700 text-[11px] text-ink-200 disabled:opacity-50" title="Look through the usual places again">
           {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Search again
@@ -107,7 +107,7 @@ export const DiscoverCard: React.FC<Props> = ({ owner, onChanged }) => {
             {models.length === 0 && <p className="text-[11px] text-ink-500">No model files from other programs were found. Add the folder you keep them in below.</p>}
             <div className="grid gap-2 md:grid-cols-2">
               {models.map((m) => (
-                <div key={m.id} className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 min-w-0">
+                <div key={m.id} className="rounded-xl border border-ink-500/25 bg-ink-500/5 p-3 min-w-0">
                   <div className="font-semibold text-[13px] text-white break-words">{m.name}</div>
                   <div className="flex flex-wrap items-center gap-1 mt-1">
                     <Badge tone="sky">{m.external_app}</Badge>
@@ -130,7 +130,7 @@ export const DiscoverCard: React.FC<Props> = ({ owner, onChanged }) => {
             <div className="space-y-1.5">
               {servers.map((s) => (
                 <div key={s.base_url} className="flex items-center gap-2 rounded-lg border border-ink-800 bg-ink-950 px-3 py-2 min-w-0">
-                  <Plug className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <Plug className="w-3.5 h-3.5 text-ink-400 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <div className="text-[12px] text-white font-semibold truncate">{s.app} <span className="font-mono text-[10px] text-ink-500">{s.base_url}</span></div>
                     <div className="text-[10px] text-ink-400 truncate" title={s.models.join(', ')}>{s.models.length ? `${s.models.length} model${s.models.length === 1 ? '' : 's'}: ${s.models.slice(0, 4).join(', ')}${s.models.length > 4 ? '…' : ''}` : 'No models loaded yet'}</div>

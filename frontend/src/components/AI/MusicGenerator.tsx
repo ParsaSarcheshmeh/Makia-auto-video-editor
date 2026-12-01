@@ -103,11 +103,11 @@ export const MusicGenerator: React.FC<Props> = ({ videoSeconds, analysis, brief,
               </button>
             ))}
             {suggestion.custom_prompt && (
-              <button onClick={() => setPrompt(suggestion.custom_prompt)} className="w-full text-left text-[11px] text-sky-300 hover:text-sky-200">Use the written prompt: <i className="text-ink-400">“{suggestion.custom_prompt}”</i></button>
+              <button onClick={() => setPrompt(suggestion.custom_prompt)} className="w-full text-left text-[11px] text-ink-300 hover:text-ink-200">Use the written prompt: <i className="text-ink-400">“{suggestion.custom_prompt}”</i></button>
             )}
             {suggestion.search_terms.length > 0 && (
               <div className="flex flex-wrap items-center gap-1 text-[10px] text-ink-500">Free library search: {suggestion.search_terms.map((t) => <Badge key={t} tone="ink">{t}</Badge>)}
-                {onOpenLibrary && <button className="text-sky-300 underline ml-1" onClick={onOpenLibrary}>open</button>}</div>
+                {onOpenLibrary && <button className="text-ink-300 underline ml-1" onClick={onOpenLibrary}>open</button>}</div>
             )}
             <p className="text-[10px] text-ink-500">{suggestion.engine === 'ai' ? `Refined by ${suggestion.model}.` : 'Based on the measured pace and speech.'}</p>
           </div>
@@ -133,7 +133,7 @@ export const MusicGenerator: React.FC<Props> = ({ videoSeconds, analysis, brief,
             <span className="flex justify-between"><span>Length</span><span className="font-mono text-ink-300">{fmt(seconds)}</span></span>
             <input type="range" min={10} max={300} step={5} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="w-full accent-signal-500" />
           </label>
-          {videoSeconds > 0 && <button onClick={() => setSeconds(Math.max(10, Math.min(300, Math.ceil(videoSeconds) + 2)))} className="text-[10px] text-sky-300 hover:text-sky-200">Match my video ({fmt(videoSeconds)})</button>}
+          {videoSeconds > 0 && <button onClick={() => setSeconds(Math.max(10, Math.min(300, Math.ceil(videoSeconds) + 2)))} className="text-[10px] text-ink-300 hover:text-ink-200">Match my video ({fmt(videoSeconds)})</button>}
         </div>
         <Field label="Tempo (BPM)"><input className={inputCls} inputMode="numeric" value={bpm} onChange={(e) => setBpm(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder={current ? `${current.bpm[0]}–${current.bpm[1]}` : 'auto'} /></Field>
         <Field label="Versions">
@@ -149,7 +149,7 @@ export const MusicGenerator: React.FC<Props> = ({ videoSeconds, analysis, brief,
 
       {tracks.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center text-[11px] font-bold text-ink-300 gap-1.5"><Music className="w-3.5 h-3.5 text-fuchsia-400" /> Your tracks</div>
+          <div className="flex items-center text-[11px] font-bold text-ink-300 gap-1.5"><Music className="w-3.5 h-3.5 text-signal-400" /> Your tracks</div>
           {tracks.map((t) => (
             <div key={t.path} className="rounded-xl border border-ink-800 bg-ink-950 p-2.5 cursor-grab" title="Drag onto the timeline" {...assetDrag({ type: 'audio', path: t.path, url: mediaUrl(t.path), name: `AI music · ${current?.label || 'custom'}`, kind: 'music', duration: t.seconds, credit: 'AI-generated music (ACE-Step 1.5)' })}>
               <div className="flex items-center gap-1.5 text-[10px] text-ink-400 mb-1.5 flex-wrap">

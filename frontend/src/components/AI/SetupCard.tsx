@@ -92,9 +92,9 @@ export const SetupCard: React.FC<Props> = ({ language, owner, onReady, compact }
           <input type="checkbox" className="mt-1 accent-signal-500" checked={picked.has(i.id)} aria-label={`Include ${i.name}`}
             onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(i.id); else n.delete(i.id); return n })} />
         ) : i.installed ? <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
-          : active ? <Loader2 className="w-4 h-4 text-sky-400 animate-spin mt-0.5 shrink-0" />
+          : active ? <Loader2 className="w-4 h-4 text-ink-400 animate-spin mt-0.5 shrink-0" />
           : i.failed ? <AlertTriangle className="w-4 h-4 text-rose-400 mt-0.5 shrink-0" />
-          : <Circle className={`w-4 h-4 mt-0.5 shrink-0 ${i.queued ? 'text-sky-400' : 'text-ink-600'}`} />}
+          : <Circle className={`w-4 h-4 mt-0.5 shrink-0 ${i.queued ? 'text-ink-400' : 'text-ink-600'}`} />}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[12px] text-ink-100 font-medium">{i.name}</span>
@@ -108,7 +108,7 @@ export const SetupCard: React.FC<Props> = ({ language, owner, onReady, compact }
                 <span className="truncate">{dl.build ? dl.message : dl.state === 'installing' ? 'unpacking' : `${size(dl.done_bytes / 1e9)} of ${size(dl.total_bytes / 1e9)}`}</span>
                 <span>{Math.round(dl.percent)}%</span>
               </div>
-              <Bar percent={Math.max(3, dl.percent)} tone="bg-sky-500" />
+              <Bar percent={Math.max(3, dl.percent)} tone="bg-ink-500" />
               {dl.build && dl.log && dl.log.length > 0 && <div className="mt-1 text-[9px] font-mono text-ink-600 truncate">{dl.log[dl.log.length - 1]}</div>}
             </div>
           )}

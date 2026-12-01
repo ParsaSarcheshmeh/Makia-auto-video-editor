@@ -62,6 +62,9 @@ interface HeaderProps {
   draft: { name: string; state: 'saved' | 'saving' | 'unsaved' | 'error' } | null
 }
 
+// The header's quiet buttons: a flat raised surface, no border, the same fill the site uses for a secondary action.
+const QUIET = 'h-8 px-2.5 rounded-md bg-ink-800 hover:bg-ink-750 text-ink-200 text-xs font-medium flex items-center gap-1.5'
+
 export const Header: React.FC<HeaderProps> = ({
   currentVideo,
   metadata,
@@ -87,18 +90,18 @@ export const Header: React.FC<HeaderProps> = ({
   }, [activeTab])
 
   return (
-    <header className="h-14 border-b chrome-bar px-4 flex items-center justify-between select-none z-30 shrink-0">
+    <header className="h-16 border-b chrome-bar px-4 flex items-center justify-between select-none z-30 shrink-0 gap-3">
       {/* Brand & Project Info */}
       <div className="flex items-center gap-3 shrink-0">
         <div className="flex items-center gap-2.5 shrink-0">
-          <BrandMark size={30} className="shrink-0 drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)]" />
+          <BrandMark size={28} className="shrink-0" />
           <Wordmark className="hidden xl:inline-flex" />
         </div>
 
-        <div className="h-5 w-px bg-ink-700/70 mx-0.5 shrink-0" />
+        <div className="h-6 w-px bg-ink-700 mx-0.5 shrink-0" />
 
         {currentVideo ? (
-          <div className="flex items-center gap-2 text-xs bg-ink-950/60 px-2.5 py-1 rounded-lg border border-ink-750/80 text-ink-300 min-w-0 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
+          <div className="flex items-center gap-2 text-xs bg-ink-900 px-2.5 h-8 rounded-md border border-ink-750 text-ink-300 min-w-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot shrink-0" />
             <span className="font-mono text-[11px] truncate max-w-[96px] xl:max-w-[140px]" title={currentVideo}>
               {currentVideo.split('/').pop()}
@@ -115,7 +118,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Center Navigation / Tabs */}
-      <nav ref={strip} className="flex items-center gap-0.5 bg-ink-950/70 p-1 rounded-xl border border-ink-750/80 shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)] overflow-x-auto scrollbar-none max-w-[52vw] min-w-0 shrink mx-2" aria-label="Studio sections">
+      <nav ref={strip} className="flex items-center gap-1 overflow-x-auto scrollbar-none max-w-[54vw] min-w-0 shrink mx-1" aria-label="Studio sections">
         {STUDIO_TABS.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -123,8 +126,8 @@ export const Header: React.FC<HeaderProps> = ({
             title={label}
             aria-label={label}
             aria-current={activeTab === id ? 'page' : undefined}
-            className={`relative px-2.5 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 shrink-0 ${
-              activeTab === id ? 'tab-on' : 'text-ink-400 hover:text-ink-100 hover:bg-white/5'
+            className={`relative h-8 px-2.5 text-xs font-medium rounded-md flex items-center gap-1.5 shrink-0 ${
+              activeTab === id ? 'tab-on' : 'text-ink-300 hover:text-ink-50 hover:bg-ink-800'
             }`}
           >
             <Icon className="w-3.5 h-3.5" />
@@ -136,14 +139,12 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Actions */}
       <div className="flex items-center gap-2 shrink-0">
-        <div className="flex items-center gap-0.5 mr-1">
+        <div className="flex items-center gap-1 mr-0.5">
           <button
             onClick={onUndo}
             disabled={!canUndo}
-            className={`p-1.5 rounded-lg border transition ${
-              canUndo
-                ? 'border-ink-700 bg-ink-800/80 hover:bg-ink-700 text-ink-200'
-                : 'border-ink-800 text-ink-600 cursor-not-allowed'
+            className={`h-8 w-8 grid place-items-center rounded-md ${
+              canUndo ? 'bg-ink-800 hover:bg-ink-750 text-ink-300' : 'text-ink-600 cursor-not-allowed'
             }`}
             title="Undo (Ctrl+Z)"
           >
@@ -152,10 +153,8 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onRedo}
             disabled={!canRedo}
-            className={`p-1.5 rounded-lg border transition ${
-              canRedo
-                ? 'border-ink-700 bg-ink-800/80 hover:bg-ink-700 text-ink-200'
-                : 'border-ink-800 text-ink-600 cursor-not-allowed'
+            className={`h-8 w-8 grid place-items-center rounded-md ${
+              canRedo ? 'bg-ink-800 hover:bg-ink-750 text-ink-300' : 'text-ink-600 cursor-not-allowed'
             }`}
             title="Redo (Ctrl+Shift+Z)"
           >
@@ -165,54 +164,40 @@ export const Header: React.FC<HeaderProps> = ({
 
         <LookPicker />
 
-        <button
-          onClick={onDraftsClick}
-          className="px-2.5 py-1.5 rounded-lg border border-ink-700 bg-ink-800/80 hover:bg-ink-700 text-ink-200 text-xs font-medium flex items-center gap-1.5 transition"
-          title="Drafts: save your progress under a name and carry on later (Ctrl+S)"
-        >
-          <Save className="w-3.5 h-3.5 text-signal-400" />
+        <button onClick={onDraftsClick} className={QUIET} title="Drafts: save your progress under a name and carry on later (Ctrl+S)">
+          <Save className="w-3.5 h-3.5 text-ink-300" />
           <span className="hidden xl:inline max-w-[110px] truncate" dir="auto">{draft ? draft.name : 'Drafts'}</span>
           {draft && <span className={`w-1.5 h-1.5 rounded-full ${draft.state === 'saved' ? 'bg-emerald-400' : draft.state === 'error' ? 'bg-rose-400' : 'bg-amber-400 animate-pulse'}`} title={draft.state === 'saved' ? 'Saved' : draft.state === 'error' ? 'Could not save' : 'Saving…'} />}
         </button>
 
-        <button
-          onClick={onOpenLocalClick}
-          className="px-2.5 py-1.5 rounded-lg border border-ink-700 bg-ink-800/80 hover:bg-ink-700 text-ink-200 text-xs font-medium flex items-center gap-1.5 transition"
-          title="Open video from file path"
-        >
-          <FolderOpen className="w-3.5 h-3.5 text-signal-400" />
+        <button onClick={onOpenLocalClick} className={QUIET} title="Open video from file path">
+          <FolderOpen className="w-3.5 h-3.5 text-ink-300" />
           <span className="hidden 2xl:inline">Open Path</span>
         </button>
 
-        <button
-          onClick={onUploadClick}
-          className="px-2.5 py-1.5 rounded-lg border border-ink-700 bg-ink-800/80 hover:bg-ink-700 text-ink-200 text-xs font-medium flex items-center gap-1.5 transition"
-          title="Upload from computer"
-        >
-          <Upload className="w-3.5 h-3.5 text-signal-400" />
+        <button onClick={onUploadClick} className={QUIET} title="Upload from computer">
+          <Upload className="w-3.5 h-3.5 text-ink-300" />
           <span className="hidden 2xl:inline">Upload</span>
         </button>
 
         <button
           onClick={onTranscribeClick}
           disabled={!currentVideo || isTranscribing}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+          className={`h-8 px-3 rounded-md text-xs font-medium flex items-center gap-1.5 ${
             !currentVideo || isTranscribing
-              ? 'bg-ink-800 text-ink-500 cursor-not-allowed border border-ink-800'
-              : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20'
+              ? 'bg-ink-800 text-ink-500 cursor-not-allowed'
+              : 'bg-ink-800 hover:bg-ink-750 text-ink-100'
           }`}
         >
-          <Mic className={`w-3.5 h-3.5 ${isTranscribing ? 'animate-spin' : ''}`} />
+          <Mic className={`w-3.5 h-3.5 ${isTranscribing ? 'animate-spin text-emerald-300' : 'text-emerald-300'}`} />
           <span className="whitespace-nowrap">{isTranscribing ? 'Transcribing…' : 'Transcribe'}</span>
         </button>
 
         <button
           onClick={onExportClick}
           disabled={!currentVideo}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-            !currentVideo
-              ? 'bg-ink-800 text-ink-600 cursor-not-allowed'
-              : 'cta'
+          className={`h-8 px-3.5 rounded-md text-xs font-semibold flex items-center gap-1.5 ${
+            !currentVideo ? 'bg-ink-800 text-ink-500 cursor-not-allowed' : 'cta'
           }`}
         >
           <Download className="w-3.5 h-3.5" />

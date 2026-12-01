@@ -208,7 +208,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
                 <p className="text-[11px] text-ink-400">Scan the code with a phone camera, or type:</p>
                 {[...status.urls, status.mdns_url].map((u) => (
                   <div key={u} className="flex items-center gap-1.5">
-                    <code className="flex-1 min-w-0 text-[12px] text-sky-300 bg-ink-950 rounded px-2 py-1 truncate">{u}</code>
+                    <code className="flex-1 min-w-0 text-[12px] text-ink-300 bg-ink-950 rounded px-2 py-1 truncate">{u}</code>
                     <button
                       onClick={() => copyPlain(u).then((ok) => (ok ? toast.success('Address copied') : toast.error('Copy blocked')))}
                       className="p-1.5 rounded bg-ink-800 text-ink-300 hover:text-white"
@@ -236,7 +236,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
                   type="password"
                   inputMode="numeric"
                   placeholder={status?.pin_set ? 'New PIN' : 'Choose a PIN (4+ characters)'}
-                  className="flex-1 min-w-0 bg-ink-950 border border-ink-700 rounded-lg px-2 py-1.5 text-xs"
+                  className="flex-1 min-w-0 bg-ink-800 border-0 rounded-lg px-2 py-1.5 text-xs"
                 />
                 <button
                   onClick={() => {
@@ -298,7 +298,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
                     {(f.size_bytes / 1048576).toFixed(1)} MB · {new Date(f.modified * 1000).toLocaleString()}
                   </div>
                   {f.share_token && (
-                    <code className="text-[10px] text-sky-300 bg-ink-850 rounded px-1.5 py-0.5 truncate">{watchUrl(f.share_token)}</code>
+                    <code className="text-[10px] text-ink-300 bg-ink-850 rounded px-1.5 py-0.5 truncate">{watchUrl(f.share_token)}</code>
                   )}
                   <div className="grid grid-cols-2 gap-1 mt-auto pt-1">
                     <button
@@ -324,7 +324,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
                           toast.info('Link ready in the formatter above')
                         }
                       }}
-                      className="py-1 rounded bg-sky-600/80 hover:bg-signal-500 text-[10px] font-semibold text-white flex items-center justify-center gap-1"
+                      className="py-1 rounded bg-ink-600/80 hover:bg-signal-500 text-[10px] font-semibold text-white flex items-center justify-center gap-1"
                     >
                       <Link2 className="w-3 h-3" /> For Telegram
                     </button>

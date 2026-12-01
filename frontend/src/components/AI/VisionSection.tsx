@@ -51,7 +51,7 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
       )}
       <label className="block text-[11px] text-ink-400 mt-2">
         <span className="flex justify-between"><span>Frames to look at</span><span className="font-mono text-ink-300">{frames}</span></span>
-        <input type="range" min={4} max={16} step={1} value={frames} onChange={(e) => setFrames(Number(e.target.value))} className="w-full accent-fuchsia-500" />
+        <input type="range" min={4} max={16} step={1} value={frames} onChange={(e) => setFrames(Number(e.target.value))} className="w-full accent-signal-500" />
       </label>
       <button onClick={() => void run()} disabled={!videoPath || job.running || !engine.label} className="mt-2 w-full py-2 rounded-lg cta text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50">
         <Eye className="w-4 h-4" /> <span className="whitespace-nowrap">Analyze my video</span>{engine.label ? <span className="font-normal opacity-80 min-w-0 truncate">· {engine.label}</span> : null}
@@ -61,14 +61,14 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
       {result && b && (
         <div className="mt-3 space-y-3">
           {result.warning && <p className="text-[10px] text-amber-300">{result.warning}</p>}
-          <div className="rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/5 p-3">
+          <div className="rounded-xl border border-signal-500/30 bg-signal-500/5 p-3">
             <p className="text-[12px] text-ink-100 leading-relaxed" dir="auto">{b.summary}</p>
             <div className="flex flex-wrap gap-1.5 mt-2">
               <Badge tone="violet">{b.topic}</Badge>{b.genre && <Badge tone="ink">{b.genre}</Badge>}<Badge tone="sky">mood: {b.mood}</Badge>
             </div>
             <div className="mt-2 flex items-center gap-2 text-[10px] text-ink-400">
               Energy
-              <div className="flex gap-0.5">{[1, 2, 3, 4, 5].map((n) => <span key={n} className={`w-4 h-1.5 rounded-full ${n <= b.energy ? 'bg-fuchsia-400' : 'bg-ink-700'}`} />)}</div>
+              <div className="flex gap-0.5">{[1, 2, 3, 4, 5].map((n) => <span key={n} className={`w-4 h-1.5 rounded-full ${n <= b.energy ? 'bg-signal-400' : 'bg-ink-700'}`} />)}</div>
               <span className="font-mono">{b.energy}/5</span>
             </div>
           </div>
@@ -81,9 +81,9 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
           )}
 
           <div className="flex flex-wrap gap-1.5">
-            <button onClick={() => onMakeMusic(b.music_style)} className="flex items-center gap-1 px-2 py-1 rounded-md bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-200 text-[10px] font-semibold"><Music className="w-3 h-3" /> Make {b.music_style.replace(/_/g, ' ')} music</button>
+            <button onClick={() => onMakeMusic(b.music_style)} className="flex items-center gap-1 px-2 py-1 rounded-md bg-signal-500/15 hover:bg-signal-500/25 text-signal-200 text-[10px] font-semibold"><Music className="w-3 h-3" /> Make {b.music_style.replace(/_/g, ' ')} music</button>
             {b.look !== 'none' && (
-              <button onClick={() => { onApplyLook(b.look); setAppliedLook(true) }} disabled={appliedLook} className="flex items-center gap-1 px-2 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[10px] font-semibold disabled:opacity-60"><Palette className="w-3 h-3" /> {appliedLook ? 'Look applied' : `Try the ${b.look} look`}</button>
+              <button onClick={() => { onApplyLook(b.look); setAppliedLook(true) }} disabled={appliedLook} className="flex items-center gap-1 px-2 py-1 rounded-md bg-ink-500/15 hover:bg-ink-500/25 text-ink-200 text-[10px] font-semibold disabled:opacity-60"><Palette className="w-3 h-3" /> {appliedLook ? 'Look applied' : `Try the ${b.look} look`}</button>
             )}
           </div>
 
@@ -93,7 +93,7 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
               {b.titles.map((t, i) => (
                 <div key={i} className="flex items-start gap-1.5 text-[11px] text-ink-200 py-0.5"><span className="flex-1 min-w-0 break-words" dir="auto">{t}</span><button onClick={() => void copy(t)} className="text-ink-500 hover:text-white shrink-0" aria-label="Copy title"><Copy className="w-3 h-3" /></button></div>
               ))}
-              {b.hashtags.length > 0 && <button onClick={() => void copy(b.hashtags.map((h) => `#${h}`).join(' '))} className="mt-1 text-[10px] text-sky-300 hover:text-sky-200 text-left break-words">{b.hashtags.map((h) => `#${h}`).join(' ')} · copy</button>}
+              {b.hashtags.length > 0 && <button onClick={() => void copy(b.hashtags.map((h) => `#${h}`).join(' '))} className="mt-1 text-[10px] text-ink-300 hover:text-ink-200 text-left break-words">{b.hashtags.map((h) => `#${h}`).join(' ')} · copy</button>}
             </div>
           )}
 
@@ -102,9 +102,9 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
               <div className="text-[10px] font-bold uppercase text-ink-500 mb-1">Where a picture would help</div>
               {b.image_ideas.map((i, k) => (
                 <div key={k} className="flex items-center gap-2 text-[11px] py-1">
-                  <button onClick={() => onSeek(i.at)} className="font-mono text-teal-300 hover:underline shrink-0">{fmtTime(i.at)}</button>
+                  <button onClick={() => onSeek(i.at)} className="font-mono text-ink-300 hover:underline shrink-0">{fmtTime(i.at)}</button>
                   <span className="flex-1 min-w-0 text-ink-300 break-words" dir="auto">{i.idea}</span>
-                  <button onClick={() => onMakeImage(i.prompt, i.at)} className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/50 text-sky-100 text-[10px] shrink-0"><ImageIcon className="w-3 h-3" /> Draw</button>
+                  <button onClick={() => onMakeImage(i.prompt, i.at)} className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-ink-600/30 hover:bg-ink-600/50 text-ink-100 text-[10px] shrink-0"><ImageIcon className="w-3 h-3" /> Draw</button>
                 </div>
               ))}
             </div>
@@ -115,7 +115,7 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
             <ul className="mt-2 space-y-1.5">
               {result.frames.map((f, i) => (
                 <li key={i} className="flex gap-2">
-                  <button onClick={() => onSeek(f.t)} className="font-mono text-teal-300 hover:underline w-10 shrink-0 text-left">{fmtTime(f.t)}</button>
+                  <button onClick={() => onSeek(f.t)} className="font-mono text-ink-300 hover:underline w-10 shrink-0 text-left">{fmtTime(f.t)}</button>
                   <span className="flex-1 min-w-0 text-ink-300 break-words" dir="auto">{f.caption}
                     {f.text && <i className="text-amber-200"> “{f.text}”</i>}
                     {f.issues.map((x) => <Badge key={x} tone={ISSUE_TONE[x] || 'amber'}>{x}</Badge>)}
@@ -130,7 +130,7 @@ export const VisionSection: React.FC<Props> = ({ videoPath, duration, language, 
               <ul className="mt-2 space-y-1.5">
                 {audio.samples.map((sample) => (
                   <li key={sample.start} className="flex items-start gap-2">
-                    <button onClick={() => onSeek(sample.start)} className="font-mono text-teal-300 hover:underline shrink-0 text-left">{fmtTime(sample.start)}–{fmtTime(sample.end)}</button>
+                    <button onClick={() => onSeek(sample.start)} className="font-mono text-ink-300 hover:underline shrink-0 text-left">{fmtTime(sample.start)}–{fmtTime(sample.end)}</button>
                     <span className="min-w-0 break-words text-ink-300" dir="auto">{sample.description}</span>
                   </li>
                 ))}
