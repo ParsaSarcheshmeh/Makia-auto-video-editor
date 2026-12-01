@@ -272,9 +272,12 @@ say "4/5 Menu entry and the videostudio command"
 mkdir -p "$BIN_DIR" "$APPS_DIR"
 cat > "$BIN_DIR/videostudio" <<EOF
 #!/usr/bin/env bash
-# Start MakiaAutoVideo (if it is not running) and open it in the browser.   videostudio tui | stop | log | uninstall
+# Open the terminal console interactively. The desktop shortcut requests the browser explicitly.
 DEST="$DEST"
 export PORT="\${PORT:-$PORT}"
+if [[ \$# -eq 0 && -t 0 && -t 1 ]]; then
+    exec "\$DEST/run.sh"
+fi
 case "\${1:-}" in
     tui) exec "\$DEST/run.sh" --tui ;;
     stop)
@@ -302,7 +305,7 @@ Type=Application
 Name=MakiaAutoVideo
 GenericName=AI video editor
 Comment=Edit videos, make subtitles and let AI do the first cut
-Exec=$BIN_DIR/videostudio
+Exec="$BIN_DIR/videostudio" --open
 Icon=$DEST/icon.svg
 Terminal=false
 Categories=AudioVideo;Video;AudioVideoEditing;
@@ -324,7 +327,7 @@ After=network.target
 Type=simple
 WorkingDirectory=$DEST
 Environment=PORT=$PORT
-ExecStart=$DEST/run.sh
+ExecStart="$DEST/run.sh" --serve
 KillSignal=SIGINT
 TimeoutStopSec=20
 Restart=on-failure
@@ -345,8 +348,7 @@ say "5/5 Done"
 note "Open it any time from your applications menu (MakiaAutoVideo) or with: $BIN_DIR/videostudio"
 note "Remove it with: $BIN_DIR/videostudio uninstall"
 if [ "$START" = 1 ]; then
-    "$BIN_DIR/videostudio"
-    note "The studio opens in your browser. A window there offers the AI models this computer needs."
+    exec "$BIN_DIR/videostudio"
 fi
 exit 0
 __VIDEOSTUDIO_PAYLOAD_BELOW__

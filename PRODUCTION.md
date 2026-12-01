@@ -21,7 +21,7 @@ VIDEOSTUDIO_CPU_INFERENCE=1 bash "/mnt/c/Users/YOUR_NAME/Downloads/VideoStudio-S
 
 Use the **Ubuntu 24.04 x86-64** build for this environment. Keep the installation and model files in Ubuntu's Linux filesystem. In Windows PowerShell, run `.\scripts\start-windows.ps1` from the extracted release artifact or source checkout. It opens the terminal console for the default installation. Press Enter to start the server on loopback with CPU speech/chat inference and software encoding, and press O to open the Windows browser. Pass `-Browser` to skip the console. Upload footage using the Windows browser at <http://localhost:8000>. When typing a disk path into the editor instead, use the Ubuntu path, such as `/mnt/c/Users/YOUR_NAME/Videos/example.mp4`.
 
-For manual startup or a custom install location, run the following from the installation directory inside Ubuntu:
+For a custom install location, open the console with the following command inside that directory, then press Enter:
 
 ```bash
 HOST=127.0.0.1 VIDEOSTUDIO_SOFTWARE_ONLY=1 VIDEOSTUDIO_CPU_INFERENCE=1 ./run.sh

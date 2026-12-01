@@ -52,7 +52,7 @@ jobs:
           fi
           test -f "$unrelated_dir/keep"
           bash dist/VideoStudio-Setup.run --yes --no-start --dir "$studio_dir"
-          "$studio_dir/run.sh" >"$RUNNER_TEMP/studio.log" 2>&1 &
+          "$studio_dir/run.sh" --serve >"$RUNNER_TEMP/studio.log" 2>&1 &
           studio_pid=$!
           trap 'kill "$studio_pid" 2>/dev/null || true; cat "$RUNNER_TEMP/studio.log"' EXIT
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent "http://$HOST:$PORT/api/health"

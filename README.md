@@ -36,7 +36,7 @@ In your checkout, run:
 ./run.sh
 ```
 
-Open <http://localhost:8000> and use **Upload** to try a clip. Exports are saved in `output/` and can be downloaded
+Press **Enter** to start the server and **O** to open the editor. Use **Upload** to try a clip. Exports are saved in `output/` and can be downloaded
 from the studio. To run with Vite hot reload, use `./run.sh --dev`. Use `PORT=9000 ./run.sh` to change the port,
 or `VIDEOSTUDIO_SOFTWARE_ONLY=1 ./run.sh` to force software video encoding.
 
@@ -47,11 +47,11 @@ Use Windows 11 x64 with Ubuntu 24.04 on WSL 2 and the matching Ubuntu release bu
 
 ### Interactive terminal console
 
-Run `./run.sh --tui` from source or `videostudio tui` after installing. On Windows, run
+Run `./run.sh` from source or `videostudio` after installing to open the console automatically. On Windows, run
 `.\scripts\start-windows.ps1` from PowerShell in Windows Terminal. Switch views with Tab, 1–3, or a mouse click.
 Enter starts the server, O opens the editing workspace, C changes the next start's CPU profile, and Activity shows
 live logs. S stops a server started by the console. Q quits and stops its managed server, while an existing studio
-session stays running.
+session stays running. Scripts and services can use `./run.sh --serve` for direct startup.
 
 ### Local models
 
@@ -296,7 +296,7 @@ The video is no longer one file with a trim: it is **clips on a main track in ti
 
 ## 👨‍👩‍👧 Family Use on the Home Wi-Fi
 
-1. Start the studio (`./run.sh`). It listens on the whole network, but every
+1. Start the studio for LAN sharing (`./run.sh --serve`). It listens on the whole network, but every
    other device is refused until you allow it.
 2. Open **Share → Turn on sharing**. Scan the QR code with a phone, or type the
    address shown (e.g. `http://192.168.1.20:8000` or `http://<laptop-name>.local:8000`).
@@ -322,7 +322,7 @@ itself (`localhost`); browsers block the microphone on plain-http Wi-Fi addresse
 ```bash
 ./run.sh
 ```
-Open **http://localhost:8000** in any browser.
+Press Enter to start, then O to open the editor at **http://localhost:8000**.
 
 ### 2. Development Mode (Hot Reload)
 ```bash

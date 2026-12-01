@@ -80,7 +80,7 @@ class Studio:
                 env.pop("VIDEOSTUDIO_SOFTWARE_ONLY", None)
             try:
                 self.process = subprocess.Popen(
-                    [str(ROOT / "run.sh")], cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+                    [str(ROOT / "run.sh"), "--serve"], cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                     errors="replace", start_new_session=True,
                 )

@@ -14,7 +14,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if (-not $Browser) {
-    & wsl.exe --distribution $distribution --cd '~' --exec env HOST=127.0.0.1 PORT=8000 VIDEOSTUDIO_SOFTWARE_ONLY=1 VIDEOSTUDIO_CPU_INFERENCE=1 ./.local/share/videostudio/run.sh --tui
+    & wsl.exe --distribution $distribution --cd '~' --exec env HOST=127.0.0.1 PORT=8000 VIDEOSTUDIO_SOFTWARE_ONLY=1 VIDEOSTUDIO_CPU_INFERENCE=1 ./.local/share/videostudio/run.sh
     if ($LASTEXITCODE -ne 0) { throw 'The studio console exited with an error.' }
     return
 }
@@ -39,7 +39,7 @@ $browser = Start-Job -ScriptBlock {
 
 try {
     Write-Host "Studio URL is $url. Press Ctrl+C to stop the server."
-    & wsl.exe --distribution $distribution --cd '~' --exec env HOST=127.0.0.1 PORT=8000 VIDEOSTUDIO_SOFTWARE_ONLY=1 VIDEOSTUDIO_CPU_INFERENCE=1 ./.local/share/videostudio/run.sh
+    & wsl.exe --distribution $distribution --cd '~' --exec env HOST=127.0.0.1 PORT=8000 VIDEOSTUDIO_SOFTWARE_ONLY=1 VIDEOSTUDIO_CPU_INFERENCE=1 ./.local/share/videostudio/run.sh --serve
     if ($LASTEXITCODE -ne 0) {
         throw 'The studio exited with an error. Read the output above.'
     }
