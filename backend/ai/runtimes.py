@@ -99,7 +99,9 @@ def llama_server_bin() -> Optional[str]:
               str(Path.home() / ".local" / "bin" / "llama-server")):
         if c and Path(c).is_file() and c not in candidates:
             candidates.append(c)
-    chosen = next((c for c in candidates if _has_gpu_device(c)), candidates[0] if candidates else None)
+    from .machine import cpu_inference
+    first = candidates[0] if candidates else None
+    chosen = first if cpu_inference() else next((c for c in candidates if _has_gpu_device(c)), first)
     _llama_bin, _llama_checked = chosen, True
     return chosen
 
@@ -489,7 +491,7 @@ def server_flags(binary: str) -> frozenset:
                                        env=_child_env()).stdout
         except Exception:  # noqa: BLE001 - a program that cannot say takes the flags the studio always used
             help_text = "--fit --load-mode"
-        for name in ("fit", "load-mode"):
+        for name in ("fit", "load-mode", "no-mmproj-offload"):
             if f"--{name}" in help_text:
                 found.add(name)
         _flags_cache[binary] = frozenset(found)
@@ -549,6 +551,13 @@ def llama_command(model_id: str, vision: bool, min_ctx: int, attempt: int, port:
         # A draft head guesses the next few tokens and the model checks them in one pass: the same text, sooner
         # (Gemma E4B NVFP4 measured 75 -> 100 tokens/s). More than 3 guesses at once made schema answers run long.
         cmd += ["--spec-type", str(opts.get("spec", "draft-mtp")), "-md", str(files["draft"]), "--spec-draft-n-max", "3"]
+    from .machine import cpu_inference
+    if cpu_inference():
+        at = cmd.index("--fit")
+        cmd[at:at + 4] = ["-ngl", "0"]
+        if "--mmproj" in cmd and "no-mmproj-offload" in server_flags(binary):
+            cmd.append("--no-mmproj-offload")
+        return cmd, ctx, plan
     flags = server_flags(binary)
     if planned and "fit" not in flags:
         # An older build cannot size the placement: say it in layers. Its `--fit` pair is taken out of the command.

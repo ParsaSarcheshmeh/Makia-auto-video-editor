@@ -8,7 +8,7 @@
 //! * build: no ready-made download exists; `build` is a bash script run on this computer, `needs` the programs it uses.
 //!
 //! Which build of an engine is offered depends on the machine: llama.cpp gets the CUDA 13.4 build with a driver for
-//! CUDA 13+, the CUDA 12.8 build with 12.8+, else the Vulkan build (which also runs on the processor);
+//! CUDA 13.4+, the CUDA 12.8 build with 12.8+, else the Vulkan build (which also runs on the processor);
 //! stable-diffusion.cpp gets the Vulkan build with any card, else the processor build. Versions are pinned.
 
 use std::path::{Path, PathBuf};
@@ -38,7 +38,7 @@ fn llama() -> Value {
     let cuda = machine::cuda_driver_version();
     let base = format!("{GH}/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}");
     let (files, how) = if cuda >= 12.8 {
-        let (flavour, sizes) = if cuda >= 13.0 { ("cuda-13.4", (0.164, 0.440)) } else { ("cuda-12.8", (0.183, 0.594)) };
+        let (flavour, sizes) = if cuda >= 13.4 { ("cuda-13.4", (0.164, 0.440)) } else { ("cuda-12.8", (0.183, 0.594)) };
         (
             vec![
                 archive(&format!("llama-{flavour}.tar.gz"), &format!("{base}/llama-{LLAMA_TAG}-bin-ubuntu-{flavour}-x64.tar.gz"), sizes.0),
@@ -46,10 +46,15 @@ fn llama() -> Value {
             ],
             format!("the CUDA build for your NVIDIA card (with the CUDA {} libraries, so nothing else is needed)", &flavour[5..]),
         )
-    } else {
+    } else if machine::any_gpu() {
         (
             vec![archive("llama-vulkan.tar.gz", &format!("{base}/llama-{LLAMA_TAG}-bin-ubuntu-vulkan-x64.tar.gz"), 0.036)],
             "the Vulkan build: it uses an AMD, Intel or older NVIDIA card through Vulkan, and the processor when there is none".to_owned(),
+        )
+    } else {
+        (
+            vec![archive("llama-cpu.tar.gz", &format!("{base}/llama-{LLAMA_TAG}-bin-ubuntu-x64.tar.gz"), 0.023)],
+            "the processor build, which does not require a Vulkan driver".to_owned(),
         )
     };
     let size = crate::util::py_round(crate::util::py_sum(files.iter().map(|f| f["size_gb"].as_f64().unwrap_or(0.0))), 3);

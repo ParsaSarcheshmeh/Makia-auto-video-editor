@@ -21,8 +21,12 @@ fn output(cmd: &str, args: &[&str], secs: u64) -> String {
     }
 }
 
+fn cpu_inference() -> bool {
+    std::env::var("VIDEOSTUDIO_CPU_INFERENCE").as_deref() == Ok("1")
+}
+
 fn has_nvidia_smi() -> bool {
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("nvidia-smi").is_file()))
+    !cpu_inference() && std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("nvidia-smi").is_file()))
 }
 
 fn gpu() -> (String, i64, i64) {
@@ -78,8 +82,8 @@ pub fn cuda_driver_version() -> f64 {
 
 /// A card a Vulkan engine could use (NVIDIA, AMD or Intel): a render node in /dev/dri.
 pub fn any_gpu() -> bool {
-    compute_capability() > 0.0
-        || std::fs::read_dir("/dev/dri").into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD"))
+    !cpu_inference() && (compute_capability() > 0.0
+        || std::fs::read_dir("/dev/dri").into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD")))
 }
 
 /// An NVIDIA Blackwell card (RTX 50 and newer): the only ones with NVFP4 in hardware.

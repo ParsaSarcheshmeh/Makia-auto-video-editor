@@ -42,10 +42,8 @@ or `VIDEOSTUDIO_SOFTWARE_ONLY=1 ./run.sh` to force software video encoding.
 
 ### Windows PCs
 
-The available setup paths use Linux. Windows users can try the source setup inside Ubuntu on WSL 2 and open
-<http://localhost:8000> in a Windows browser. Keep the checkout and model files in the WSL Linux filesystem.
-Start with software encoding. Native Windows packaging and WSL GPU acceleration are unverified.
-[Install WSL](https://learn.microsoft.com/windows/wsl/install) · [WSL networking](https://learn.microsoft.com/windows/wsl/networking)
+Use Windows 11 x64 with Ubuntu 24.04 on WSL 2 and the matching Ubuntu release build. The
+[platform and deployment guide](PRODUCTION.md) covers the Windows launcher, hardware choices and offline setup.
 
 ### Local models
 

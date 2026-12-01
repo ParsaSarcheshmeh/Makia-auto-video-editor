@@ -53,13 +53,16 @@ def _llama() -> Dict[str, Any]:
     cuda = machine.cuda_driver_version()
     base = f"{_GH}/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}"
     if cuda >= 12.8:
-        flavour, sizes = ("cuda-13.4", (0.164, 0.440)) if cuda >= 13.0 else ("cuda-12.8", (0.183, 0.594))
+        flavour, sizes = ("cuda-13.4", (0.164, 0.440)) if cuda >= 13.4 else ("cuda-12.8", (0.183, 0.594))
         files = [_archive(f"llama-{flavour}.tar.gz", f"{base}/llama-{LLAMA_TAG}-bin-ubuntu-{flavour}-x64.tar.gz", sizes[0]),
                  _archive(f"cudart-{flavour}.tar.gz", f"{base}/cudart-llama-{LLAMA_TAG}-bin-ubuntu-{flavour}-x64.tar.gz", sizes[1])]
         how = f"the CUDA build for your NVIDIA card (with the CUDA {flavour[5:]} libraries, so nothing else is needed)"
-    else:
+    elif machine.any_gpu():
         files = [_archive("llama-vulkan.tar.gz", f"{base}/llama-{LLAMA_TAG}-bin-ubuntu-vulkan-x64.tar.gz", 0.036)]
         how = "the Vulkan build: it uses an AMD, Intel or older NVIDIA card through Vulkan, and the processor when there is none"
+    else:
+        files = [_archive("llama-cpu.tar.gz", f"{base}/llama-{LLAMA_TAG}-bin-ubuntu-x64.tar.gz", 0.023)]
+        how = "the processor build, which does not require a Vulkan driver"
     return {
         "id": "llama-engine", "name": "AI engine (llama.cpp)", "runtime": "tool", "tasks": ["engine"],
         "size_gb": round(sum(f["size_gb"] for f in files), 3), "languages": ["*"], "recommended": True, "license": "MIT", "family": "engine",

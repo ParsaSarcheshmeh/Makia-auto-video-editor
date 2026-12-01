@@ -7,12 +7,14 @@ Nothing is downloaded: archives are made here in a temporary folder and the cata
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tarfile
 import tempfile
 import time
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 BACKEND = Path(__file__).resolve().parent
 sys.path.insert(0, str(BACKEND))
@@ -141,12 +143,34 @@ def test_build_jobs() -> None:
             catalog.get = real_get
 
 
+def test_cpu_profile_ignores_available_gpu() -> None:
+    from ai import runtimes
+    from transcriber import VideoTranscriber
+
+    entry = {"id": "test", "llama": {}}
+    with patch.dict(os.environ, {"VIDEOSTUDIO_CPU_INFERENCE": "1"}), \
+            patch.object(catalog, "get", return_value=entry), \
+            patch.object(catalog, "is_installed", return_value=True), \
+            patch.object(catalog, "paths", return_value={"model": Path("model.gguf"), "mmproj": Path("projector.gguf")}), \
+            patch.object(runtimes, "llama_server_bin", return_value="llama-server"), \
+            patch.object(runtimes, "launch_plan", return_value={"ctx": 4096}), \
+            patch.object(runtimes, "server_flags", return_value={"no-mmproj-offload"}):
+        assert VideoTranscriber().device == "cpu"
+        assert not machine.any_gpu()
+        assert machine._gpu()["vram_total_mb"] == 0
+        cmd, ctx, _ = runtimes.llama_command("test", True, 0, 0, 8001)
+        assert ctx == 4096 and "--fit" not in cmd
+        assert cmd[cmd.index("-ngl") + 1] == "0" and "--no-mmproj-offload" in cmd
+
+
 def test_engines_follow_the_machine() -> None:
     real = machine.cuda_driver_version, machine.any_gpu
     try:
         machine.cuda_driver_version, machine.any_gpu = (lambda: 13.4), (lambda: True)
         urls = [f["url"] for f in tools._llama()["files"]]
         assert len(urls) == 2 and all("cuda-13.4" in u for u in urls) and any("cudart" in u for u in urls)
+        machine.cuda_driver_version = lambda: 13.0
+        assert "cuda-12.8" in tools._llama()["files"][0]["url"]
         machine.cuda_driver_version = lambda: 12.9
         assert all("cuda-12.8" in f["url"] for f in tools._llama()["files"])
         machine.cuda_driver_version = lambda: 0.0
@@ -154,6 +178,7 @@ def test_engines_follow_the_machine() -> None:
         assert tools._sd()["files"][0]["url"].endswith("-vulkan.zip")
         machine.any_gpu = lambda: False
         assert tools._sd()["files"][0]["url"].endswith("x86_64.zip")
+        assert tools._llama()["files"][0]["path"].endswith("llama-cpu.tar.gz")
     finally:
         machine.cuda_driver_version, machine.any_gpu = real
     for entry in tools.entries():
@@ -218,6 +243,7 @@ def main() -> None:
     test_unpack_and_remove()
     test_unsafe_archives_are_refused()
     test_build_jobs()
+    test_cpu_profile_ignores_available_gpu()
     test_engines_follow_the_machine()
     test_setup_plan_and_queue()
     print("setup checks passed")

@@ -299,8 +299,10 @@ class VideoTranscriber:
     _DECODE_LOCK = threading.Lock()
 
     def __init__(self, model_size: str = "small", device: str = "cuda"):
+        from ai.machine import cpu_inference
+
         self.model_size = model_size
-        self.device = device
+        self.device = "cpu" if cpu_inference() else device
         self._model = None
 
     def _get_model(self) -> WhisperModel:
@@ -365,7 +367,9 @@ class VideoTranscriber:
                 local_files_only=Path(model_target).exists()
             )
         except Exception:
-            # Fallback to CPU if CUDA initialization fails.
+            # A CPU model error has no second device to fall back to.
+            if self.device != "cuda":
+                raise
             self.device = "cpu"
             return WhisperModel(
                 model_target,

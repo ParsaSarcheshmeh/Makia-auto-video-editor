@@ -51,11 +51,11 @@ fi
 .venv/bin/python3 -m pip install --upgrade pip wheel >/dev/null
 
 .venv/bin/python3 -m pip install -r requirements.txt
-if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
+if [ "${VIDEOSTUDIO_CPU_INFERENCE:-}" != 1 ] && command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
     echo "NVIDIA card found: $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)"
     .venv/bin/python3 -m pip install -r requirements-nvidia.txt
 else
-    echo "No working NVIDIA driver found. Software encoding and CPU speech recognition are available."
+    echo "CUDA packages skipped. Software encoding and CPU speech recognition are available."
 fi
 
 echo "Building the web page ..."

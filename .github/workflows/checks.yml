@@ -25,7 +25,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential pkg-config libopencv-dev libclang-dev ffmpeg
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libopencv-dev libclang-dev python3.12-venv ffmpeg
       - name: Build and verify frontend
         working-directory: frontend
         run: |
@@ -71,9 +71,35 @@ jobs:
         run: |
           python -m pip install -r requirements.txt pytest
           python -m pytest -q backend
+      - name: Verify the offline installer with a local wheelhouse
+        run: |
+          wheelhouse="$RUNNER_TEMP/wheelhouse"
+          python -m pip download --only-binary=:all: -r requirements.txt -d "$wheelhouse"
+          offline_dir="$RUNNER_TEMP/offline studio"
+          bash dist/VideoStudio-Setup.run --yes --no-start --dir "$offline_dir" --wheelhouse "$wheelhouse"
+          "$offline_dir/.venv/bin/python3" -c 'import av, cv2, fastapi, faster_whisper'
+          test ! -x "$offline_dir/tools/uv/uv"
       - name: Save tested Linux installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: VideoStudio-ubuntu-24.04-x86_64
-          path: dist/VideoStudio-Setup.run
+          path: |
+            dist/VideoStudio-Setup.run
+            scripts/start-windows.ps1
+            PRODUCTION.md
           if-no-files-found: error
+  windows-launcher:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Parse PowerShell launcher
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts/start-windows.ps1'), [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -ne 0) { throw ($errors | Out-String) }

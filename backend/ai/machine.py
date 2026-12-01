@@ -19,9 +19,14 @@ _lock = threading.Lock()
 _TTL = 3.0  # seconds; VRAM changes whenever a model loads, so keep it short
 
 
+def cpu_inference() -> bool:
+    """Whether the launcher requested CPU for built-in speech and chat inference."""
+    return os.environ.get("VIDEOSTUDIO_CPU_INFERENCE", "") == "1"
+
+
 def _gpu() -> Dict[str, Any]:
     out = {"gpu_name": "", "vram_total_mb": 0, "vram_free_mb": 0}
-    if not shutil.which("nvidia-smi"):
+    if cpu_inference() or not shutil.which("nvidia-smi"):
         return out
     try:
         raw = subprocess.run(
@@ -43,7 +48,7 @@ def compute_capability() -> float:
     """The first NVIDIA card's compute capability (8.9 for an RTX 40, 12.0 for an RTX 50), or 0.0 without one. Read once."""
     if "value" not in _compute_cap:
         value = 0.0
-        if shutil.which("nvidia-smi"):
+        if not cpu_inference() and shutil.which("nvidia-smi"):
             try:
                 raw = subprocess.run(["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],
                                      capture_output=True, text=True, timeout=5).stdout.strip().splitlines()
@@ -59,7 +64,7 @@ def cuda_driver_version() -> float:
     A CUDA program built for a newer version than this does not start, so engine downloads are picked by it."""
     if "cuda" not in _compute_cap:
         value = 0.0
-        if shutil.which("nvidia-smi"):
+        if not cpu_inference() and shutil.which("nvidia-smi"):
             try:
                 import re
 
@@ -76,7 +81,7 @@ def any_gpu() -> bool:
     """Is there a graphics card a Vulkan engine could use (NVIDIA, AMD or Intel)? A render node in /dev/dri is the sign."""
     import glob
 
-    return compute_capability() > 0 or bool(glob.glob("/dev/dri/renderD*"))
+    return not cpu_inference() and (compute_capability() > 0 or bool(glob.glob("/dev/dri/renderD*")))
 
 
 def blackwell() -> bool:

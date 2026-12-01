@@ -31,6 +31,7 @@ YES=0
 START=1
 AUTOSTART=""
 UNINSTALL=0
+WHEELHOUSE=""
 PORT="${PORT:-8000}"
 
 say()  { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
@@ -46,6 +47,7 @@ MakiaAutoVideo installer $VERSION
   --autostart       start the studio with the computer (a systemd user service)
   --no-autostart    do not start it with the computer
   --no-start        do not start the studio when the install is done
+  --wheelhouse DIR  offline CPU setup with system Python 3.12, local wheels and system FFmpeg
   --port N          port of the studio (default 8000)
   --uninstall       remove the studio (asks before deleting your models and data)
 EOF
@@ -58,6 +60,7 @@ while [ $# -gt 0 ]; do
         --autostart) AUTOSTART=1 ;;
         --no-autostart) AUTOSTART=0 ;;
         --no-start) START=0 ;;
+        --wheelhouse) WHEELHOUSE="$(realpath -e "${2:?--wheelhouse needs a folder}")" || die "wheelhouse does not exist"; shift ;;
         --port) PORT="${2:?--port needs a number}"; shift ;;
         --uninstall) UNINSTALL=1 ;;
         --help|-h) usage; exit 0 ;;
@@ -133,7 +136,7 @@ uninstall() {
         # Saved projects can point to generated files in cache and custom presets. Remove only the program and its tools.
         local program_path
         for program_path in backend bin fonts frontend scripts logs tools .venv run.sh setup.sh requirements.txt \
-            requirements-nvidia.txt README.md icon.svg installer.run VERSION; do
+            requirements-nvidia.txt README.md PRODUCTION.md icon.svg installer.run VERSION; do
             rm -rf -- "$DEST/$program_path"
         done
         note "The program was removed. Your models and data stay in $DEST (install again to use them)."
@@ -155,6 +158,22 @@ PAYLOAD_LINE="$(awk '/^__VIDEOSTUDIO_PAYLOAD_BELOW__$/ { print NR + 1; exit }' "
 if command -v sha256sum >/dev/null 2>&1; then
     got="$(tail -n +"$PAYLOAD_LINE" "$SELF" | sha256sum | cut -d' ' -f1)"
     [ "$got" = "$PAYLOAD_SHA256" ] || die "this installer file is damaged (checksum mismatch); download it again"
+fi
+
+system_ffmpeg_ok() {
+    local filters encoders
+    command -v ffprobe >/dev/null 2>&1 || return 1
+    filters="$(ffmpeg -hide_banner -filters 2>/dev/null)" || return 1
+    encoders="$(ffmpeg -hide_banner -encoders 2>/dev/null)" || return 1
+    [[ "$filters" = *" subtitles "* && "$encoders" = *" libx264 "* ]]
+}
+
+if [ -n "$WHEELHOUSE" ]; then
+    [ -d "$WHEELHOUSE" ] || die "wheelhouse is not a directory"
+    system_ffmpeg_ok || die "offline setup needs system FFmpeg and ffprobe with libass and libx264"
+    if [ ! -x "$DEST/.venv/bin/python3" ]; then
+        command -v python3.12 >/dev/null || die "offline setup needs system Python 3.12 with venv support"
+    fi
 fi
 
 UPDATE=0
@@ -188,46 +207,52 @@ echo "$VERSION" > "$DEST/VERSION"
 
 # ── 2. Python and its packages ───────────────────────────────────────────
 say "2/5 Python and the studio's packages"
-UV="$DEST/tools/uv/uv"
-if [ ! -x "$UV" ] || [ "$("$UV" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ]; then
-    note "fetching uv $UV_VERSION"
-    tmp="$(mktemp -d)"
-    retry fetch "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz" "$tmp/uv.tar.gz"
-    tar -xzf "$tmp/uv.tar.gz" -C "$tmp"
-    mkdir -p "$DEST/tools/uv"
-    install -m 755 "$tmp"/uv-*/uv "$UV"
-    rm -rf "$tmp"
+if [ -n "$WHEELHOUSE" ]; then
+    if [ ! -x "$DEST/.venv/bin/python3" ]; then
+        python3.12 -m venv "$DEST/.venv"
+    fi
+    if ! "$DEST/.venv/bin/python3" -m pip --version >/dev/null 2>&1; then
+        "$DEST/.venv/bin/python3" -m ensurepip
+    fi
+    PIP_CONFIG_FILE=/dev/null "$DEST/.venv/bin/python3" -I -m pip --isolated --disable-pip-version-check install --no-index --only-binary=:all: \
+        --find-links "$WHEELHOUSE" -r "$DEST/requirements.txt"
+else
+    UV="$DEST/tools/uv/uv"
+    if [ ! -x "$UV" ] || [ "$("$UV" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ]; then
+        note "fetching uv $UV_VERSION"
+        tmp="$(mktemp -d)"
+        retry fetch "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz" "$tmp/uv.tar.gz"
+        tar -xzf "$tmp/uv.tar.gz" -C "$tmp"
+        mkdir -p "$DEST/tools/uv"
+        install -m 755 "$tmp"/uv-*/uv "$UV"
+        rm -rf "$tmp"
+    fi
+    # Everything uv fetches stays inside the studio's folder, so removing the folder removes it all. A slow connection gets
+    # five minutes per read instead of uv's 30 seconds.
+    export UV_PYTHON_INSTALL_DIR="$DEST/tools/python" UV_CACHE_DIR="$DEST/tools/uv-cache" UV_PYTHON_PREFERENCE=only-managed UV_HTTP_TIMEOUT=300
+    [ -t 1 ] || export UV_NO_PROGRESS=1
+    if [ ! -x "$DEST/.venv/bin/python3" ]; then
+        note "fetching Python $PY_VERSION"
+        retry "$UV" python install "$PY_VERSION"
+        "$UV" venv --python "$PY_VERSION" "$DEST/.venv"
+    fi
+    note "installing the packages (about 600 MB the first time)"
+    retry "$UV" pip install --python "$DEST/.venv/bin/python3" -r "$DEST/requirements.txt"
+    if [ -n "$GPU" ] && [ "${VIDEOSTUDIO_CPU_INFERENCE:-}" != 1 ]; then
+        note "adding the CUDA libraries for Whisper on $GPU (about 1 GB)"
+        retry "$UV" pip install --python "$DEST/.venv/bin/python3" -r "$DEST/requirements-nvidia.txt"
+    fi
+    "$UV" cache prune >/dev/null 2>&1 || true
 fi
-# Everything uv fetches stays inside the studio's folder, so removing the folder removes it all. A slow connection gets
-# five minutes per read instead of uv's 30 seconds.
-export UV_PYTHON_INSTALL_DIR="$DEST/tools/python" UV_CACHE_DIR="$DEST/tools/uv-cache" UV_PYTHON_PREFERENCE=only-managed UV_HTTP_TIMEOUT=300
-[ -t 1 ] || export UV_NO_PROGRESS=1
-if [ ! -x "$DEST/.venv/bin/python3" ]; then
-    note "fetching Python $PY_VERSION"
-    retry "$UV" python install "$PY_VERSION"
-    "$UV" venv --python "$PY_VERSION" "$DEST/.venv"
-fi
-note "installing the packages (about 600 MB the first time)"
-retry "$UV" pip install --python "$DEST/.venv/bin/python3" -r "$DEST/requirements.txt"
-if [ -n "$GPU" ]; then
-    note "adding the CUDA libraries for Whisper on $GPU (about 1 GB)"
-    retry "$UV" pip install --python "$DEST/.venv/bin/python3" -r "$DEST/requirements-nvidia.txt"
-fi
-"$UV" cache prune >/dev/null 2>&1 || true
 
 # ── 3. ffmpeg ────────────────────────────────────────────────────────────
 say "3/5 ffmpeg"
-system_ffmpeg_ok() {
-    local filters encoders
-    command -v ffprobe >/dev/null 2>&1 || return 1
-    filters="$(ffmpeg -hide_banner -filters 2>/dev/null)" || return 1
-    encoders="$(ffmpeg -hide_banner -encoders 2>/dev/null)" || return 1
-    [[ "$filters" = *" subtitles "* && "$encoders" = *" libx264 "* ]]
-}
 if ls "$DEST"/engines/ffmpeg/*/bin/ffmpeg >/dev/null 2>&1; then
     note "already downloaded"
 elif system_ffmpeg_ok; then
     note "using the system's ffmpeg ($(command -v ffmpeg))"
+elif [ -n "$WHEELHOUSE" ]; then
+    die "offline setup needs system FFmpeg and ffprobe with libass and libx264"
 else
     note "the system has no ffmpeg that can draw subtitles: fetching a complete one (150 MB)"
     command -v xz >/dev/null 2>&1 || die "xz is missing (needed to unpack ffmpeg); install it (e.g. sudo apt install xz-utils) and run this again"
