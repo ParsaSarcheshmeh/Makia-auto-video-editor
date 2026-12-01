@@ -112,24 +112,30 @@ stop_running() {
 }
 
 uninstall() {
-    [ -d "$DEST" ] || die "no studio found in $DEST (use --dir if it was installed somewhere else)"
+    # A mistyped --dir can point anywhere. Only remove a directory previously registered by this installer.
+    [ -f "$DEST/VERSION" ] && [ -x "$DEST/run.sh" ] && [ -f "$DEST/installer.run" ] \
+        || die "no installed studio found in $DEST (use --dir to point to a studio installation)"
     say "Removing MakiaAutoVideo from $DEST"
     stop_running
-    if [ -f "$UNIT_DIR/videostudio.service" ] && grep -q "$DEST" "$UNIT_DIR/videostudio.service"; then
+    if [ -f "$UNIT_DIR/videostudio.service" ] && grep -Fq -- "$DEST" "$UNIT_DIR/videostudio.service"; then
         systemctl --user disable videostudio.service >/dev/null 2>&1 || true
         rm -f "$UNIT_DIR/videostudio.service"
         systemctl --user daemon-reload 2>/dev/null || true
     fi
-    grep -q "$DEST" "$BIN_DIR/videostudio" 2>/dev/null && rm -f "$BIN_DIR/videostudio"
-    grep -q "$DEST" "$APPS_DIR/videostudio.desktop" 2>/dev/null && rm -f "$APPS_DIR/videostudio.desktop"
+    grep -Fq -- "$DEST" "$BIN_DIR/videostudio" 2>/dev/null && rm -f "$BIN_DIR/videostudio"
+    grep -Fq -- "$DEST" "$APPS_DIR/videostudio.desktop" 2>/dev/null && rm -f "$APPS_DIR/videostudio.desktop"
     local data_size
     data_size="$(du -sh "$DEST/models" 2>/dev/null | cut -f1 || echo 0)"
     if ask "Also delete the downloaded AI models (${data_size:-0}), your settings and what the studio learned about you?" n; then
         rm -rf "$DEST"
         note "Everything was deleted."
     else
-        find "$DEST" -mindepth 1 -maxdepth 1 ! -name models ! -name memory ! -name drafts ! -name uploads ! -name output ! -name settings.json \
-            ! -name ai_settings.json ! -name backdrops -exec rm -rf {} +
+        # Saved projects can point to generated files in cache and custom presets. Remove only the program and its tools.
+        local program_path
+        for program_path in backend bin fonts frontend scripts logs tools .venv run.sh setup.sh requirements.txt \
+            requirements-nvidia.txt README.md icon.svg installer.run VERSION; do
+            rm -rf -- "$DEST/$program_path"
+        done
         note "The program was removed. Your models and data stay in $DEST (install again to use them)."
     fi
     exit 0
@@ -248,7 +254,7 @@ case "\${1:-}" in
     log) exec tail -n 100 -f "\$DEST/logs/server.log" ;;
     uninstall) exec bash "\$DEST/installer.run" --uninstall --dir "\$DEST" ;;
 esac
-if [ -f "$UNIT_DIR/videostudio.service" ] && grep -q "\$DEST" "$UNIT_DIR/videostudio.service"; then
+if [ -f "$UNIT_DIR/videostudio.service" ] && grep -Fq -- "\$DEST" "$UNIT_DIR/videostudio.service"; then
     systemctl --user start videostudio.service
     exec "\$DEST/run.sh" --open-only
 fi
@@ -277,7 +283,7 @@ cp "$SELF" "$DEST/installer.run" 2>/dev/null || true      # `videostudio uninsta
 
 if [ "$AUTOSTART" = 1 ] && command -v systemctl >/dev/null 2>&1; then
     mkdir -p "$UNIT_DIR"
-    if [ -f "$UNIT_DIR/videostudio.service" ] && ! grep -q "$DEST" "$UNIT_DIR/videostudio.service"; then
+    if [ -f "$UNIT_DIR/videostudio.service" ] && ! grep -Fq -- "$DEST" "$UNIT_DIR/videostudio.service"; then
         note "a different videostudio.service already exists; autostart was left as it is"
     else
         cat > "$UNIT_DIR/videostudio.service" <<EOF
