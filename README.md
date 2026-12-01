@@ -45,6 +45,14 @@ or `VIDEOSTUDIO_SOFTWARE_ONLY=1 ./run.sh` to force software video encoding.
 Use Windows 11 x64 with Ubuntu 24.04 on WSL 2 and the matching Ubuntu release build. The
 [platform and deployment guide](PRODUCTION.md) covers the Windows launcher, hardware choices and offline setup.
 
+### Interactive terminal console
+
+Run `./run.sh --tui` from source or `videostudio tui` after installing. On Windows, run
+`.\scripts\start-windows.ps1` from PowerShell in Windows Terminal. Switch views with Tab, 1–3, or a mouse click.
+Enter starts the server, O opens the editing workspace, C changes the next start's CPU profile, and Activity shows
+live logs. S stops a server started by the console. Q quits and stops its managed server, while an existing studio
+session stays running.
+
 ### Local models
 
 Open **AI Models → Set up the studio**. Install Whisper for captions. For the assistant and model-driven edits, install

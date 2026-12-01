@@ -272,10 +272,11 @@ say "4/5 Menu entry and the videostudio command"
 mkdir -p "$BIN_DIR" "$APPS_DIR"
 cat > "$BIN_DIR/videostudio" <<EOF
 #!/usr/bin/env bash
-# Start MakiaAutoVideo (if it is not running) and open it in the browser.   videostudio stop | log | uninstall
+# Start MakiaAutoVideo (if it is not running) and open it in the browser.   videostudio tui | stop | log | uninstall
 DEST="$DEST"
 export PORT="\${PORT:-$PORT}"
 case "\${1:-}" in
+    tui) exec "\$DEST/run.sh" --tui ;;
     stop)
         if systemctl --user is-active --quiet videostudio.service 2>/dev/null; then systemctl --user stop videostudio.service; fi
         [ -f "\$DEST/logs/server.pid" ] && kill -INT "\$(cat "\$DEST/logs/server.pid")" 2>/dev/null; rm -f "\$DEST/logs/server.pid"; exit 0 ;;

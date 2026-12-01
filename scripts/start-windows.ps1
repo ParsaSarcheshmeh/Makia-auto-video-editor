@@ -1,6 +1,6 @@
-# Start the default Ubuntu 24.04 WSL installation and open the Windows browser.
+# Open the interactive studio console in WSL. Use -Browser to start directly in the browser.
 [CmdletBinding()]
-param()
+param([switch]$Browser)
 
 $ErrorActionPreference = 'Stop'
 if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
@@ -11,6 +11,12 @@ $distribution = 'Ubuntu-24.04'
 & wsl.exe --distribution $distribution --cd '~' --exec test -x ./.local/share/videostudio/run.sh
 if ($LASTEXITCODE -ne 0) {
     throw 'Install MakiaAutoVideo in Ubuntu-24.04 at the default location before starting the studio.'
+}
+
+if (-not $Browser) {
+    & wsl.exe --distribution $distribution --cd '~' --exec env HOST=127.0.0.1 PORT=8000 VIDEOSTUDIO_SOFTWARE_ONLY=1 VIDEOSTUDIO_CPU_INFERENCE=1 ./.local/share/videostudio/run.sh --tui
+    if ($LASTEXITCODE -ne 0) { throw 'The studio console exited with an error.' }
+    return
 }
 
 $url = 'http://localhost:8000'
