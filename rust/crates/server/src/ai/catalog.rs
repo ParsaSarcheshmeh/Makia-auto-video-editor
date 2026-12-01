@@ -187,7 +187,7 @@ pub fn custom_models(cfg: &Config, curated: &[Value]) -> Vec<Value> {
 /// read and write text, so it may serve every text task (check subtitles, pick highlights, ideas, effects, translate,
 /// plan the edit); one with a vision projector can also look at pictures, which Auto Edit and the vision tasks need.
 /// Specialists keep their job only: a translator is not a proofreader, the video model answers in seconds of film.
-const TEXT_TASKS: [&str; 6] = ["verify", "emphasis", "ideas", "effects", "translate", "plan"];
+const TEXT_TASKS: [&str; 7] = ["verify", "emphasis", "ideas", "effects", "translate", "plan", "thumbtext"];
 const SEEING_TASKS: [&str; 2] = ["vision", "autoedit"];
 
 fn widen_tasks(entry: &mut Value) {

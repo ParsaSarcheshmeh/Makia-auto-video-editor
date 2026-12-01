@@ -38,7 +38,6 @@ from ai import clients, llm, router, store  # noqa: E402
 from agent import agent as agent_mod, api as agent_api, looks, memory, ops, phrasebook, preview as agent_preview, route, tools, verify  # noqa: E402
 
 TMP = Path(tempfile.mkdtemp(prefix="vs_agent_"))
-store.SETTINGS_PATH = TMP / "ai_settings.json"
 PROJECT_ROOT = BACKEND.parent
 LIVE = "http://127.0.0.1:18000"
 
@@ -82,6 +81,16 @@ def project(**edit) -> dict:
             "overlays": [], "texts": [], "tracks": [], "edit": e, "preset": {"id": "shifting_box_solar_yellow", "font_size": 56},
             "vision": None, "ai": {"flags": {"count": 0}, "options": {"x": 1}}}
 
+
+def setup_module() -> None:
+    """Keep these tests from using another module's provider and effect files."""
+    global _saved_settings_paths
+    _saved_settings_paths = (store.SETTINGS_PATH,)
+    store.SETTINGS_PATH = TMP / "ai_settings.json"
+
+
+def teardown_module() -> None:
+    store.SETTINGS_PATH, = _saved_settings_paths
 
 # ─────────────────────────────────────────────────────────────
 # A fake OpenAI-style server that plays the agent model
@@ -136,7 +145,7 @@ def start_fake() -> str:
 def test_route() -> None:
     assert "agent" in store.TASKS and "thumbtext" in store.TASKS
     assert "agent" in store.PROTOCOL_TASKS["openai"] and "thumbtext" in store.PROTOCOL_TASKS["openai"]
-    assert router.PREFERENCE["agent"] == [] and router.PREFERENCE["thumbtext"] == []
+    assert "gemma-4-e2b-qat" in router.PREFERENCE["agent"]
     first = route.ensure_route()
     second = route.ensure_route()
     assert first["created"] and not second["created"], (first, second)
@@ -1097,6 +1106,14 @@ def test_api() -> None:
         health = c.get("/api/agent/health").json()
         assert health["probe"]["ok"] and health["route"]["ok"], health
 
+        other_base = start_fake()
+        other = store.add_provider({"name": "Other local server", "protocol": "openai", "base_url": other_base})
+        store.set_route("agent", {"source": "provider", "provider_id": other["id"], "model": "inkling-2-mini"})
+        route.BASE_URL = "http://127.0.0.1:1/v1"
+        health = c.get("/api/agent/health").json()
+        assert health["probe"]["ok"] and health["route"]["label"].startswith("Other local server"), health
+        route.BASE_URL = fake_base
+
         p = project()
         r = c.post("/api/agent/chat", json={"project": p, "duration": 8, "message": "add a zoom from 2 to 4 seconds"})
         assert r.status_code == 200, r.text
@@ -1208,4 +1225,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    setup_module()
+    try:
+        main()
+    finally:
+        teardown_module()

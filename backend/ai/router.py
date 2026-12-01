@@ -57,10 +57,9 @@ PREFERENCE: Dict[str, List[str]] = {
     # YuE2 first (the better model by benchmark); music.generate falls back to ACE-Step when YuE2 keeps putting a voice in.
     "music": ["yue2-3b", "acestep-turbo", "acestep-turbo-lite"],
     "image": ["flux3-klein", "qwen-image-2.1-turbo", "z-image-turbo", "flux2-klein-4b", "qwen-image-2.1"],
-    # The chat agent (edits by conversation) and thumbnail wording need tool calling and vision, which only the provider
-    # `agent.route.ensure_route` registers serves on this machine; the lists are empty so a provider route always wins.
-    "agent": [],
-    "thumbtext": [],
+    # Assistant calls editing tools and can inspect frames. Thumbnail headlines only need text.
+    "agent": ["gemma-4-e2b-qat", "gemma-4-e4b-qat", "qwen3.5-4b"],
+    "thumbtext": ["gemma-4-e2b-qat", "gemma-4-e4b-qat", "qwen3.5-4b"],
 }
 
 

@@ -51,12 +51,6 @@ export interface AgentHealth {
   probe: { ok: boolean; has_model: boolean; models: string[]; ms?: number; message?: string }
 }
 
-export interface AgentSetup extends AgentHealth {
-  created: boolean
-  base_url: string
-  model: string
-}
-
 export interface CoverPlan {
   headline: string
   kicker: string
@@ -81,9 +75,6 @@ export interface SiteState {
 
 /** Is the agent model reachable, and is the `agent` task routed to it? */
 export const agentHealth = () => getJSON<AgentHealth>('/api/agent/health')
-
-/** Register the local agent model with the AI hub and route the agent tasks to it. Safe to call repeatedly. */
-export const initAgentRoute = () => postJSON<AgentSetup>('/api/agent/route/init', {})
 
 export interface ChatRequest {
   project: Record<string, unknown>

@@ -34,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from ai import clients, router as ai_router, store
+from ai import clients, router as ai_router, runtimes, store
 
 from . import agent, covers, memory, ops, route, thumb
 
@@ -156,11 +156,21 @@ def build_router(*, sync_broadcast: Callable, safe_task_id: Callable, resolve_me
     @api.get("/api/agent/health")
     def health() -> Dict[str, Any]:
         try:
-            t = ai_router.resolve("agent")
-            current = {"ok": True, **t.meta()}
+            target = ai_router.resolve("agent")
         except ai_router.NoRoute as exc:
-            current = {"ok": False, "message": str(exc)}
-        return {"route": current, "probe": route.probe()}
+            return {"route": {"ok": False, "message": str(exc)}, "probe": {"ok": False, "has_model": False, "models": []}}
+        if target.kind == "local":
+            # Health checks should not load multi-gigabyte weights just because the Assistant tab was opened.
+            ready = bool(runtimes.llama_server_bin())
+            probe = {"ok": ready, "has_model": True, "models": [target.model],
+                     "message": "" if ready else "Install the llama.cpp engine in AI Models."}
+        else:
+            probe = clients.probe(target.conn_for_provider())
+            models = probe.get("models") or []
+            probe["has_model"] = bool(target.model in models if target.model else models)
+            if probe["ok"] and not probe["has_model"]:
+                probe.update(ok=False, message=f"Choose a model offered by {target.label} in AI Models.")
+        return {"route": {"ok": True, **target.meta()}, "probe": probe}
 
     @api.post("/api/agent/chat")
     def chat(body: ChatBody) -> Dict[str, Any]:

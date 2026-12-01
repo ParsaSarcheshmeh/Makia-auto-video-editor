@@ -38,7 +38,7 @@ HOST="${HOST:-0.0.0.0}"
 export HOST PORT
 
 URL="http://localhost:$PORT"
-alive() { "$PYTHON_BIN" -c "import urllib.request; urllib.request.urlopen('$URL/api/health', timeout=2)" >/dev/null 2>&1; }
+alive() { "$PYTHON_BIN" -c "import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2)" "$URL/api/health" >/dev/null 2>&1; }
 if [ "${1:-}" == "--open-only" ]; then
     for _ in $(seq 1 180); do
         if alive; then xdg-open "$URL" >/dev/null 2>&1 || echo "Open $URL in your browser."; exit 0; fi
@@ -59,7 +59,8 @@ fi
 echo "============================================================"
 echo "🎬 MakiaAutoVideo — Subtitle Maker & Enhancement Studio"
 echo "============================================================"
-GPU_NAME="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 || true)"
+GPU_NAME="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null)" || GPU_NAME=""
+GPU_NAME="${GPU_NAME%%$'\n'*}"
 echo "Python                : $PYTHON_BIN"
 echo "Graphics card         : ${GPU_NAME:-none found (everything runs on the processor)}"
 echo "Server URL            : http://localhost:$PORT"
@@ -74,7 +75,7 @@ done
 if [ -z "$SERVER" ]; then
     if command -v cargo >/dev/null 2>&1; then
         echo "Building the studio server (first start only)..."
-        (cd rust && cargo build --release -p videostudio)
+        (cd rust && cargo build --locked --release -p videostudio --target-dir target)
         SERVER="$SCRIPT_DIR/rust/target/release/videostudio"
     else
         echo "Error: the studio server is not built. Install Rust (https://rustup.rs) and run ./setup.sh again."

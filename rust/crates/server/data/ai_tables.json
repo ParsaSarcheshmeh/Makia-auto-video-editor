@@ -59,6 +59,16 @@
    "label": "Auto Edit planner",
    "group": "Auto Edit",
    "hint": "Thinks through the edit: where pictures and zooms go and how long each stays. Qwen3.5 4B (it reasons before it answers) does this; Gemma plans when it is not installed."
+  },
+  "agent": {
+   "label": "Chat editing agent",
+   "group": "Chat",
+   "hint": "Edits the open project from a conversation: zooms, trim, pictures, titles, captions, music. It calls editing tools and checks every change, so it needs a model that supports tool calls and sees pictures."
+  },
+  "thumbtext": {
+   "label": "Thumbnail wording",
+   "group": "Create",
+   "hint": "Writes the short, punchy words that go on a thumbnail and the title that goes with it."
   }
  },
  "preference": {
@@ -144,6 +154,16 @@
    "z-image-turbo",
    "flux2-klein-4b",
    "qwen-image-2.1"
+  ],
+  "agent": [
+   "gemma-4-e2b-qat",
+   "gemma-4-e4b-qat",
+   "qwen3.5-4b"
+  ],
+  "thumbtext": [
+   "gemma-4-e2b-qat",
+   "gemma-4-e4b-qat",
+   "qwen3.5-4b"
   ]
  },
  "protocols": [
@@ -162,7 +182,9 @@
    "effects",
    "image",
    "autoedit",
-   "plan"
+   "plan",
+   "agent",
+   "thumbtext"
   ],
   "acestep": [
    "music"
@@ -183,7 +205,9 @@
   "image",
   "autoedit",
   "plan",
-  "watch"
+  "watch",
+  "agent",
+  "thumbtext"
  ],
  "setup_why": {
   "ffmpeg-static": "Reads, cuts and saves every video. Your system's ffmpeg is missing or cannot draw subtitles.",

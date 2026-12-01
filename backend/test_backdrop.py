@@ -20,6 +20,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from auto import backdrop, backdrop_paint, backdrop_tune, lettering, relight  # noqa: E402
 from auto.options import Options  # noqa: E402
 
+_REAL_MATTES = (backdrop.person_matte, backdrop.subject_matte)
+
+
+def teardown_function() -> None:
+    """Restore the real functions after a test supplies synthetic mattes."""
+    backdrop.person_matte, backdrop.subject_matte = _REAL_MATTES
+
+
 H, W = 160, 96
 
 
@@ -554,31 +562,45 @@ def test_the_person_model_leaves_the_card_when_asked() -> None:
     """On the graphics card the person model is a guest: `leave_card` takes it off, returns only when no frame is in it any
     more, and keeps it off for a while, so an engine that starts next finds the memory free."""
     import threading
-    import time
+
+    running = threading.Event()
+    release_frame = threading.Event()
+    left = threading.Event()
 
     class OnCard:
         def run(self, _names: object, feed: dict) -> list:
-            time.sleep(0.4)
+            running.set()
+            assert release_frame.wait(timeout=10)
             return [np.zeros((1, 1, 4, 4), np.float32)]
 
+    def leave() -> None:
+        backdrop.leave_card()
+        left.set()
+
     saved = dict(backdrop._card)
+    answer: list = []
+    worker = threading.Thread(target=lambda: answer.append(backdrop.person_matte(np.zeros((64, 64, 3), np.uint8))))
+    leaver = threading.Thread(target=leave)
     try:
         backdrop._card.update(session=OnCard(), refused=False, away_until=0.0, running=0, guest=True)
         assert backdrop.on_card()
-        frame = np.zeros((64, 64, 3), np.uint8)
-        answer: list = []
-        worker = threading.Thread(target=lambda: answer.append(backdrop.person_matte(frame)))
         worker.start()
-        time.sleep(0.1)                     # the frame is in the model now
-        t0 = time.time()
-        backdrop.leave_card()
-        assert time.time() - t0 >= 0.2 and backdrop._card["running"] == 0 and not backdrop.on_card()
-        worker.join()
-        assert answer and answer[0].shape == (4, 4)          # the frame that was in it still got its answer
-        assert backdrop._card_session() is None             # and nothing goes back on the card straight away
+        assert running.wait(timeout=5), "the frame never reached the card"
+        leaver.start()
+        assert not left.wait(timeout=0.1), "the card was released while a frame was still running"
+        release_frame.set()
+        assert left.wait(timeout=5)
+        assert backdrop._card["running"] == 0 and not backdrop.on_card()
+        worker.join(timeout=5)
+        assert answer and answer[0].shape == (4, 4)
+        assert backdrop._card_session() is None
         backdrop.return_to_card()
         assert backdrop._card["away_until"] == 0.0
     finally:
+        release_frame.set()
+        for thread in (worker, leaver):
+            if thread.ident is not None:
+                thread.join(timeout=5)
         backdrop._card.clear()
         backdrop._card.update(saved)
 

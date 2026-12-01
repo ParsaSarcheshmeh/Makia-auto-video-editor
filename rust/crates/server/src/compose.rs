@@ -712,7 +712,12 @@ pub async fn build_command(cfg: &Config, clips: &[Clip], out_path: &Path, width:
         match (&plan[n], current.take()) {
             (Some((name, d)), Some((cv, ca, clen))) => {
                 let (xv, xa) = (g.label("xv"), g.label("xa"));
-                g.add(format!("[{cv}][{v}]xfade=transition={name}:duration={d:.4}:offset={:.4},format=yuv420p,setsar=1,settb=AVTB[{xv}]", (clen - d).max(0.0)));
+                // A speed-segment concat, overlay, or earlier transition can drop frame-rate metadata.
+                // Give xfade two constant-rate inputs with the same time base at every join.
+                let (left, right) = (g.label("xf_left"), g.label("xf_right"));
+                g.add(format!("[{cv}]fps={fps:.3},settb=AVTB[{left}]"));
+                g.add(format!("[{v}]fps={fps:.3},settb=AVTB[{right}]"));
+                g.add(format!("[{left}][{right}]xfade=transition={name}:duration={d:.4}:offset={:.4},format=yuv420p,setsar=1,settb=AVTB[{xv}]", (clen - d).max(0.0)));
                 g.add(format!("[{ca}][{a}]acrossfade=d={d:.4}:c1=tri:c2=tri[{xa}]"));
                 current = Some((xv, xa, clen + stream_len - d));
             }

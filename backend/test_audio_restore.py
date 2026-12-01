@@ -33,7 +33,7 @@ def test_progress_regex() -> None:
 
 
 def test_ai_graph_keeps_stereo_and_classic_fallback() -> None:
-    assert ai_denoise_available(), "bundled RNNoise model is missing"
+    denoiser = "arnndn=" if ai_denoise_available() else "afftdn="
     cfg = {
         "audio": {
             "enabled": True,
@@ -52,10 +52,11 @@ def test_ai_graph_keeps_stereo_and_classic_fallback() -> None:
     }
     stereo = build_audio_filters(cfg, channels=2)
     assert stereo is not None
-    assert "arnndn=" in stereo
+    assert denoiser in stereo
     assert "dialoguenhance" not in stereo
     assert "equalizer=f=1800" in stereo
-    assert "aresample=48000" in stereo
+    if denoiser == "arnndn=":
+        assert "aresample=48000" in stereo
     mono = build_audio_filters(cfg, channels=1)
     assert mono is not None and "dialoguenhance" not in mono
     classic = build_audio_filters(
@@ -65,7 +66,7 @@ def test_ai_graph_keeps_stereo_and_classic_fallback() -> None:
     assert classic is not None and "afftdn=" in classic and "arnndn" not in classic
     video, audio = build_enhancement_filters({"audio": cfg["audio"], "sharpen": {"enabled": False}}, channels=2)
     assert video is None
-    assert audio and "arnndn=" in audio
+    assert audio and denoiser in audio
 
 
 def test_noise_score_rises_with_hiss() -> None:

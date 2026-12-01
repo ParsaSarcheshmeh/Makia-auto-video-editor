@@ -68,7 +68,7 @@ _lock = threading.Lock()
 # model took 2.5 GB instead of 1.1. So the card is only ever spoken to from these few threads, and the frame threads hand
 # their frame over and wait.
 _card: Dict[str, Any] = {"session": None, "refused": False, "away_until": 0.0, "running": 0, "guest": False}
-_card_free = threading.Condition()
+_card_free = threading.Condition(_lock)
 _card_pool = ThreadPoolExecutor(CARD_TURNS, thread_name_prefix="person-on-card")
 
 
@@ -142,13 +142,13 @@ def leave_card(away: float = CARD_AWAY) -> None:
     import gc
     import time
 
-    with _lock:
-        had = _card["session"] is not None
+    with _card_free:
+        had = _card["session"] is not None or _card["running"] > 0
         _card["session"] = None
         _card["away_until"] = max(_card["away_until"], time.time() + away)
-    if had:
-        with _card_free:
+        if had:
             _card_free.wait_for(lambda: _card["running"] == 0, timeout=30)
+    if had:
         gc.collect()
 
 
@@ -183,20 +183,26 @@ def person_matte(bgr: np.ndarray) -> np.ndarray:
     h, w = bgr.shape[:2]
     x = cv2.resize(bgr, _person_shape(w, h), interpolation=cv2.INTER_AREA)[:, :, ::-1].astype(np.float32) / 127.5 - 1.0
     feed = {"input": x.transpose(2, 0, 1)[None]}
-    session = _card_session()
-    if session is not None:
-        def on_the_card() -> np.ndarray:
+    if _card_session() is not None:
+        def on_the_card() -> Optional[np.ndarray]:
+            # Claim the current session on the worker, so a queued frame can't restart work after leave_card clears it.
             with _card_free:
+                session = _card["session"]
+                if session is None:
+                    return None
                 _card["running"] += 1
             try:
                 return session.run(None, feed)[0][0, 0].astype(np.float32)
             finally:
+                del session
                 with _card_free:
                     _card["running"] -= 1
                     _card_free.notify_all()
 
         try:
-            return _card_pool.submit(on_the_card).result()
+            matte = _card_pool.submit(on_the_card).result()
+            if matte is not None:
+                return matte
         except Exception:  # noqa: BLE001 - the card ran out of memory or was lost in the middle of a video: the processor finishes it
             with _lock:
                 _card["refused"] = True

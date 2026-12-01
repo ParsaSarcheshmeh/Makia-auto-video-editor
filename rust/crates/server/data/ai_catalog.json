@@ -320,6 +320,7 @@
    "name": "Gemma 4 E2B QAT (Auto Edit brain)",
    "runtime": "llama",
    "tasks": [
+    "agent",
     "autoedit",
     "verify",
     "emphasis",
@@ -418,6 +419,7 @@
    "name": "Gemma 4 E4B QAT (Auto Edit, one model for everything)",
    "runtime": "llama",
    "tasks": [
+    "agent",
     "autoedit",
     "plan",
     "verify",
@@ -505,6 +507,7 @@
    "name": "Qwen3.5 4B (writing + vision)",
    "runtime": "llama",
    "tasks": [
+    "agent",
     "verify",
     "emphasis",
     "ideas",

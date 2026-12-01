@@ -37,9 +37,18 @@ import os  # noqa: E402
 
 os.environ["VS_NO_SEED"] = "1"  # tests must not import the real hosted endpoint
 TMP = Path(tempfile.mkdtemp(prefix="vs_ai_"))
-store.SETTINGS_PATH = TMP / "ai_settings.json"
-effects_ai.SAVED_PATH = TMP / "ai_effects.json"
 
+
+def setup_module() -> None:
+    """Keep these tests from using another module's provider and effect files."""
+    global _saved_settings_paths
+    _saved_settings_paths = (store.SETTINGS_PATH, effects_ai.SAVED_PATH)
+    store.SETTINGS_PATH = TMP / "ai_settings.json"
+    effects_ai.SAVED_PATH = TMP / "ai_effects.json"
+
+
+def teardown_module() -> None:
+    store.SETTINGS_PATH, effects_ai.SAVED_PATH = _saved_settings_paths
 
 # ─────────────────────────────────────────────────────────────
 # A fake OpenAI-style server that answers by reading the system prompt
@@ -1106,4 +1115,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    setup_module()
+    try:
+        main()
+    finally:
+        teardown_module()

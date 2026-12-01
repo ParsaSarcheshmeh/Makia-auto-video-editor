@@ -162,7 +162,7 @@ CATALOG: List[Dict[str, Any]] = [
     },
     {
         "id": "gemma-4-e2b-qat", "name": "Gemma 4 E2B QAT (Auto Edit brain)", "runtime": "llama",
-        "tasks": ["autoedit", "verify", "emphasis", "ideas", "effects", "vision", "translate", "plan"], "size_gb": 3.61,
+        "tasks": ["agent", "autoedit", "verify", "emphasis", "ideas", "effects", "vision", "translate", "plan"], "size_gb": 3.61,
         "languages": ["*"], "recommended": True, "license": "Apache-2.0", "family": "gemma", "generation": "4",
         "note": "Google's 2.3B-effective multimodal model trained for 4-bit (QAT), so the 4-bit file keeps bf16 quality: "
                 "Persian and 140 other languages, reads pictures and frames, listens to speech, follows JSON schemas. "
@@ -191,7 +191,7 @@ CATALOG: List[Dict[str, Any]] = [
     },
     {
         "id": "gemma-4-e4b-qat", "name": "Gemma 4 E4B QAT (Auto Edit, one model for everything)", "runtime": "llama",
-        "tasks": ["autoedit", "plan", "verify", "emphasis", "ideas", "effects", "vision", "translate"], "size_gb": 5.21,
+        "tasks": ["agent", "autoedit", "plan", "verify", "emphasis", "ideas", "effects", "vision", "translate"], "size_gb": 5.21,
         "languages": ["*"], "recommended": True, "license": "Apache-2.0", "family": "gemma", "generation": "4",
         "note": "The bigger brother of E2B, also trained for 4-bit (QAT): reads and writes Persian, sees pictures, hears "
                 "speech, and reasons well enough to plan the edit too. With it Auto Edit uses ONE model for subtitles, "
@@ -217,7 +217,7 @@ CATALOG: List[Dict[str, Any]] = [
     },
     {
         "id": "qwen3.5-4b", "name": "Qwen3.5 4B (writing + vision)", "runtime": "llama",
-        "tasks": ["verify", "emphasis", "ideas", "effects", "vision"], "size_gb": 3.61, "languages": ["*"],
+        "tasks": ["agent", "verify", "emphasis", "ideas", "effects", "vision"], "size_gb": 3.61, "languages": ["*"],
         "weak_languages": ["fa"],
         "recommended": True, "license": "Apache-2.0", "family": "qwen", "generation": "3.5",
         "note": "Qwen's current small model, and the one we recommend: 2.9 GB of Unsloth Dynamic 4-bit plus a 0.7 GB "
@@ -556,7 +556,7 @@ def custom_models() -> List[Dict[str, Any]]:
 EXTERNAL_REGISTRY = MODELS_DIR / "external_models.json"
 _external: Dict[str, Any] = {"stamp": None, "models": []}
 
-TEXT_TASKS = ("verify", "emphasis", "ideas", "effects", "translate", "plan")
+TEXT_TASKS = ("verify", "emphasis", "ideas", "effects", "translate", "plan", "thumbtext")
 SEEING_TASKS = ("vision", "autoedit")
 
 

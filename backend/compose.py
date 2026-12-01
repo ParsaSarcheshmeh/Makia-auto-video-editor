@@ -566,7 +566,12 @@ def build_command(clips: List[Dict[str, Any]], out_path: Path, width: int, heigh
             name, d = plan[n]  # type: ignore[misc]
             cv, ca, clen = current
             xv, xa = g.label("xv"), g.label("xa")
-            g.add(f"[{cv}][{v}]xfade=transition={name}:duration={d:.4f}:offset={max(0.0, clen - d):.4f},format=yuv420p,setsar=1,settb=AVTB[{xv}]")
+            # Joining speed segments or overlaying a transformed clip can drop its frame-rate metadata.
+            # Normalize both sides at the join, including the output of a previous transition.
+            left, right = g.label("xf_left"), g.label("xf_right")
+            g.add(f"[{cv}]fps={fps:.3f},settb=AVTB[{left}]")
+            g.add(f"[{v}]fps={fps:.3f},settb=AVTB[{right}]")
+            g.add(f"[{left}][{right}]xfade=transition={name}:duration={d:.4f}:offset={max(0.0, clen - d):.4f},format=yuv420p,setsar=1,settb=AVTB[{xv}]")
             g.add(f"[{ca}][{a}]acrossfade=d={d:.4f}:c1=tri:c2=tri[{xa}]")
             current = (xv, xa, clen + stream_len - d)
         else:

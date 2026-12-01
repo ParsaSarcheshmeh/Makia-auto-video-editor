@@ -2,39 +2,61 @@
 
 Studio-grade WebUI Video Editor, AI Subtitle Maker, Quality Enhancer, and Smart NVENC Compressor.
 
-Runs on any Linux computer. An NVIDIA card (CUDA + NVENC) makes it much faster and is used automatically when it works;
-without one every step runs on the processor and gives the same results, more slowly. It was developed and measured on an
-RTX 5070 laptop with 8 GB of video memory, which is where the speed figures below come from.
+MakiaAutoVideo runs a local web studio on Linux x86-64. Manual editing and software exports work without a discrete GPU.
+AI features need the corresponding model files, with memory and disk requirements that vary by model.
 
 ## Getting started
 
-**For everyone:** download the one file `VideoStudio-Setup.run` and run it:
+### Linux x86-64
+
+If the GitHub release includes `VideoStudio-Setup.run`, download it and run:
 
 ```bash
 bash VideoStudio-Setup.run
 ```
 
-It asks one question (start the studio when you log in?), then installs into `~/.local/share/videostudio` with no `sudo`:
-its own Python (through uv), the studio's packages, the CUDA libraries for Whisper on an NVIDIA computer, and a complete
-ffmpeg when the system has none that can draw subtitles. It adds **MakiaAutoVideo** to the applications menu and a
-`videostudio` command, then opens the studio in the browser. Running a newer installer updates the studio and keeps your
-models and data; `videostudio uninstall` removes it. `--help` lists the options (`--yes`, `--dir`, `--port`, `--autostart`).
+The installer includes the studio server and web app, installs its Python environment, and fetches FFmpeg if needed.
+Use an installer built for your Linux distribution and install its matching OpenCV runtime libraries.
+It installs into `~/.local/share/videostudio` by default. Run `bash VideoStudio-Setup.run --help` to see the available options.
 
-**Then, in the studio:** a welcome window shows what this computer still needs (the AI engine build for your graphics
-card, a thinking model sized for its memory, a speech model for your language, the noise remover) with one
-**Install** button. Everything else (pictures, BG Replace, only-my-voice, upscaling, music…) is a tick box in
-**AI Models → Set up the studio**. Downloads resume after a dropped connection. Two things have no ready-made download and
-are made on your computer with one press: the umm/emm detector (converted from its original model) and the music engines
-(compiled; needs git, cmake and a C++ compiler).
+### From source
 
-**For developers:** `./setup.sh` installs from this folder into `.venv` (needs Python 3.10+, ffmpeg with libass, Node.js 20+),
-`./run.sh` starts the server, `./run.sh --dev` adds Vite hot reload, and `./scripts/make_installer.sh [version]` builds
-`dist/VideoStudio-Setup.run`.
+Install Python with virtual environment support (3.12 recommended), FFmpeg with libass and libx264, Node.js 22.12+
+(or Node.js 24 LTS), stable Rust/Cargo, OpenCV development headers, libclang, and a C/C++ toolchain.
+On Ubuntu or Debian, install the system packages with:
 
-- `VIDEOSTUDIO_PYTHON=/path/to/python3 ./run.sh` uses another Python environment.
-- `VIDEOSTUDIO_SOFTWARE_ONLY=1 ./run.sh` never uses the graphics card's video encoder (for a broken or busy driver).
-- `PORT=9000 ./run.sh` uses another port. Other devices on your network are blocked until you turn sharing on in Share.
-- What the studio learns about you (your voice, your edits, your corrections) stays in `memory/` on your computer.
+```bash
+sudo apt install build-essential pkg-config libopencv-dev libclang-dev python3-venv ffmpeg
+```
+
+In your checkout, run:
+
+```bash
+./setup.sh
+./run.sh
+```
+
+Open <http://localhost:8000> and use **Upload** to try a clip. Exports are saved in `output/` and can be downloaded
+from the studio. To run with Vite hot reload, use `./run.sh --dev`. Use `PORT=9000 ./run.sh` to change the port,
+or `VIDEOSTUDIO_SOFTWARE_ONLY=1 ./run.sh` to force software video encoding.
+
+### Windows PCs
+
+The available setup paths use Linux. Windows users can try the source setup inside Ubuntu on WSL 2 and open
+<http://localhost:8000> in a Windows browser. Keep the checkout and model files in the WSL Linux filesystem.
+Start with software encoding. Native Windows packaging and WSL GPU acceleration are unverified.
+[Install WSL](https://learn.microsoft.com/windows/wsl/install) · [WSL networking](https://learn.microsoft.com/windows/wsl/networking)
+
+### Local models
+
+Open **AI Models → Set up the studio**. Install Whisper for captions. For the assistant and model-driven edits, install
+the suggested llama.cpp engine and a GGUF model that fits your machine. Choose one listed for **Chat editing agent**.
+An existing local Ollama, LM Studio, or llama.cpp server can also be added under **Providers**.
+Initial dependency and model downloads require internet. Once installed, local inference uses the files on your PC.
+Features routed to an external provider use that provider's network connection. Your studio data lives in local
+`uploads/`, `output/`, `drafts/`, `memory/`, and `models/` folders.
+
+Developers can build the Linux x86-64 release asset with `./scripts/make_installer.sh`.
 
 ---
 
@@ -292,7 +314,6 @@ itself (`localhost`); browsers block the microphone on plain-http Wi-Fi addresse
 
 ### 1. Launch the Studio
 ```bash
-cd /home/parsa/Desktop/Projects/Video-Editor
 ./run.sh
 ```
 Open **http://localhost:8000** in any browser.
@@ -301,7 +322,7 @@ Open **http://localhost:8000** in any browser.
 ```bash
 ./run.sh --dev
 ```
-Runs FastAPI on `http://localhost:8000` and Vite HMR on `http://localhost:5173`.
+Runs the Rust server on `http://localhost:8000` and Vite HMR on `http://localhost:5173`.
 
 ---
 
@@ -369,20 +390,20 @@ instead of only reporting them in `suspect_hallucinations`.
 ### Tests
 
 ```bash
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_text_normalizer.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_audio_restore.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_studio_tools.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_ai_hub.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_auto.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_backdrop.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_subtitle_notes.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_manual.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_timeline.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_compose_features.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_speech.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_drafts.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_memory.py
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_tidy.py
+.venv/bin/python3 backend/test_text_normalizer.py
+.venv/bin/python3 backend/test_audio_restore.py
+.venv/bin/python3 backend/test_studio_tools.py
+.venv/bin/python3 backend/test_ai_hub.py
+.venv/bin/python3 backend/test_auto.py
+.venv/bin/python3 backend/test_backdrop.py
+.venv/bin/python3 backend/test_subtitle_notes.py
+.venv/bin/python3 backend/test_manual.py
+.venv/bin/python3 backend/test_timeline.py
+.venv/bin/python3 backend/test_compose_features.py
+.venv/bin/python3 backend/test_speech.py
+.venv/bin/python3 backend/test_drafts.py
+.venv/bin/python3 backend/test_memory.py
+.venv/bin/python3 backend/test_tidy.py
 cd frontend && node --test tests/
 ```
 
@@ -489,7 +510,7 @@ is imported once as a provider ("Hosted subtitle model") and kept as that task's
 ### AI tests
 
 ```bash
-/home/parsa/video-subtitle-ai/venv/bin/python3 backend/test_ai_hub.py
+.venv/bin/python3 backend/test_ai_hub.py
 ```
 
 Uses a fake OpenAI-style server and runs the real app on loopback: provider validation and key masking,

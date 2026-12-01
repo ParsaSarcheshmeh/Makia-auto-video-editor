@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { AlertTriangle, Check, CornerDownLeft, Loader2, MessageSquareText, Send, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react'
 import { Badge, Card, inputCls } from '../AI/aiUi'
 import { toast } from '../../lib/toast'
-import { agentHealth, initAgentRoute, type AgentHealth, type AgentOp, type AgentTurn } from '../../lib/agent'
+import { agentHealth, type AgentHealth, type AgentOp, type AgentTurn } from '../../lib/agent'
 import { chatStore, projectPrint, type ChatLine } from '../../lib/agentChat'
 
 /**
@@ -115,7 +115,6 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
   const [text, setText] = useState(state.draft)
   const [withFrame, setWithFrame] = useState(false)
   const [health, setHealth] = useState<AgentHealth | null>(null)
-  const [settingUp, setSettingUp] = useState(false)
   const endRef = useRef<HTMLDivElement | null>(null)
   const boxRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -138,27 +137,13 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
   // A failure hands the typed words back, and a busy turn may have cleared the box: follow the store.
   useEffect(() => { setText((old) => (old === state.draft ? old : state.draft)) }, [state.draft])
 
-  const setup = async () => {
-    setSettingUp(true)
-    try {
-      const made = await initAgentRoute()
-      setHealth({ route: { ok: true, model: made.model }, probe: made.probe })
-      if (made.probe.ok) toast.success(`${made.model} is ready`)
-      else toast.info('The model is registered, but its server is not answering yet.')
-    } catch (err) {
-      toast.error(`Could not register the model: ${err instanceof Error ? err.message : err}`)
-    } finally {
-      setSettingUp(false)
-    }
-  }
-
   const ready = Boolean(health?.route.ok && health?.probe.ok)
 
   const send = async (spoken?: string) => {
     const message = (spoken ?? text).trim()
     if (!message || state.busy) return
     if (!project) return void toast.info('Open a video first, so the agent has something to edit.')
-    if (!ready) return void toast.info('The assistant has no model yet: register it above.')
+    if (!ready) return void toast.info('Choose an assistant model in AI Models.')
     if (!duration) return void toast.info('Wait for the video to finish loading, then send.')
     const history = state.lines
       .filter((l) => l.turn?.reply)
@@ -205,16 +190,12 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1">
               <div className="font-medium text-amber-100">
-                {health.probe.ok === false ? 'The agent model is not answering.' : health.route.ok ? 'The model is up but no model is routed.' : 'No model is set for the assistant yet.'}
+                {health.route.ok ? 'The selected model is unavailable.' : 'No model is set for the assistant yet.'}
               </div>
-              <div className="mt-0.5 break-words">{health.probe.message || health.route.message || 'Register the local Inkling 2 Mini, or point the "agent" task at a model in AI Models.'}</div>
+              <div className="mt-0.5 break-words">{health.probe.message || health.route.message || 'Choose a compatible local model or provider in AI Models.'}</div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={() => void setup()} disabled={settingUp}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 px-2 py-1 text-[11px] font-semibold text-amber-100 disabled:opacity-50">
-                  {settingUp ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />} Register the local model
-                </button>
                 <button type="button" onClick={onOpenModels} className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 px-2 py-1 text-[11px] text-amber-100 hover:bg-amber-500/10">
-                  Choose another model
+                  Open AI Models
                 </button>
                 <button type="button" onClick={() => void check()} className="px-2 py-1 text-[11px] text-amber-200/80 hover:text-white">Check again</button>
               </div>

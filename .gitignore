@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Node / frontend build output
+node_modules/
+/dist/
+frontend/dist/
+frontend/node_modules/
+
+# Rust build output
+rust/target/
+target/
+
+# Runtime data and caches (per-machine, not source)
+/engines/
+/logs/
+/backend/gloss.json
+/presets/user_presets.json
+cache/
+memory/
+output/
+uploads/
+drafts/
+models/
+backdrops/
+*.stamp
+
+# Local settings that are machine-specific (may hold API keys)
+ai_settings.json
+ai_settings.local.json
+
+# OS / editor cruft
+.DS_Store
+*.swp
+
+# Local only, like the notes the rules keep out of the repo
+.gitignore
+
+# Runtime settings written by the studio (holds the LAN secret)
+settings.json
+
+# Local working notes
+/notes/
+/plans/
+/research/
+/findings/
+/ideas/
+/docs/notes/
+/docs/plans/
+/docs/findings/
+/docs/research/
+*-plan.md
+*-notes.md
+*-findings.md
+*-ideas.md
+CHANGELOG*

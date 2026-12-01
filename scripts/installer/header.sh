@@ -78,11 +78,11 @@ fetch() {   # fetch URL FILE   (a progress bar only in a terminal; resumes after
     if command -v curl >/dev/null 2>&1; then
         local bar=(-sS)
         [ -t 2 ] && bar=(--progress-bar)
-        curl -fL --retry 8 --retry-delay 5 --retry-all-errors --connect-timeout 30 -C - "${bar[@]}" -o "$2" "$1"
+        curl -fL --retry 8 --retry-delay 5 --retry-all-errors --connect-timeout 30 --speed-time 45 --speed-limit 1024 -C - "${bar[@]}" -o "$2" "$1"
     elif command -v wget >/dev/null 2>&1; then
         local bar=(-q)
         [ -t 2 ] && bar=(-q --show-progress)
-        wget "${bar[@]}" --tries=8 -c -O "$2" "$1"
+        wget "${bar[@]}" --tries=8 --read-timeout=60 -c -O "$2" "$1"
     else
         die "neither curl nor wget is installed; install one of them (e.g. sudo apt install curl) and run this again"
     fi
@@ -128,7 +128,7 @@ uninstall() {
         rm -rf "$DEST"
         note "Everything was deleted."
     else
-        find "$DEST" -mindepth 1 -maxdepth 1 ! -name models ! -name memory ! -name drafts ! -name output ! -name settings.json \
+        find "$DEST" -mindepth 1 -maxdepth 1 ! -name models ! -name memory ! -name drafts ! -name uploads ! -name output ! -name settings.json \
             ! -name ai_settings.json ! -name backdrops -exec rm -rf {} +
         note "The program was removed. Your models and data stay in $DEST (install again to use them)."
     fi
@@ -161,7 +161,8 @@ else
     note "Installing into $DEST"
 fi
 note "Needs about 2 GB now; the AI models you pick later in the studio are extra (2-20 GB)."
-GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 || true)"
+GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null)" || GPU=""
+GPU="${GPU%%$'\n'*}"
 note "Graphics card: ${GPU:-no NVIDIA card found (the studio uses the processor, or Vulkan for AMD/Intel)}"
 if [ -z "$AUTOSTART" ]; then
     if ask "Start the studio automatically when you log in?" n; then AUTOSTART=1; else AUTOSTART=0; fi
@@ -174,6 +175,9 @@ mkdir -p "$DEST"
 stop_running
 tail -n +"$PAYLOAD_LINE" "$SELF" | tar -xzf - -C "$DEST"
 mkdir -p "$DEST/logs" "$DEST/tools"
+if ! VIDEOSTUDIO_ROOT="$DEST" "$DEST/bin/videostudio" --version; then
+    die "the included server could not start. Install the matching OpenCV runtime libraries for this build or use the README source setup for your distribution."
+fi
 echo "$VERSION" > "$DEST/VERSION"
 
 # ── 2. Python and its packages ───────────────────────────────────────────
@@ -208,8 +212,11 @@ fi
 # ── 3. ffmpeg ────────────────────────────────────────────────────────────
 say "3/5 ffmpeg"
 system_ffmpeg_ok() {
-    command -v ffmpeg >/dev/null 2>&1 && ffmpeg -hide_banner -filters 2>/dev/null | grep -q " subtitles " \
-        && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+    local filters encoders
+    command -v ffprobe >/dev/null 2>&1 || return 1
+    filters="$(ffmpeg -hide_banner -filters 2>/dev/null)" || return 1
+    encoders="$(ffmpeg -hide_banner -encoders 2>/dev/null)" || return 1
+    [[ "$filters" = *" subtitles "* && "$encoders" = *" libx264 "* ]]
 }
 if ls "$DEST"/engines/ffmpeg/*/bin/ffmpeg >/dev/null 2>&1; then
     note "already downloaded"
