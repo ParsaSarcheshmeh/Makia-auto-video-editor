@@ -11,13 +11,26 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
-/// Runs a small command (nvidia-smi) and returns what it printed; empty when it is missing or fails.
-fn output(cmd: &str, args: &[&str], secs: u64) -> String {
-    let child = std::process::Command::new(cmd).args(args).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
-    let _ = secs;
-    match child {
-        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).into_owned(),
-        _ => String::new(),
+/// GPU probes must return even if a driver command hangs during startup.
+fn output(cmd: &str, args: &[&str], timeout: Duration) -> String {
+    use std::process::{Command, Stdio};
+
+    let Ok(mut child) = Command::new(cmd).args(args).stdin(Stdio::null()).stderr(Stdio::null()).stdout(Stdio::piped()).spawn() else {
+        return String::new();
+    };
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => {
+                return child.wait_with_output().map(|out| String::from_utf8_lossy(&out.stdout).into_owned()).unwrap_or_default();
+            }
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(20)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return String::new();
+            }
+        }
     }
 }
 
@@ -33,7 +46,7 @@ fn gpu() -> (String, i64, i64) {
     if !has_nvidia_smi() {
         return (String::new(), 0, 0);
     }
-    let raw = output("nvidia-smi", &["--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"], 5);
+    let raw = output("nvidia-smi", &["--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"], Duration::from_secs(5));
     let Some(first) = raw.trim().lines().next() else { return (String::new(), 0, 0) };
     let parts: Vec<&str> = first.split(',').map(str::trim).collect();
     match parts.as_slice() {
@@ -52,7 +65,7 @@ pub fn compute_capability() -> f64 {
         if !has_nvidia_smi() {
             return 0.0;
         }
-        output("nvidia-smi", &["--query-gpu=compute_cap", "--format=csv,noheader"], 5).trim().lines().next().and_then(|l| l.trim().parse().ok()).unwrap_or(0.0)
+        output("nvidia-smi", &["--query-gpu=compute_cap", "--format=csv,noheader"], Duration::from_secs(5)).trim().lines().next().and_then(|l| l.trim().parse().ok()).unwrap_or(0.0)
     })
 }
 
@@ -63,7 +76,7 @@ pub fn cuda_driver_version() -> f64 {
         if !has_nvidia_smi() {
             return 0.0;
         }
-        let head = output("nvidia-smi", &[], 10);
+        let head = output("nvidia-smi", &[], Duration::from_secs(10));
         // "CUDA Version: 13.0" (newer drivers say "CUDA UMD Version: 13.0").
         for marker in ["CUDA UMD Version:", "CUDA Version:"] {
             if let Some(i) = head.find(marker) {
@@ -169,7 +182,7 @@ pub fn engine_memory_mb() -> (f64, f64) {
     let vram: f64 = if ours.is_empty() || !has_nvidia_smi() {
         0.0
     } else {
-        output("nvidia-smi", &["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], 5)
+        output("nvidia-smi", &["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], Duration::from_secs(5))
             .lines()
             .filter_map(|l| {
                 let (pid, mb) = l.split_once(',')?;
@@ -202,5 +215,17 @@ pub fn fit(size_gb: f64, prof: &Map<String, Value>) -> &'static str {
         "mixed"
     } else {
         "no"
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn driver_probes_time_out() {
+        assert_eq!(output("sh", &["-c", "printf ready"], Duration::from_secs(1)), "ready");
+        assert!(output("sh", &["-c", "exec sleep 10"], Duration::from_millis(60)).is_empty());
     }
 }

@@ -59,8 +59,11 @@ fi
 echo "============================================================"
 echo "🎬 MakiaAutoVideo — Subtitle Maker & Enhancement Studio"
 echo "============================================================"
-GPU_NAME="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null)" || GPU_NAME=""
-GPU_NAME="${GPU_NAME%%$'\n'*}"
+GPU_NAME=""
+if [ "${VIDEOSTUDIO_CPU_INFERENCE:-}" != 1 ]; then
+    GPU_NAME="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null)" || GPU_NAME=""
+    GPU_NAME="${GPU_NAME%%$'\n'*}"
+fi
 echo "Python                : $PYTHON_BIN"
 echo "Graphics card         : ${GPU_NAME:-none found (everything runs on the processor)}"
 echo "Server URL            : http://localhost:$PORT"

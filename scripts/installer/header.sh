@@ -186,8 +186,11 @@ else
     note "Installing into $DEST"
 fi
 note "Needs about 2 GB now; the AI models you pick later in the studio are extra (2-20 GB)."
-GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null)" || GPU=""
-GPU="${GPU%%$'\n'*}"
+GPU=""
+if [ "${VIDEOSTUDIO_CPU_INFERENCE:-}" != 1 ]; then
+    GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null)" || GPU=""
+    GPU="${GPU%%$'\n'*}"
+fi
 note "Graphics card: ${GPU:-no NVIDIA card found (the studio uses the processor, or Vulkan for AMD/Intel)}"
 if [ -z "$AUTOSTART" ]; then
     if ask "Start the studio automatically when you log in?" n; then AUTOSTART=1; else AUTOSTART=0; fi
