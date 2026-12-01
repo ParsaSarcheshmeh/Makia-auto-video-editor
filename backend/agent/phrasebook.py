@@ -53,7 +53,7 @@ def _window(project: Dict[str, Any], duration: float) -> Tuple[float, float]:
 SPEECH_GAP = 0.35        # a pause this long or longer is where one stretch of speech ends and the next begins
 
 
-def _speech_blocks(project: Dict[str, Any], lo: float, hi: float) -> List[Tuple[float, float]]:
+def speech_blocks(project: Dict[str, Any], lo: float, hi: float) -> List[Tuple[float, float]]:
     """Stretches of kept time with speech in them: one per sentence, wholly silent parts dropped.
 
     Caption lines are joined into one stretch when the pause between them is shorter than SPEECH_GAP, so the word
@@ -89,7 +89,7 @@ def ops_for(principle: str, project: Dict[str, Any], *, duration: float = 0.0) -
         raise ops.OpError(f"I do not know the principle '{principle}'. Known ones: {known}")
     lo, hi = _window(project, duration)
     zooms = _zooms(project)
-    blocks = _speech_blocks(project, lo, hi)
+    blocks = speech_blocks(project, lo, hi)
     out: List[Dict[str, Any]] = []
     # Every span that is already spoken for: the project's zooms plus the ones this plan has asked for so far, so
     # two stretches one after another never end up with overlapping zooms (add_zoom refuses those).

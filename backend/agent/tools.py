@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from . import digest as digest_mod
-from . import ops, phrasebook, verify
+from . import looks, ops, phrasebook, verify
 
 MAX_LOOKS = 2
 MAX_RENDERS = 2
@@ -89,8 +89,13 @@ CATALOG: List[Dict[str, Any]] = [
      "params": _params({"path": _STR, "volume": _NUM, "start": _NUM, "name": _STR}, ["path"])},
     {"name": "mute_music", "summary": "Mute or unmute the music.", "params": _params({"muted": _BOOL})},
     {"name": "set_volume", "summary": "The video's own sound level: 0 silent, 1 as recorded, up to 2.", "params": _params({"volume": _NUM}, ["volume"])},
+    {"name": "set_look", "summary": "The colour grade for the whole picture: cinematic, punch, warm, cool, vintage, bright, vivid, matte, and more; strength 0.05-1 blends it back towards the original. Use one grade on the whole video so the shots read as one piece.", "params": _params({"look": _STR, "strength": _NUM})},
+    {"name": "plan_edit", "summary": "Read the concrete plan for a whole-video pass (a look: clean, punchy or cinematic). Changes nothing; returns the steps with their seconds. Call it when the request is a whole-video goal such as \"edit this video with great visuals\".",
+     "params": _params({"look": _STR, "intensity": _NUM})},
     {"name": "apply_principle", "summary": "Apply a named editing principle: punchy hook, more zooms, less zooms, less is more, rule of thirds, breathing room, slow down, emphasis.",
      "params": _params({"principle": _STR}, ["principle"])},
+    {"name": "apply_look", "summary": "Apply a whole-video look in one step: clean, punchy or cinematic. It cuts the dead air at both ends, puts one zoom per sentence (framed for the look) and sets the music level when the project has music. Use it for \"edit this video\" and \"make it look great\"; intensity 0.5-1.5, default 1.",
+     "params": _params({"look": _STR, "intensity": _NUM})},
     {"name": "render_preview", "summary": "Render the current project to a preview file (max 2 per turn; refused while the graphics card is busy). Returns the file and its URL.",
      "params": _params({})},
     {"name": "look_at", "summary": "Look at the frame at a source second (max 2 pictures per turn). The picture is shown to you after the call; it is what the real preview shows there.",
@@ -252,9 +257,9 @@ def _render_preview(ctx: Turn) -> Dict[str, Any]:
     nest = CACHE_DIR / "agent" / "previews"
     nest.mkdir(parents=True, exist_ok=True)
     dest = (nest / f"agent_preview_{int(time.time())}_{uuid.uuid4().hex[:6]}.mp4").resolve()
-    from auto.render import render_video
+    from agent import preview
 
-    render_video(ctx.project, dest, ctx.duration)
+    preview.render(ctx.project, dest, ctx.duration)
     ctx.renders.append({"path": str(dest), "url": media_url(str(dest))})
     return {"ok": True, "summary": f"Rendered a preview: {dest.name}.", "path": str(dest), "url": media_url(str(dest))}
 
@@ -274,6 +279,43 @@ def _remember(ctx: Turn, note: Any) -> Dict[str, Any]:
     return {"ok": True, "summary": "Noted."}
 
 
+def _number(value: Any, what: str, default: float) -> float:
+    """A number from the model's JSON, with a readable refusal instead of a traceback."""
+    if value in (None, ""):
+        return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise ops.OpError(f"{what} must be a number") from None
+
+
+def _step(op: Dict[str, Any]) -> str:
+    """One plan line a person can read: what it does and on which seconds."""
+    name, args = op.get("op"), op.get("args") or {}
+    if name == "set_trim":
+        return f"keep {float(args.get('start', 0)):.1f}-{float(args.get('end', 0)):.1f} s, cutting the dead air"
+    if name == "add_zoom":
+        side = "off centre" if abs(float(args.get("fx", 0.5)) - 0.5) > 0.01 else "centred"
+        return (f"zoom {float(args.get('start', 0)):.1f}-{float(args.get('end', 0)):.1f} s "
+                f"at {1 + float(args.get('amount', 0)):.2f}x, {side}")
+    if name == "set_music":
+        return f"music at {int(float(args.get('volume', 0)) * 100)}%"
+    return f"{name} {args}"
+
+
+def _plan_edit(ctx: Turn, look: Any = None, intensity: Any = None) -> Dict[str, Any]:
+    """The plan a whole-video look means here, without changing anything."""
+    planned, note = looks.plan(ctx.project, ctx.duration, str(look or "clean"),
+                               _number(intensity, "intensity", 1.0))
+    return {"ok": True, "summary": note["said"], "look": note["look"], "label": note["label"],
+            "steps": [_step(op) for op in planned], "note": note}
+
+
+def _apply_look(ctx: Turn, look: Any = None, intensity: Any = None) -> Dict[str, Any]:
+    power = _number(intensity, "intensity", 1.0)
+    return _mutate(ctx, looks.apply, duration=ctx.duration, look=str(look or "clean"), intensity=power)
+
+
 def _apply_principle(ctx: Turn, principle: Any) -> Dict[str, Any]:
     planned = phrasebook.ops_for(str(principle), ctx.project, duration=ctx.duration)
     return _mutate(ctx, ops.apply_principle, ops=planned) | {"principle": phrasebook.name_of(str(principle))}
@@ -286,6 +328,8 @@ _HANDLERS: Dict[str, Callable[..., Dict[str, Any]]] = {
     "render_preview": _render_preview,
     "remember": _remember,
     "apply_principle": _apply_principle,
+    "plan_edit": _plan_edit,
+    "apply_look": _apply_look,
 }
 
 
@@ -305,5 +349,6 @@ def _edit(name: str) -> Callable[[Turn, Any], Dict[str, Any]]:
 
 
 for _name in ("add_zoom", "remove_zoom", "scale_zooms", "set_trim", "set_output", "add_overlay", "move_overlay",
-              "remove_overlay", "add_text", "update_caption", "set_caption_style", "set_music", "mute_music", "set_volume"):
+              "remove_overlay", "add_text", "update_caption", "set_caption_style", "set_music", "mute_music", "set_volume",
+              "set_look"):
     _HANDLERS[_name] = _edit(_name)

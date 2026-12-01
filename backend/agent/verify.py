@@ -128,9 +128,10 @@ PROOFS: Dict[str, set] = {
     "set_music": {"music", "music_volume", "music_start"},
     "mute_music": {"music", "music_muted", "music_unmuted"},
     "set_volume": {"volume"},
+    "set_look": {"look"},
     "apply_principle": {"zoom", "zoom_added", "zoom_removed", "overlay", "overlay_removed", "text", "caption",
                         "music", "music_volume", "music_start", "music_muted", "trim", "volume", "style",
-                        "font_size", "position", "output"},
+                        "font_size", "position", "output", "look"},
 }
 
 # Ops that change nothing (they read, look, remember or are computed: apply_principle's own ops are claimed one by one).
@@ -141,7 +142,8 @@ _HEADS = {"edit.zooms": "zoom", "zoom_added": "zoom", "zoom_removed": "zoom", "o
           "overlay_removed": "overlay", "text_moved": "text", "text_removed": "text", "zooms_dropped": "trim",
           "overlays_dropped": "trim"}
 # "edit.<field>" change keys and the family they belong to when that is not the field name itself.
-_FIELDS = {"trimStart": "trim", "trimEnd": "trim", "output": "output", "volume": "volume"}
+_FIELDS = {"trimStart": "trim", "trimEnd": "trim", "output": "output", "volume": "volume",
+           "look": "look", "lookStrength": "look", "look_strength": "look"}
 # The subtitle style's own fields: a claim like "font_size=70" is a claim about the style, whose change keys are
 # "style.<field>" and "style=<id>".
 _STYLE_FIELDS = {"font_size", "important_font_size", "position"}

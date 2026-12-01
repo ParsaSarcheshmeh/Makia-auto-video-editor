@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -34,7 +35,7 @@ import os  # noqa: E402
 os.environ["VS_NO_SEED"] = "1"   # the real studio settings must never be imported by a test
 
 from ai import clients, llm, router, store  # noqa: E402
-from agent import agent as agent_mod, api as agent_api, memory, ops, phrasebook, route, tools, verify  # noqa: E402
+from agent import agent as agent_mod, api as agent_api, looks, memory, ops, phrasebook, preview as agent_preview, route, tools, verify  # noqa: E402
 
 TMP = Path(tempfile.mkdtemp(prefix="vs_agent_"))
 store.SETTINGS_PATH = TMP / "ai_settings.json"
@@ -338,6 +339,132 @@ def test_phrasebook() -> None:
 
 
 # ─────────────────────────────────────────────────────────────
+# The preview: the Studio project through the Export button's own path
+# ─────────────────────────────────────────────────────────────
+def _probe(path: Path) -> dict:
+    out = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path)],
+                         capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-400:]
+    return json.loads(out.stdout)
+
+
+def test_preview() -> None:
+    """`render_preview` used to hand the Studio project to the Auto-Edit renderer, which wants `preset` and the
+    snake_case timeline: every real project died on a KeyError. It now goes the way the Export button goes."""
+    p = project(look="cinema", lookStrength=0.8, customFx={"glow": 1})
+    p["edit"]["trimEnd"] = 6.0
+    p["edit"]["zooms"] = [{"start": 1.5, "end": 3.0, "amount": 1.4, "fx": 0.5, "fy": 0.5}]
+    p["edit"]["fxRanges"] = [{"start": 3.5, "end": 4.5, "look": "warm", "lookStrength": 0.6}]
+    p["texts"] = [{"id": "t1", "text": "hello", "x": 50, "y": 80, "size": 48, "color": "#ffffff", "bold": True,
+                   "font": "Lalezar", "start": 0.5, "end": 2.0, "outline": 3, "outlineColor": "#000000",
+                   "box": False, "boxColor": "#000000", "boxOpacity": 0.85, "anim": "pop"}]
+    p["overlays"] = [{"id": "o1", "path": str(_image()), "kind": "image", "x": 70, "y": 30, "scale": 0.4, "opacity": 1,
+                      "start": 2.0, "end": 3.5, "fadeIn": 0.2, "fadeOut": 0.2}]
+    p["tracks"] = [{"id": "m1", "path": str(_audio()), "kind": "music", "start": 0, "trimIn": 0, "duration": 6,
+                    "volume": 0.3, "fadeIn": 1, "fadeOut": 1, "loop": True, "duck": True, "duckAmount": 0.6, "speed": 1},
+                   {"id": "m2", "path": str(_audio()), "kind": "music", "start": 0, "trimIn": 0, "duration": 6,
+                    "volume": 0.3, "muted": True}]
+
+    edit, overlays, tracks = agent_preview.build(p)
+    assert edit["look"] == "cinema" and edit["look_strength"] == 0.8 and edit["custom_fx"] == {"glow": 1}, edit
+    assert edit["trim_start"] == 0.0 and edit["trim_end"] == 6.0
+    assert edit["fx_ranges"][0]["look_strength"] == 0.6 and edit["fx_ranges"][0]["start"] == 3.5
+    assert edit["texts"][0]["anim"] == "pop" and edit["texts"][0]["size"] == 48
+    assert edit["subtitles"]["preset"] == p["preset"] and len(edit["subtitles"]["captions"]) == 3
+    assert overlays[0]["fade_in"] == 0.2 and overlays[0]["path"] == str(_image())
+    assert len(tracks) == 1 and tracks[0]["volume"] == 0.3, "a muted track is not part of the mix"
+    assert tracks[0]["duck_amount"] == 0.6
+
+    # The grade reaches ffmpeg as the look's own filters, blended at the strength that was asked for.
+    graded = {**p, "edit": {**p["edit"], "look": "cinematic", "lookStrength": 0.7}}
+    g_edit = agent_preview.build(graded)[0]
+    from editor import build_edit_command
+    chain = " ".join(build_edit_command(_video(), TMP / "grade.mp4", g_edit, [], 8.0, TMP / "grade.ass", []))
+    assert "colorbalance=rs=-0.12" in chain and "all_opacity=0.700" in chain, chain[-300:]
+
+    # A project with no trim end means "to the end of the file", as the Studio sends it.
+    assert agent_preview.build({**p, "edit": {**p["edit"], "trimEnd": 0}})[0]["trim_end"] == 0.0
+
+    dest = TMP / "preview.mp4"
+    agent_preview.render(p, dest, 8.0)
+    meta = _probe(dest)
+    seconds = float(meta["format"]["duration"])
+    assert 5.2 <= seconds <= 6.6, seconds
+    kinds = {s["codec_type"] for s in meta["streams"]}
+    assert kinds == {"video", "audio"}, kinds
+
+    # Two real clips on the main track are put together first, exactly like the Export button does.
+    two = project()
+    clips = [{"id": "c1", "kind": "video", "path": str(_video()), "start": 0, "srcIn": 0.0, "srcOut": 2.5, "speed": 1,
+              "volume": 1, "muted": False},
+             {"id": "c2", "kind": "video", "path": str(_video()), "start": 2.5, "srcIn": 5.0, "srcOut": 7.5, "speed": 1,
+              "volume": 1, "muted": False}]
+    two["edit"]["clips"] = clips
+    two["edit"]["trimEnd"] = 0
+    joined = TMP / "preview_two.mp4"
+    agent_preview.render(two, joined, 5.0)
+    joined_seconds = float(_probe(joined)["format"]["duration"])
+    assert 4.0 <= joined_seconds <= 5.6, joined_seconds
+
+    # One plain clip that was shortened at the end: the picture stops where the clip does, not at the file's end.
+    one = project()
+    one["edit"]["clips"] = [{"id": "c1", "kind": "video", "path": str(_video()), "start": 0, "srcIn": 0.0,
+                             "srcOut": 3.0, "speed": 1, "volume": 1, "muted": False}]
+    one["edit"]["trimEnd"] = 0
+    cut_dest = TMP / "preview_cut.mp4"
+    agent_preview.render(one, cut_dest, 8.0)
+    cut_seconds = float(_probe(cut_dest)["format"]["duration"])
+    assert 2.6 <= cut_seconds <= 3.3, cut_seconds
+
+    # A single clip from another file is the picture: the Studio gives every main-track clip its own path, and a
+    # preview of the project's own file would show the person footage they are not editing.
+    other = TMP / "blue.mp4"
+    if not other.is_file():
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:size=320x568:rate=24:duration=4",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(other)], check=True)
+    swapped = project()
+    swapped["edit"]["clips"] = [{"id": "c1", "kind": "video", "path": str(other), "start": 0, "srcIn": 0.0,
+                                 "srcOut": 4.0, "speed": 1, "volume": 1, "muted": False}]
+    swapped["edit"]["trimEnd"] = 0
+    swap_dest = TMP / "preview_swap.mp4"
+    agent_preview.render(swapped, swap_dest, 8.0)
+    swap_meta = _probe(swap_dest)
+    assert abs(float(swap_meta["format"]["duration"]) - 4.0) < 0.4, swap_meta["format"]
+    px = subprocess.run(["ffmpeg", "-v", "error", "-ss", "0.5", "-i", str(swap_dest), "-frames:v", "1", "-vf", "scale=1:1",
+                         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+    assert len(px) == 3 and px[0] < 40 and px[2] > 150, list(px)          # blue, not the test pattern
+
+    # A video layer is heard as well as seen, exactly like the Export button's path.
+    with_sound = {**p, "overlays": [{"id": "o2", "path": str(other), "kind": "video", "start": 1.0, "end": 4.0,
+                                     "x": 50, "y": 50, "scale": 25, "volume": 0.8}]}
+    layer_tracks = agent_preview.build(with_sound)[2]
+    assert any(t["path"] == str(other) and t["volume"] == 0.8 and t["duration"] == 3.0 for t in layer_tracks), layer_tracks
+
+    # A half-filled project falls back to the editor's own defaults, so both paths paint the same picture.
+    plain_layer = agent_preview.build({**p, "overlays": [{"path": str(_image()), "start": 0.5, "end": 1.5}]})[1][0]
+    assert (plain_layer["x"], plain_layer["y"], plain_layer["scale"]) == (50.0, 50.0, 25.0), plain_layer
+    assert (plain_layer["fade_in"], plain_layer["fade_out"]) == (0.0, 0.0), plain_layer
+    plain_title = agent_preview.build({**p, "texts": [{"text": "hi"}]})[0]["texts"][0]
+    assert (plain_title["size"], plain_title["bold"]) == (6.0, True), plain_title
+
+    # An audio-only output setting still yields something the chat can play.
+    quiet = {**p, "edit": {**p["edit"], "trimEnd": 0, "output": {"format": "mp3", "resolution": "source", "fps": 0, "quality": "high"}}}
+    quiet_dest = TMP / "preview_quiet.mp4"
+    agent_preview.render(quiet, quiet_dest, 8.0)
+    assert "video" in {st["codec_type"] for st in _probe(quiet_dest)["streams"]}, _probe(quiet_dest)["streams"]
+
+    # The composition scratch file is cleaned up, so repeated previews do not fill the cache.
+    assert not (TMP / "preview_two_main.mkv").exists()
+
+    # No video, no preview: a plain reason, not a traceback.
+    try:
+        agent_preview.render({"edit": {}, "captions": []}, TMP / "nope.mp4", 8.0)
+        raise AssertionError("a preview rendered without a video")
+    except ValueError as exc:
+        assert "no video" in str(exc)
+
+
+# ─────────────────────────────────────────────────────────────
 # Phase 4: the tools
 # ─────────────────────────────────────────────────────────────
 def test_tools() -> None:
@@ -580,6 +707,13 @@ def test_time_claims() -> None:
     # A count, a description and a sentence saying nothing changed make no claim.
     for quiet in ("دو تا زوم داریم: ۱ تا ۲", "the zooms run from 1 to 2 seconds", "Nothing was changed.", ""):
         assert agent_mod._time_claims(quiet, p) == [], quiet
+    # One sentence can report two different edits: the trim's span is not a zoom, and only the zoom that names its own
+    # times is a claim. (This is the whole-video pass's own summary sentence.)
+    bare = project()
+    assert agent_mod._time_claims("I trimmed it to 0.1 to 18.2 seconds.", bare) == []
+    assert agent_mod._time_claims(
+        "Applied the cinematic look: trimmed to 0.1–18.2 s and added four gentle off-centre zooms (1.22x) on each "
+        "sentence — 0.4–3.2 s, 4.2–7.6 s, 8.4–12.0 s and 13.0–17.5 s.", bare) == ["add_zoom:zoom:0.4-3.2"]
 
 
 # ─────────────────────────────────────────────────────────────
@@ -594,6 +728,216 @@ def _scripted(steps):
         return steps.pop(0) if steps else clients.ChatTurn(text="", meta={"label": "script"})
 
     return chat, seen
+
+
+def test_looks() -> None:
+    """A whole-video look: the intent, the plan, and the three promises it must keep."""
+    # 1. What counts as a whole-video request, and which look it points at.
+    assert looks.of("edit this video with great visuals") == "cinematic"
+    assert looks.of("i want a very good edited video") == "cinematic"       # "good" asks for the strong pass
+    assert looks.of("i want a very good edited video, make it look great") == "cinematic"
+    assert looks.of("make it look professional") == "clean"
+    assert looks.of("keep it simple") == "clean"
+    assert looks.of("make it energetic") == "punchy"
+    assert looks.of("این ویدیو رو قشنگ ادیت کن") == "cinematic"
+    assert looks.of("give this video the punchy look") == "punchy"          # the panel's one-click pass
+    assert looks.of("this clip is boring, fix it") == "clean"
+    assert looks.of("add a zoom from 2 to 4 seconds") is None, "a concrete request is not a whole pass"
+    assert looks.of("fix the caption at 3 seconds") is None
+    assert looks.of("drop the music") is None
+
+    p = project()
+    # 2. Every look cuts the dead air and puts one zoom on each sentence; punchy hits the opening harder and moves
+    #    each zoom off centre, clean stays centred and gentler.
+    clean_ops, clean_note = looks.plan(p, 8, "clean")
+    punch_ops, punch_note = looks.plan(p, 8, "punchy")
+    assert clean_ops[0]["op"] == punch_ops[0]["op"] == "set_trim"
+    # 0.2 s of air before the first word is already tight, so the head is left alone and only the tail is cut;
+    # the calm look keeps more of it than the punchy one.
+    assert clean_ops[0]["args"] == {"start": 0.0, "end": 7.85} and punch_ops[0]["args"] == {"start": 0.0, "end": 7.7}, (clean_ops[0], punch_ops[0])
+    late = project()
+    late["captions"][0]["start"] = 1.2
+    late["captions"][0]["words"] = [{"id": "w1", "text": "hello", "start": 1.2, "end": 1.6},
+                                    {"id": "w2", "text": "there", "start": 1.6, "end": 2.0}]
+    late_ops, _ = looks.plan(late, 8, "cinematic")
+    assert late_ops[0]["args"]["start"] == 0.9, late_ops[0]   # 1.2 s of air, minus the cinematic head of 0.3 s
+    clean_zooms = [o["args"] for o in clean_ops if o["op"] == "add_zoom"]
+    punch_zooms = [o["args"] for o in punch_ops if o["op"] == "add_zoom"]
+    assert len(clean_zooms) == len(punch_zooms) == 3, (clean_zooms, punch_zooms)
+    assert punch_zooms[0]["amount"] > punch_zooms[1]["amount"], "the opening sentence gets the hook's punch"
+    assert {z["fx"] for z in punch_zooms} == {0.34, 0.66} and {z["fx"] for z in clean_zooms} == {0.5}
+    assert all(z["amount"] < q["amount"] for z, q in zip(clean_zooms, punch_zooms)), "clean is the gentler one"
+    assert clean_note["said"].startswith("Clean look:") and clean_note["zooms"] == 3
+
+    # 3. Applying it really changes the project, and a second pass refuses instead of stacking zooms.
+    once, summary, changed = looks.apply(p, duration=8, look="clean")
+    assert "trim" in changed and len([c for c in changed if c.startswith("zoom:")]) == 3, changed
+    assert once["edit"]["trimEnd"] == 7.85 and len(once["edit"]["zooms"]) == 3, once["edit"]
+    try:
+        looks.apply(once, duration=8, look="clean")
+        raise AssertionError("a second pass stacked zooms on the first")
+    except ops.OpError as exc:
+        assert "Nothing to do" in str(exc), exc
+
+    # 3b. An already-zoomed project still takes the look: the zooms keep their place and lose the old framing and
+    #     strength, so "give this video the cinematic look" is not answered with "nothing to do".
+    shaped = project(zooms=[{"start": 0.4, "end": 3.2, "amount": 0.35, "scale": 1.35},
+                            {"start": 3.4, "end": 5.0, "amount": 0.35, "scale": 1.35}])
+    reshaped, summary, changed = looks.apply(shaped, duration=8, look="cinematic")
+    got = [(z["start"], z["end"], z["amount"], z.get("fx")) for z in reshaped["edit"]["zooms"]]
+    assert (0.4, 3.2, 0.22, 0.34) in got and (3.4, 5.0, 0.22, 0.66) in got, got
+    assert "reframed" in summary, summary
+    # ... and once it has the look, a second pass has nothing left to reframe.
+    try:
+        looks.apply(reshaped, duration=8, look="cinematic")
+        raise AssertionError("the look reframed the same zooms twice")
+    except ops.OpError as exc:
+        assert "Nothing to do" in str(exc), exc
+
+    # 4. Music is turned down only when the project has some, and never invented.
+    quiet = project()
+    assert not [o for o in looks.plan(quiet, 8, "punchy")[0] if o["op"] == "set_music"]
+    loud = project()
+    loud["tracks"] = [{"id": "m1", "path": str(_audio()), "kind": "music", "start": 0, "trimIn": 0, "duration": 8,
+                       "mediaDuration": 2, "volume": 1.0, "muted": False}]
+    planned, note = looks.plan(loud, 8, "punchy")
+    assert note["music"] == 0.16 and [o["args"]["volume"] for o in planned if o["op"] == "set_music"] == [0.16]
+
+    # 5. Without captions there is no rhythm to find: a clear message, not a silent nothing.
+    blind = project()
+    blind["captions"] = []
+    planned, note = looks.plan(blind, 8, "punchy")
+    assert [o for o in planned if o["op"] == "add_zoom"] == []
+    assert "Transcribe the video" in note["said"] and note["zooms"] == 0
+    # The grade does not need captions, and a vague request should still leave the picture better: only the cut and
+    # the zooms wait for the transcript.
+    graded, said, changed = looks.apply(blind, duration=8, look="punchy")
+    assert graded["edit"]["look"] == "punch" and graded["edit"]["lookStrength"] == 0.75, graded["edit"]
+    assert graded["edit"]["zooms"] == [] and "Transcribe the video" in said, said
+    assert "look=punch" in changed, changed
+
+
+def test_holistic() -> None:
+    """The request the user really makes: "edit this video with great visuals", with no concrete change in it."""
+    p = project()
+
+    def tool_turn(*calls):
+        return clients.ChatTurn(tool_calls=[{"id": f"c{i}", "name": n, "arguments": json.dumps(a)} for i, (n, a) in enumerate(calls)],
+                                finish_reason="tool_calls", meta={"label": "script"})
+
+    chat, seen = _scripted([tool_turn(("plan_edit", {"look": "punchy"})), tool_turn(("apply_look", {"look": "punchy", "intensity": 1.2})),
+                            clients.ChatTurn(text="", meta={"label": "script"}),
+                            clients.ChatTurn(text="Did the punchy pass: trimmed the ends and put a zoom on each sentence.",
+                                             meta={"label": "script"})])
+    out = agent_mod.run(p, 8, str(_video()), "edit this video with great visuals", chat=chat)
+    told = seen[0]["messages"][0]["content"]
+    assert "whole-video pass" in told and "cinematic" in told, told[:400]      # the words point at the cinematic look
+    steps = [m for m in seen[1]["messages"] if m.get("role") == "tool"]
+    assert steps and "zoom" in steps[0]["content"] and "keep" in steps[0]["content"], steps
+    applied = [o for o in out["ops"] if o["ok"]]
+    assert [o["tool"] for o in applied] == ["apply_look"], out["ops"]   # plan_edit changes nothing, so it is not an op
+    assert out["after"]["edit"]["trimEnd"] < 8 and len(out["after"]["edit"]["zooms"]) == 3, out["after"]["edit"]
+    assert out["verification"]["diff"]["not_applied"] == [] and out["verification"]["model"]["accepted"] is True
+    assert out["reply"].startswith("Did the punchy pass")
+    assert p["edit"]["zooms"] == [] and p["edit"]["trimEnd"] == 8.0, "the open project must not be touched"
+
+    # A model that answers a whole-video request with words and no tool call: the pass still happens, through the
+    # same tool path, and the reply says what was done.
+    prose_only = clients.ChatTurn(text="I would cut the ends and add gentle zooms.", meta={"label": "script"})
+    chat, seen = _scripted([prose_only, clients.ChatTurn(text="I would cut the ends and add gentle zooms.", meta={"label": "script"})])
+    out = agent_mod.run(p, 8, str(_video()), "edit this video with great visuals", chat=chat)
+    assert [o["tool"] for o in out["ops"]] == ["apply_look"] and out["ops"][0]["ok"], out["ops"]
+    assert len(out["after"]["edit"]["zooms"]) == 3 and out["after"]["edit"]["trimEnd"] <= 8
+    assert out["reply"].startswith("Cinematic look:") and "zoom" in out["reply"], out["reply"]
+    assert out["verification"]["diff"]["not_applied"] == [], out["verification"]["diff"]
+
+    # ... but a question about the edit is answered, not applied.
+    asked = clients.ChatTurn(text="I would trim the ends and zoom each sentence.", meta={"label": "script"})
+    chat, seen = _scripted([asked, clients.ChatTurn(text="I would trim the ends and zoom each sentence.", meta={"label": "script"})])
+    out = agent_mod.run(p, 8, str(_video()), "how would you edit this video?", chat=chat)
+    assert out["after"] == p and out["ops"] == [] and out["verification"]["diff"]["changed"] == []
+
+    # The plan alone changes nothing, and it is what the model sees before deciding.
+    dry = copy.deepcopy(p)
+    turn = tools.Turn(project=dry, duration=8)
+    planned = tools.call("plan_edit", json.dumps({"look": "cinematic"}), turn)
+    assert planned["ok"] and len(planned["steps"]) >= 2, planned
+    assert dry == p and turn.project == p, "plan_edit must be read only"
+
+    # A model that stops at the plan and describes it in words would leave the person with the same video, so the
+    # pass is applied anyway, through the same tool path.
+    chat, seen = _scripted([tool_turn(("plan_edit", {"look": "cinematic"})), clients.ChatTurn(text="", meta={"label": "script"}),
+                            clients.ChatTurn(text="The cinematic pass would cut the ends and zoom each sentence.",
+                                             meta={"label": "script"})])
+    out = agent_mod.run(p, 8, str(_video()), "make it cinematic", chat=chat)
+    assert [o["tool"] for o in out["ops"]] == ["apply_look"] and out["ops"][0]["ok"], out["ops"]
+    assert len(out["after"]["edit"]["zooms"]) == 3 and out["verification"]["diff"]["not_applied"] == []
+    assert out["verification"]["model"]["accepted"] is True, out["verification"]["model"]
+    assert out["reply"].startswith("Cinematic look:"), out["reply"]
+    planned_msg = [m for m in seen[1]["messages"] if m.get("role") == "tool"]
+    assert planned_msg and "Cinematic look" in planned_msg[0]["content"], planned_msg
+
+
+def test_preview_reply() -> None:
+    """A reply that reports a preview is only allowed to when the turn really wrote one: a preview is a file the
+    person goes looking for, and the project diff cannot catch a claim about it."""
+    p = project()
+    keeps = [
+        "The preview settings are saved in the project.",         # the settings case the guard must never touch
+        "Saved the export settings of the video.",
+        "I made the video 1.25x faster.",                         # a speed report, not a file
+        "The preview is not ready yet.",
+        "تنظیمات پیش‌نمایش ذخیره شد.",
+        "The export settings are 1080p at 30 fps.",
+        "The preview shows the zoom at 2-4 s.",
+        "I could not render the preview.",
+        "پیش‌نمایش آماده نشد.",
+        "نمی‌توانم پیش‌نمایش بسازم.",
+        "The preview player is on the right of the frame.",
+    ]
+    for text in keeps:
+        assert agent_mod._preview_truth(text, False) == text, text
+    drops = [
+        "Added a zoom at 2-4 s and rendered a preview.",          # the zoom half is true and stays
+        "Created a preview for you.",
+        "Here is the preview.",
+        "The preview is in the chat below.",
+        "Rendered a preview.",
+        "The preview is here.",
+        "I exported the video for you.",
+        "پیش‌نمایش را تولید کردم.",
+        "پیش‌نمایش بدون صدا آماده است.",
+        "پیش‌نمایش را گرفتم.",
+        "پیش‌نمایش آماده است.",
+        "پیش‌نمایش را ساختم.",
+        "پیش‌نمایش آماده است، ببین.",
+    ]
+    for text in drops:
+        assert agent_mod._preview_truth(text, False) != text, text
+    assert agent_mod._preview_truth("Added a zoom at 2-4 s and rendered a preview.", False) == "Added a zoom at 2-4 s."
+    assert agent_mod._preview_truth("The zoom is 2-4 s and the preview is saved.", False) == "The zoom is 2-4 s."
+    # A true clause next to a false one survives on its own.
+    assert agent_mod._preview_truth("I did not change the zoom, but the preview is ready.", False) == "I did not change the zoom."
+    assert agent_mod._preview_truth("Added a zoom at 2-4 s and rendered a preview.", True).endswith("rendered a preview.")
+
+    def tool_turn(*calls):
+        return clients.ChatTurn(tool_calls=[{"id": f"c{i}", "name": n, "arguments": json.dumps(a)} for i, (n, a) in enumerate(calls)],
+                                finish_reason="tool_calls", meta={"label": "script"})
+
+    # The words alone: no file, so the sentence is dropped and the turn is not accepted as written.
+    chat, _seen = _scripted([clients.ChatTurn(text="Rendered a preview for you.", meta={"label": "script"})])
+    out = agent_mod.run(p, 8, str(_video()), "render a preview", chat=chat)
+    assert out["reply"] == "I did not render a preview this time." and out["ops"] == [], out["reply"]
+    assert out["verification"]["model"]["accepted"] is False and out["verification"]["model"]["preview"] is False
+
+    # The tool really runs: the file is there, and the sentence stays.
+    chat, _seen = _scripted([tool_turn(("render_preview", {})), clients.ChatTurn(text="", meta={"label": "script"}),
+                             clients.ChatTurn(text="Rendered a preview for you.", meta={"label": "script"})])
+    out = agent_mod.run(p, 8, str(_video()), "render a preview", chat=chat)
+    assert [t["tool"] for t in out["trace"] if t["ok"]] == ["render_preview"], out["trace"]
+    assert out["verification"]["model"]["preview"] is True and out["verification"]["model"]["accepted"] is True
+    made = re.search(r"agent_preview_[A-Za-z0-9_]+\.mp4", out["trace"][0]["summary"])
+    assert made and (Path(tools.CACHE_DIR) / "agent" / "previews" / made.group(0)).is_file(), out["trace"][0]
 
 
 def test_loop() -> None:
@@ -850,8 +1194,9 @@ def main() -> None:
     for name, fn in [
         ("route", test_route), ("chat_tools (fake)", test_chat_tools_fake), ("chat_tools (live)", test_chat_tools_live),
         ("ops", test_ops), ("verify", test_verify), ("phrasebook", test_phrasebook), ("tools", test_tools),
-        ("cover", test_cover), ("covers", test_covers), ("claims", test_claims_are_directional),
+        ("preview", test_preview), ("preview reply", test_preview_reply), ("cover", test_cover), ("covers", test_covers), ("claims", test_claims_are_directional),
         ("time claims", test_time_claims),
+        ("looks", test_looks), ("holistic", test_holistic),
         ("loop", test_loop), ("memory", test_memory),
     ]:
         fn()

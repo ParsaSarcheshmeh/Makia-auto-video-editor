@@ -27,7 +27,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ai import clients, llm, router
 
-from . import memory, prompt, tools, verify
+from . import looks, memory, prompt, tools, verify
 
 MAX_ROUNDS = 6
 MAX_TOKENS = 1600
@@ -55,6 +55,10 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
     duration = float(duration or 0.0)
     frames: List[bytes] = []
     notes: List[str] = []
+    whole = looks.of(msg)
+    if whole:
+        notes.append(f"The message asks for a whole-video pass with no concrete change; the words point at the "
+                     f"{looks.LOOKS[whole]['label'].lower()} look. Call plan_edit, then apply_look with that look.")
     if with_frame:
         frame = None
         if base.get("video"):
@@ -142,11 +146,30 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
         model = (final_turn.meta or {}).get("label") or model
     except Exception:
         pass
+    # A whole-video request with nothing done: the small model sometimes answers such a request with a plan in words
+    # and no tool call at all, and the person is left with the same video. The look is fixed by `looks.of`, so it is
+    # applied here instead, through the same tool path (so it is checked and its change keys are proven), and the reply
+    # says what happened. A question ("how would you edit this?") is left to the model.
+    auto = ""
+    if whole and not any(c["ok"] for c in op_log) and not _a_question(msg):
+        done = tools.call("apply_look", json.dumps({"look": whole}), ctx)
+        if done.get("ok"):
+            op_log.append({"tool": "apply_look", "ok": True, "summary": done.get("summary", ""),
+                           "changed": done.get("changed") or [], "arguments": {"look": whole}})
+            auto = str(done.get("summary") or "")
+            claimed = claimed + list(done.get("changed") or [])
+            reply = auto or reply
+        else:
+            op_log.append({"tool": "apply_look", "ok": False, "error": done.get("error", ""), "arguments": {"look": whole}})
+
     spans = _time_claims(reply, base)
     proof = verify.diff(base, ctx.project, claimed + spans)
-    honest = _honest_reply(reply, proof, base, ctx.project)
+    honest = _honest_reply(reply, proof, base, ctx.project,
+                           summaries=[c["summary"] for c in op_log if c["ok"] and c.get("summary")])
+    honest = _preview_truth(honest, bool(ctx.renders))
     final = {"pass": "tool_choice=none", "claimed": claimed + spans, "draft": reply,
-             "accepted": honest == reply, "not_applied": proof["not_applied"], "unexpected": proof["unexpected"]}
+             "accepted": honest == reply, "not_applied": proof["not_applied"], "unexpected": proof["unexpected"],
+             "preview": bool(ctx.renders)}
     if honest != reply:
         reply = honest
     if ctx.project is not base and proof["changed"]:
@@ -161,7 +184,18 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
 
 
 FINAL_ASK = ("Now reply to the user in one or two short sentences. Call no tools. Say only what you actually changed "
-             "(with times) and anything you could not do. If nothing was changed, say so plainly.")
+             "(with times) and anything you could not do. If nothing was changed, say so plainly. A zoom lasts a few "
+             "seconds: give it its own times, never one span that covers the whole video or several sentences.")
+
+
+# Ways a request asks about an edit instead of asking for one; those are left to the model's answer.
+_QUESTION = re.compile(r"^\s*(how|what|which|why|who|could|would|can|should|چطور|چگونه|چی|چرا|کدوم|کدام|آیا)\b", re.I)
+
+
+def _a_question(message: str) -> bool:
+    """True when the message asks about an edit rather than asking for one."""
+    text = str(message or "").strip()
+    return "?" in text or "؟" in text or bool(_QUESTION.match(text))
 
 
 def _args(raw: Any) -> Dict[str, Any]:
@@ -193,6 +227,10 @@ _TIME_RE = re.compile(
     r"(\d+(?:\.\d+)?)\s*(?:s|sec|secs|second|seconds|ثانیه|ثانیه‌ها)?\s*"
     r"(?:to|until|up to|till|تا|الی|-|–|—)\s*"
     r"(\d+(?:\.\d+)?)\s*(?:s|sec|secs|second|seconds|ثانیه)?\b", re.I)
+
+# Where one report ends and the next begins inside a sentence: a list of times, and the conjunctions that join two
+# different edits in one breath.
+_CLAUSE = re.compile(r"[,;،؛]|\s+(?:and|but|then|plus|و)\s+", re.I)
 
 # Words that make a sentence about zooming at all; without one of these a time pair is about something else.
 _ZOOM_WORDS = re.compile(r"zoom|close-?up|پرش|زوم|نزدیک", re.I)
@@ -227,27 +265,43 @@ def _time_claims(text: str, base: Dict[str, Any]) -> List[str]:
     for sentence in re.split(r"(?<=[.!?؛;\n])\s+", text):
         if not _ZOOM_WORDS.search(sentence) or not _CHANGED_WORDS.search(sentence):
             continue
-        for a, b in _TIME_RE.findall(sentence):
-            fa, fb = float(a), float(b)
-            if fb - fa < 0.2 or fb > 60 * 60 * 24:
+        # One clause at a time: "trimmed to 0.1-18.2 s and added four zooms 0.4-3.2 s" talks about a zoom, but the
+        # first span belongs to the trim, and pairing them made an honest answer look like a lie.
+        for clause in _CLAUSE.split(sentence):
+            if not _ZOOM_WORDS.search(clause) or not _CHANGED_WORDS.search(clause):
                 continue
-            if any(abs(za - fa) < 0.05 and abs(zb - fb) < 0.05 for za, zb in had):
-                continue
-            how = "remove_zoom" if _REMOVING_WORDS.search(sentence) else "add_zoom"
-            claim = f"{how}:zoom:{fa:g}-{fb:g}"
-            if claim not in out:
-                out.append(claim)
+            for a, b in _TIME_RE.findall(clause):
+                fa, fb = float(a), float(b)
+                if fb - fa < 0.2 or fb > 60 * 60 * 24:
+                    continue
+                if any(abs(za - fa) < 0.05 and abs(zb - fb) < 0.05 for za, zb in had):
+                    continue
+                how = "remove_zoom" if _REMOVING_WORDS.search(clause) else "add_zoom"
+                claim = f"{how}:zoom:{fa:g}-{fb:g}"
+                if claim not in out:
+                    out.append(claim)
     return out
 
 
-def _honest_reply(reply: str, proof: Dict[str, Any], base: Dict[str, Any], after: Dict[str, Any]) -> str:
-    """The reply, unless it claims changes that did not happen: then a plain account of what really changed."""
+def _honest_reply(reply: str, proof: Dict[str, Any], base: Dict[str, Any], after: Dict[str, Any],
+                  summaries: Optional[List[str]] = None) -> str:
+    """The reply, unless it claims changes that did not happen: then a plain account of what really changed.
+
+    `summaries` are the tools' own one-line accounts of what went in; when they are given, the replacement reads like
+    an editor's note ("What I did: Cinematic look: kept 0.1-18.2 s, 4 zooms.") instead of counting change keys, which
+    is what a person asking for a good edit should get back.
+    """
     if not proof["not_applied"] and not proof["unexpected"]:
         return reply
     if reply and not proof["changed"] and re.search(r"nothing|no changes|did not|didn't|could not|couldn't|cannot|can't", reply, re.I):
         return reply
     if not proof["changed"]:
         return "Nothing was changed in the project."
+    if summaries:
+        done = "What I did: " + "; ".join(x.rstrip(" .") for x in summaries[:3]) + "."
+        if proof["not_applied"]:
+            done += " I left out the part of the description the project does not show."
+        return done
     fresh = [z for z in (after.get("edit") or {}).get("zooms") or []
              if not any(_same_zoom(z, b) for b in (base.get("edit") or {}).get("zooms") or [])]
     parts = []
@@ -264,6 +318,64 @@ def _honest_reply(reply: str, proof: Dict[str, Any], base: Dict[str, Any], after
 
 def _same_zoom(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return abs(float(a.get("start", 0)) - float(b.get("start", 0))) < 1e-6 and abs(float(a.get("end", 0)) - float(b.get("end", 0))) < 1e-6
+
+
+# A clause that says a file was written for the person to watch. Project diffs cannot catch these: a preview is a
+# throwaway file, not a project change. Both sides are named — a writing word and the thing written — so a plain
+# report ("the preview shows the zoom at 2 s", "I made the video faster") is not read as a claim.
+_CLAIMS_FILE = re.compile(
+    r"\bpreview\b[^.]{0,40}\b(rendered|ready|saved|written|created|generated|produced|exported|available|here|below|attached)\b"
+    r"|\b(rendered|created|generated|produced|exported|wrote|saved)\b[^.]{0,30}\b(preview|mp4|video)\b"
+    r"|\b(here|below)\b[^.]{0,20}\bpreview\b"
+    r"|پیش.?نمایش[^.]{0,40}(آماده|ساختم|ساخته|تولید|گرفتم|گرفته|ذخیره|اینجا|ببین|فرستادم|بفرست|آپلود)"
+    r"|(ساختم|تولید کردم|گرفتم|ذخیره کردم)[^.]{0,25}پیش.?نمایش", re.I)
+# The project's own render or subtitle settings ("the preview settings are saved", "تنظیمات پیش‌نمایش"): a setting is
+# not a file, and those sentences are true whatever this turn did.
+_SETTINGS = re.compile(r"\bsettings?\b|تنظیمات|تنظیم", re.I)
+# Words that already say it did not happen, read on the same clause as the claim: such a clause is true and stays.
+# "not ready" is here on purpose ("the preview is not ready yet" is honest), "without" is not ("without sound, ready"
+# still promises a file).
+_SAYS_MISSING = re.compile(r"\b(could not|couldn't|cannot|can't|did not|didn't|does not|doesn't|failed|unable|no preview|"
+                           r"not ready|not rendered|not created|not saved)\b|نتونستم|نشد|نکردم|نمی.?توانم|نداریم", re.I)
+
+
+def _claims_file(clause: str) -> bool:
+    """True when this clause promises a written file and does not also say it failed."""
+    return bool(_CLAIMS_FILE.search(clause)) and not _SAYS_MISSING.search(clause) and not _SETTINGS.search(clause)
+
+
+def _preview_truth(reply: str, rendered: bool) -> str:
+    """Drop the part of a reply that reports a written preview when no preview was written this turn.
+
+    The claim check proves project changes against the project, and a preview leaves no trace there; a small model
+    that planned the whole turn in words happily says "rendered a preview" after calling nothing, and the person then
+    looks for a file that does not exist. Only the claiming clause goes: "added a zoom and rendered a preview" keeps
+    the zoom. A truth clause next to a false one is kept, so "I did not change the zoom, but the preview is ready"
+    becomes "I did not change the zoom." `rendered` is whether this turn really wrote one (`Turn.renders`).
+    """
+    if rendered or not reply:
+        return reply
+    kept: List[str] = []
+    for sentence in re.split(r"(?<=[.!?\n])\s+", str(reply)):
+        clauses = [c.strip() for c in _CLAUSE.split(sentence) if c and c.strip()]
+        if not clauses:
+            continue
+        if len(clauses) == 1:
+            if not _claims_file(clauses[0]):
+                kept.append(sentence)
+            continue
+        left = [c for c in clauses if not _claims_file(c)]
+        if len(left) == len(clauses):
+            kept.append(sentence)          # nothing to drop: the sentence is left exactly as it was written
+            continue
+        # "Watch it" or "ببین" alone points at the file that never appeared: a clause too short to stand on its own
+        # goes with the claim it was attached to.
+        left = [c for c in left if len(c.split()) >= 3]
+        if left:
+            said = ", ".join(c.rstrip(" .") for c in left)
+            kept.append(said[0].upper() + said[1:] + ".")
+    text = " ".join(s.strip() for s in kept if s.strip()).strip()
+    return text or "I did not render a preview this time."
 
 
 def _num(x: Any) -> str:

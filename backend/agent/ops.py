@@ -375,6 +375,36 @@ def set_output(p: Dict[str, Any], *, resolution: Any = None, fps: Any = None, qu
     return p, "Render settings: " + ", ".join(c.replace("output.", "").replace("=", " ") for c in changed) + ".", changed
 
 
+def set_look(p: Dict[str, Any], *, look: Any = None, strength: Any = None) -> Result:
+    """Give the whole picture one grade: a named studio look ("cinematic", "punch", "warm"), and how strong.
+
+    `look` is one of `effects.LOOKS`' ids, or "none" to take the grade off. `strength` is 0.1-1: 1 is the look as the
+    studio draws it, lower blends it back towards the original, so a small number warms the picture without the
+    postcard. The grade covers every clip, which is what makes a finished video read as one piece.
+    """
+    p = copy.deepcopy(p)
+    e = _edit(p)
+    from effects import LOOKS as _LOOKS
+    changed: List[str] = []
+    if look not in (None, ""):
+        name = str(look).strip().lower()
+        if name not in _LOOKS:
+            raise OpError(f"There is no look called '{look}'. Some are: " + ", ".join(k for k in _LOOKS if k != "none")[:200])
+        e["look"] = name
+        changed.append(f"look={name}")
+    if strength not in (None, ""):
+        n = _num(strength, "look strength")
+        if not 0.05 <= n <= 1.0:
+            raise OpError("Look strength must be 0.05-1")
+        e["lookStrength"] = round(n, 2)
+        changed.append(f"look_strength={round(n, 2)}")
+    if not changed:
+        raise OpError("Nothing to change; give a look or a strength")
+    said = "Colour: " + ", ".join(("no grade" if c == "look=none" else c.replace("look_strength=", "at ").replace("look=", ""))
+                                 for c in changed) + "."
+    return p, said, changed
+
+
 def _music_index(p: Dict[str, Any], track_id: Any = None) -> Optional[int]:
     tracks = p.get("tracks") or []
     if track_id:
@@ -734,5 +764,5 @@ OPS: Dict[str, Callable[..., Result]] = {
     "add_zoom": add_zoom, "remove_zoom": remove_zoom, "scale_zooms": scale_zooms, "set_trim": set_trim,
     "set_output": set_output, "add_overlay": add_overlay, "move_overlay": move_overlay, "remove_overlay": remove_overlay,
     "add_text": add_text, "update_caption": update_caption, "set_caption_style": set_caption_style,
-    "set_music": set_music, "mute_music": mute_music, "set_volume": set_volume,
+    "set_music": set_music, "mute_music": mute_music, "set_volume": set_volume, "set_look": set_look,
 }

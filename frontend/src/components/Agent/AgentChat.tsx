@@ -154,8 +154,8 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
 
   const ready = Boolean(health?.route.ok && health?.probe.ok)
 
-  const send = async () => {
-    const message = text.trim()
+  const send = async (spoken?: string) => {
+    const message = (spoken ?? text).trim()
     if (!message || state.busy) return
     if (!project) return void toast.info('Open a video first, so the agent has something to edit.')
     if (!ready) return void toast.info('The assistant has no model yet: register it above.')
@@ -228,11 +228,11 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
           <div className="rounded-lg border border-ink-800 bg-ink-900/50 p-3 text-[11px] text-ink-400 leading-relaxed">
             <div className="text-ink-200 font-medium mb-1">Say what to change, in your own words.</div>
             <ul className="space-y-1">
+              <li>“edit this video with great visuals”</li>
               <li>“zoom in where he shows the benchmark”</li>
-              <li>“cut the slow intro and keep the demo”</li>
               <li>“take the music down under the screen recording”</li>
             </ul>
-            <div className="mt-2 text-ink-500">The reply is checked against the project before it is shown: a change it claims but the project does not show is marked.</div>
+            <div className="mt-2 text-ink-500">Ask for the whole video and it plans the pass, changes it, and shows every step. The reply is checked against the project before it is shown: a change it claims but the project does not show is marked.</div>
           </div>
         )}
         {state.lines.map((line, k) => (
@@ -248,6 +248,22 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
         )}
         <div ref={endRef} />
       </div>
+
+      {project && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5" data-testid="agent-passes">
+          <span className="text-[10px] uppercase tracking-wide text-ink-500">Whole video</span>
+          {[
+            { label: 'Clean pass', ask: 'give this video the clean look' },
+            { label: 'Punchy pass', ask: 'give this video the punchy look' },
+            { label: 'Cinematic pass', ask: 'give this video the cinematic look, great visuals' },
+          ].map(({ label, ask }) => (
+            <button key={label} type="button" disabled={state.busy || !ready} onClick={() => void send(ask)}
+              className="rounded-md border border-ink-700 px-2 py-0.5 text-[11px] text-ink-300 hover:text-white hover:border-ink-500 disabled:opacity-40">
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mt-2.5">
         <label htmlFor="agent-message" className="sr-only">Message for the assistant</label>

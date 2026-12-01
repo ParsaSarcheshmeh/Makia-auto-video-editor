@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from . import digest as digest_mod
-from . import ops, phrasebook
+from . import looks, ops, phrasebook
 
 RULES = """You are the editing agent inside a video studio. You edit the project that is open right now.
 
@@ -27,15 +27,23 @@ How you work:
 - To make a change land, check it is allowed by the tool's description (for example, zooms may not overlap).
 - Keep replies short and concrete: what you changed, with its times. Answer in the same language the user wrote in.
 - If the user only asks a question, answer it and do not change anything.
+- When the request is the whole video and names no concrete change ("edit this video with great visuals", "I want a
+  very good edited video", "make it look great"), do the full pass: call plan_edit once to see the concrete steps,
+  then apply_look once with the look that fits the video and the words (clean if nothing points elsewhere), then say
+  what changed. Do not ask which look first unless two very different moods are equally likely.
+- A concrete request ("zoom from 4 to 6", "drop the music") is not a whole-video pass: use the single tool for it.
 """
 
 PRINCIPLE_LINES = "\n".join(f"- {v['label']}: {v['hint']}" for v in phrasebook.PRINCIPLES.values())
+
+LOOK_LINES = "\n".join(f"- {v['label'].lower()}: {v['hint']}" for v in looks.LOOKS.values())
 
 
 def build(project: Dict[str, Any], *, duration: float = 0.0, memory_text: str = "", with_frame: bool = False,
           notes: Optional[List[str]] = None) -> str:
     """The system prompt for one request."""
     parts = [RULES,
+             "Whole-video looks (plan_edit shows the steps, apply_look runs them):\n" + LOOK_LINES,
              "Named editing principles you can apply with apply_principle:\n" + PRINCIPLE_LINES,
              "The project now:\n" + digest_mod.build(project, duration=duration)]
     if memory_text:
