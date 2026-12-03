@@ -107,6 +107,47 @@ public final class StudioApiTest {
             assert q.getDouble("duration_seconds") == 3.0 && q.getDouble("trim_end") == 2.3;
             json(x, "{\"reply\":\"Try a shorter version.\",\"action\":{\"type\":\"edit\",\"trim_start\":0.5,\"trim_end\":1.75,\"speed\":1,\"rotate\":0,\"mute\":false}}");
         });
+        h.createContext("/api/mobile/v1/auto", x -> {
+            if (!auth(x)) return;
+            String route = x.getRequestURI().getPath().substring("/api/mobile/v1/auto/".length());
+            String job = "aabbccddeeff00112233445566778899";
+            if ("options".equals(route)) {
+                assert "GET".equals(x.getRequestMethod());
+                json(x, "{\"schema\":1,\"controls\":[]}"); return;
+            }
+            if ("prepare".equals(route)) {
+                assert "POST".equals(x.getRequestMethod());
+                JSONObject body = new JSONObject(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                assert HANDLE.equals(body.getString("video_path"));
+                assert body.getJSONObject("options").getBoolean("captions");
+                json(x, autoStatus(job, "prepared", false, false)); return;
+            }
+            assert route.startsWith(job);
+            String suffix = route.substring(job.length());
+            if ("/review".equals(suffix)) {
+                assert "GET".equals(x.getRequestMethod());
+                json(x, "{\"job_id\":\"" + job + "\",\"captions\":[{\"text\":\"Fixture words\",\"start\":0.0,\"end\":1.0}],\"preview_asset\":\"preview\"}");
+                return;
+            }
+            if ("/assets/preview".equals(suffix) || "/assets/output".equals(suffix)) {
+                assert "GET".equals(x.getRequestMethod());
+                x.getResponseHeaders().set("Content-Type", "video/mp4");
+                x.sendResponseHeaders(200, VIDEO.length);
+                try (var out = x.getResponseBody()) { out.write(VIDEO); }
+                return;
+            }
+            if (suffix.isEmpty()) {
+                if ("DELETE".equals(x.getRequestMethod())) { x.sendResponseHeaders(204, -1); x.close(); return; }
+                assert "GET".equals(x.getRequestMethod());
+                json(x, autoStatus(job, "review_ready", true, true)); return;
+            }
+            assert "POST".equals(x.getRequestMethod());
+            assert "{}".equals(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            if ("/start".equals(suffix) || "/retry".equals(suffix)) json(x, autoStatus(job, "queued", false, false));
+            else if ("/cancel".equals(suffix)) json(x, autoStatus(job, "cancelled", false, false));
+            else if ("/export".equals(suffix)) json(x, autoStatus(job, "completed", true, false));
+            else throw new AssertionError("Unknown action");
+        });
         h.start();
         try {
             Endpoint endpoint = new Endpoint("https://localhost:" + h.getAddress().getPort());
@@ -141,10 +182,31 @@ public final class StudioApiTest {
             rejected(() -> api.download(handle, new ByteArrayOutputStream(), 7, 20, null), "does not match");
             rejected(() -> api.task("redirect"), "Redirect blocked");
             assert redirectTarget.get() == 0;
+            StudioApi.AutoJob prepare = api.prepareAuto(handle, new JSONObject().put("captions", true));
+            assert prepare.status().equals("prepared") && !prepare.canExport();
+            assert api.autoOptions().getInt("schema") == 1;
+            assert api.autoAction(prepare.id(), "start").processing();
+            assert api.autoAction(prepare.id(), "cancel").status().equals("cancelled");
+            assert api.autoAction(prepare.id(), "retry").processing();
+            assert api.autoState(prepare.id()).canReview();
+            assert api.autoReview(prepare.id()).getJSONArray("captions").length() == 1;
+            rejected(() -> api.autoAsset(prepare.id(), "../output", new ByteArrayOutputStream(), -1, 10, null), "Invalid Studio");
+            ByteArrayOutputStream preview = new ByteArrayOutputStream();
+            assert api.autoAsset(prepare.id(), "preview", preview, -1, 10, null) == 8;
+            assert Arrays.equals(VIDEO, preview.toByteArray());
+            assert api.autoAction(prepare.id(), "export").output().equals("output");
+            assert api.autoAsset(prepare.id(), "output", new ByteArrayOutputStream(), -1, 10, null) == 8;
+            rejected(() -> api.autoState("../other"), "invalid Auto Edit reference");
+            api.discardAuto(prepare.id());
             api.cancel();
             rejected(api::health, "Operation stopped");
             System.out.println("HTTPS pairing, edit JSON, upload, job, download limits, and redirect protections passed");
         } finally { h.stop(0); }
+    }
+
+    private static String autoStatus(String id, String status, boolean review, boolean export) {
+        return "{\"job_id\":\"" + id + "\",\"status\":\"" + status + "\",\"progress\":10,\"can_review\":" + review +
+                ",\"can_export\":" + export + ("completed".equals(status) ? ",\"output_asset\":\"output\"" : "") + "}";
     }
 
     private static boolean auth(com.sun.net.httpserver.HttpExchange x) throws IOException {

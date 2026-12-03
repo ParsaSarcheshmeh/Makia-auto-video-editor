@@ -37,6 +37,9 @@ use tower_http::services::ServeFile;
 use crate::remote_compression::CompressionPreset;
 use crate::remote_control::{ChatRequest, Control};
 
+#[path = "remote_auto.rs"]
+mod auto;
+
 const MAX_UPLOAD: u64 = 1024 * 1024 * 1024;
 const MAX_OUTPUT: u64 = 1024 * 1024 * 1024;
 const WORKSPACE_QUOTA: u64 = 8 * 1024 * 1024 * 1024;
@@ -64,6 +67,7 @@ pub(crate) struct Settings {
     control: bool,
     /// `VIDEOSTUDIO_REMOTE_MODEL_INSTALL`: lets the phone ask the host to download the pinned assistant model.
     model_install: bool,
+    auto_edit: bool,
 }
 
 impl Settings {
@@ -111,6 +115,10 @@ impl Settings {
         );
         let control = std::env::var("VIDEOSTUDIO_REMOTE_CONTROL").is_ok_and(|v| v == "1");
         let model_install = std::env::var("VIDEOSTUDIO_REMOTE_MODEL_INSTALL").is_ok_and(|v| v == "1");
+        let auto_edit = std::env::var("VIDEOSTUDIO_REMOTE_AUTO_EDIT").is_ok_and(|v| v == "1");
+        if auto_edit && !control {
+            return Err(invalid("Auto Edit requires VIDEOSTUDIO_REMOTE_CONTROL=1"));
+        }
         if model_install && !control {
             return Err(invalid("model installation requires VIDEOSTUDIO_REMOTE_CONTROL=1"));
         }
@@ -121,6 +129,7 @@ impl Settings {
             full_ui,
             control,
             model_install,
+            auto_edit,
         }))
     }
 }
@@ -189,6 +198,7 @@ impl Sessions {
 struct Remote {
     token: String,
     control: Option<Control>,
+    auto: Option<auto::Auto>,
     uploads: PathBuf,
     outputs: PathBuf,
     ffmpeg: PathBuf,
@@ -230,6 +240,9 @@ impl Remote {
                     used = used.saturating_add(meta.len());
                 }
             }
+        }
+        if let Some(auto) = &self.auto {
+            used = used.saturating_add(auto.disk_usage().map_err(|_| storage_error())?);
         }
         let pending = already.saturating_add(bytes);
         if used.saturating_add(pending) > WORKSPACE_QUOTA {
@@ -281,7 +294,7 @@ fn private_dir(parent: &Path, name: &str) -> io::Result<PathBuf> {
 /// purpose: the native app sends `/api/edit/export` a single cut, while the studio's route of the same name takes a
 /// whole project. With full UI on, a dispatcher decides which one a request reaches by how it authenticated.
 fn native_router(shared: Arc<Remote>, with_session: bool) -> Router {
-    let mut routes = Router::new()
+    let mut routes = auto::routes(Router::new())
         .route("/api/health", get(health))
         .route("/api/mobile/v1/models", get(models))
         .route("/api/mobile/v1/models/{id}/install", post(install_model))
@@ -309,10 +322,12 @@ pub(crate) fn router(
     studio: Option<Router>,
 ) -> io::Result<Router> {
     let base = private_dir(&cfg.root.canonicalize()?, "remote-edit")?;
+    let auto = if settings.auto_edit { Some(auto::Auto::new(private_dir(&base, "auto")?, worker.clone())) } else { None };
     let control = settings.control.then(|| Control::new(cfg.clone(), worker, settings.model_install));
     let shared = Arc::new(Remote {
         token: settings.token,
         control,
+        auto,
         uploads: private_dir(&base, "uploads")?,
         outputs: private_dir(&base, "outputs")?,
         ffmpeg,
@@ -458,6 +473,14 @@ async fn health(State(st): State<Shared>) -> Json<Value> {
         let (ready, detail) = control.readiness().await;
         result["assistant_ready"] = json!(ready);
         result["assistant_detail"] = json!(detail);
+        if let Some(auto) = &st.auto {
+            if let Some(caps) = result["capabilities"].as_array_mut() { caps.push(json!("auto_edit")); }
+            let sandbox = ready && auto.available().await;
+            result["auto_edit_ready"] = json!(ready && sandbox);
+            result["auto_edit_detail"] = json!(if !ready { detail } else if !sandbox {
+                "The host needs an available isolated Auto Edit worker."
+            } else { "The isolated Auto Edit worker is available; individual options may require additional local models." });
+        }
     }
     Json(result)
 }
@@ -848,6 +871,7 @@ mod tests {
             full_ui,
             control: false,
             model_install: false,
+            auto_edit: false,
         };
         let cfg = crate::config::Config::at(dir.path().to_path_buf(), settings.listen, None);
         // No helper process: the control room is off here, so nothing in these tests reaches the worker.

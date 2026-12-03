@@ -1459,6 +1459,21 @@ def _internal_ok(request: Request) -> bool:
     return bool(_FRONT_KEY) and host in ("127.0.0.1", "::1") and hmac.compare_digest(key.encode(), _FRONT_KEY.encode())
 
 
+@app.post("/internal/mobile/auto/{action}")
+def internal_mobile_auto_edit(action: str, request: Request, body: Dict[str, Any]):
+    if not _internal_ok(request):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    from auto import mobile_adapter
+
+    try:
+        return mobile_adapter.dispatch(action, body)
+    except mobile_adapter.Problem as error:
+        raise HTTPException(status_code=error.status, detail=error.detail) from None
+    except Exception:
+        # Model, media and filesystem diagnostics never cross the bridge.
+        raise HTTPException(status_code=500, detail="Mobile Auto Edit could not complete the request") from None
+
+
 @app.post("/internal/mobile/assistant-ready")
 def internal_mobile_assistant_ready(request: Request, body: Dict[str, Any]):
     if not _internal_ok(request):

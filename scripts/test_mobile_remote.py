@@ -23,7 +23,7 @@ def choose_port():
         return sock.getsockname()[1]
 
 
-def run(binary, work, *, control_test=None):
+def run(binary, work, *, control_test=None, auto_edit=False):
     root = work / "studio"
     (root / "backend").mkdir(parents=True)
     (root / "backend" / "worker.py").touch()
@@ -42,6 +42,7 @@ def run(binary, work, *, control_test=None):
         "VIDEOSTUDIO_REMOTE_TOKEN_FILE": str(key),
         "VIDEOSTUDIO_REMOTE_CONTROL": "1" if control_test else "0",
         "VIDEOSTUDIO_REMOTE_MODEL_INSTALL": "0",
+        "VIDEOSTUDIO_REMOTE_AUTO_EDIT": "1" if auto_edit else "0",
     }
 
     class Proxy(http.server.BaseHTTPRequestHandler):
@@ -74,7 +75,7 @@ def run(binary, work, *, control_test=None):
             finally:
                 upstream.close()
 
-        do_GET = do_POST = do_HEAD = forward
+        do_GET = do_POST = do_HEAD = do_DELETE = forward
 
     pem, cert = work / "key.pem", work / "cert.pem"
     subprocess.run(
