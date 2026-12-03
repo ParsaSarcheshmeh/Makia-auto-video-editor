@@ -42,3 +42,28 @@ export function applyLook(look: Look): void {
     /* storage blocked: the look lasts until the page is closed */
   }
 }
+
+/** Desktop surface preference, independent of the colour accent. CSS follows OS changes live. */
+export type Appearance = 'system' | 'light' | 'dark'
+export const APPEARANCE_KEY = 'vse:appearance'
+
+export function parseAppearance(value: unknown): Appearance {
+  return value === 'light' || value === 'dark' ? value : 'system'
+}
+
+export function currentAppearance(): Appearance {
+  try {
+    return parseAppearance(localStorage.getItem(APPEARANCE_KEY))
+  } catch {
+    return 'system'
+  }
+}
+
+export function applyAppearance(appearance: Appearance): void {
+  document.documentElement.dataset.appearance = appearance
+  try {
+    localStorage.setItem(APPEARANCE_KEY, appearance)
+  } catch {
+    /* The setting still applies for this session. */
+  }
+}

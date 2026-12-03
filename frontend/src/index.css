@@ -571,3 +571,213 @@ input[type='number'] {
 @media (prefers-reduced-motion: reduce) {
   .panel-in { animation: none; }
 }
+
+/* Desktop workspace: a warm paper option for the controls, never for the media itself.
+   Accent and surface preferences are independent. CSS follows system changes without a JS listener. */
+@media (min-width: 768px) {
+  :root {
+    --studio-backdrop: #101113;
+    --studio-highlight: rgb(255 255 255 / 0.09);
+    --studio-glass-top: #fff;
+    --studio-glass-bottom: #a6aab3;
+    --studio-glass-border: #292a33;
+    --studio-glass-shadow: rgb(7 10 22 / 0.65);
+    --studio-spring: cubic-bezier(0.2, 1.35, 0.5, 1);
+    --studio-light-accent: #ac174f;
+  }
+  :root[data-theme='aurora'] { --studio-light-accent: #066c75; }
+  :root[data-theme='orchid'] { --studio-light-accent: #6e40b2; }
+  :root[data-theme='moss'] { --studio-light-accent: #487114; }
+  :root[data-theme='graphite'] { --studio-light-accent: #56525d; }
+
+}
+@custom-variant studio-light {
+  @media (min-width: 768px) {
+    &[data-appearance='light'] { @slot; }
+    @media (prefers-color-scheme: light) {
+      &:not([data-appearance='dark']) { @slot; }
+    }
+  }
+}
+:root {
+  @variant studio-light {
+    color-scheme: light;
+    --color-ink-50: #251f26;
+    --color-ink-100: #322932;
+    --color-ink-200: #463c45;
+    --color-ink-300: #574b55;
+    --color-ink-400: #665a65;
+    --color-ink-500: #706571;
+    --color-ink-600: #797079;
+    --color-ink-700: #c7bfc8;
+    --color-ink-750: #d6ced6;
+    --color-ink-800: #e8e1e7;
+    --color-ink-850: #eee9ee;
+    --color-ink-900: #f7f3f6;
+    --color-ink-925: #fcf9fa;
+    --color-ink-950: #f6f3f0;
+
+    /* Dark text tints and a genuinely light accent surface. 600 still takes white label text. */
+    --color-signal-50: #311e2a;
+    --color-signal-100: color-mix(in oklab, var(--studio-light-accent) 65%, #2b1c27);
+    --color-signal-200: color-mix(in oklab, var(--studio-light-accent) 86%, #2b1c27);
+    --color-signal-300: var(--studio-light-accent);
+    --color-signal-400: var(--studio-light-accent);
+    --color-signal-500: var(--studio-light-accent);
+    --color-signal-600: var(--studio-light-accent);
+    --color-signal-700: color-mix(in oklab, var(--studio-light-accent) 80%, #2b1c27);
+    --color-signal-800: color-mix(in oklab, var(--studio-light-accent) 24%, #fff);
+    --color-signal-900: color-mix(in oklab, var(--studio-light-accent) 15%, #fff);
+    --color-signal-950: color-mix(in oklab, var(--studio-light-accent) 8%, #fff);
+    --color-emerald-200: #185941;
+    --color-emerald-300: #136348;
+    --color-emerald-400: #167756;
+    --color-amber-200: #75521c;
+    --color-amber-300: #815018;
+    --color-amber-400: #905112;
+    --color-rose-200: #883341;
+    --color-rose-300: #953c43;
+    --color-rose-400: #a43940;
+    --accent-hover: var(--color-signal-700);
+    --studio-backdrop: #f6f3f0;
+    --studio-highlight: rgb(255 255 255 / 0.75);
+    --studio-glass-top: #fff;
+    --studio-glass-bottom: #e0d3df;
+    --studio-glass-border: #796976;
+    --studio-glass-shadow: rgb(63 35 55 / 0.32);
+    --page-gradient: linear-gradient(150deg, #fbf8fa, var(--studio-backdrop) 53%, #ede7ed);
+  }
+}
+
+@media (min-width: 768px) {
+  .desktop-studio .chrome-bar {
+    background: linear-gradient(180deg, var(--color-ink-925), var(--studio-backdrop));
+    box-shadow: inset 0 1px 0 var(--studio-highlight);
+  }
+  .desktop-look-popover {
+    transform-origin: top right;
+    background: linear-gradient(160deg, var(--color-ink-850), var(--color-ink-925) 62%);
+    box-shadow: inset 0 1px 0 var(--studio-highlight), 0 14px 32px -12px var(--studio-glass-shadow);
+  }
+  .desktop-appearance-options { margin: 0 0 0.5rem; padding: 0 0.25rem 0.5rem; border-bottom: 1px solid var(--hairline); }
+  .desktop-appearance-segments {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.2rem;
+    padding: 0.2rem;
+    border: 1px solid var(--hairline);
+    border-radius: 0.65rem;
+    background: var(--color-ink-950);
+  }
+  .desktop-appearance-segments label { min-width: 0; cursor: pointer; }
+  .desktop-appearance-segments span {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.28rem;
+    min-height: 1.8rem;
+    border-radius: 0.42rem;
+    color: var(--color-ink-300);
+    font-size: 0.7rem;
+    font-weight: 650;
+    transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 170ms var(--studio-spring);
+  }
+  .desktop-appearance-segments label:hover span { color: var(--color-ink-50); }
+  .desktop-appearance-segments input:checked + span {
+    color: var(--color-signal-300);
+    background: var(--color-ink-800);
+    box-shadow: inset 0 1px 0 var(--studio-highlight), 0 1px 3px var(--studio-glass-shadow);
+  }
+  .desktop-appearance-segments input:focus-visible + span { outline: 2px solid var(--color-signal-300); outline-offset: 1px; }
+  .desktop-appearance-segments label:active span { transform: scale(0.96); }
+
+  .desktop-studio .tab-on { animation: studio-tab-arrive 200ms var(--ease-out); }
+  .desktop-studio .tab-on svg { animation: studio-tool-arrive 230ms var(--studio-spring); }
+  .desktop-studio .timeline-tool[aria-pressed='true'] svg { animation: studio-tool-arrive 210ms var(--studio-spring); }
+  .desktop-studio .panel-in { animation: studio-panel-arrive 230ms var(--ease-out) both; }
+  @keyframes studio-tab-arrive {
+    from { box-shadow: inset 0 0 0 var(--color-signal-600); }
+    to { box-shadow: inset 0 -2px 0 var(--color-signal-600); }
+  }
+  @keyframes studio-tool-arrive {
+    from { transform: scale(0.86); opacity: 0.72; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes studio-panel-arrive {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* Two native range controls, not imitation sliders: pointer capture, keyboard, and AT stay native.
+     Decorative position lives in a CSS variable so following playback does not start transitions. */
+  .desktop-studio input.studio-glass-range {
+    --track-progress: 0%;
+    --track-fill: var(--color-signal-500);
+    height: 26px;
+    margin-block: 0;
+    background: transparent;
+    cursor: grab;
+  }
+  .desktop-studio input.timeline-zoom { width: clamp(4.5rem, 7vw, 7rem); min-width: 4.5rem; }
+  .desktop-studio input.studio-glass-range:active { cursor: grabbing; }
+  .desktop-studio input.studio-glass-range:disabled { opacity: 0.46; cursor: not-allowed; }
+  .desktop-studio input.studio-glass-range::-webkit-slider-runnable-track {
+    height: 6px;
+    background: linear-gradient(to right, var(--track-fill) var(--track-progress), var(--color-ink-700) var(--track-progress));
+    box-shadow: inset 0 1px 0 var(--studio-glass-shadow), 0 1px 0 var(--studio-highlight);
+  }
+  .desktop-studio input.studio-glass-range::-moz-range-track {
+    height: 6px;
+    background: linear-gradient(to right, var(--track-fill) var(--track-progress), var(--color-ink-700) var(--track-progress));
+    box-shadow: inset 0 1px 0 var(--studio-glass-shadow), 0 1px 0 var(--studio-highlight);
+  }
+  .desktop-studio input.studio-glass-range::-webkit-slider-thumb {
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    margin-top: -6px;
+    border-radius: 50%;
+    border: 1px solid var(--studio-glass-border);
+    background: radial-gradient(circle at 40% 26%, var(--studio-glass-top) 10%, var(--studio-glass-bottom) 85%);
+    box-shadow: inset 0 1px 0 var(--studio-highlight), 0 2px 5px var(--studio-glass-shadow);
+    transition: transform 180ms var(--studio-spring), box-shadow 140ms var(--ease-out);
+  }
+  .desktop-studio input.studio-glass-range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid var(--studio-glass-border);
+    background: radial-gradient(circle at 40% 26%, var(--studio-glass-top) 10%, var(--studio-glass-bottom) 85%);
+    box-shadow: inset 0 1px 0 var(--studio-highlight), 0 2px 5px var(--studio-glass-shadow);
+    transition: transform 180ms var(--studio-spring), box-shadow 140ms var(--ease-out);
+  }
+  .desktop-studio input.studio-glass-range:is(:hover, :focus-visible):not(:disabled)::-webkit-slider-thumb {
+    box-shadow: inset 0 1px 0 var(--studio-highlight), 0 2px 5px var(--studio-glass-shadow), 0 0 0 4px var(--accent-glow);
+  }
+  .desktop-studio input.studio-glass-range:is(:hover, :focus-visible):not(:disabled)::-moz-range-thumb {
+    box-shadow: inset 0 1px 0 var(--studio-highlight), 0 2px 5px var(--studio-glass-shadow), 0 0 0 4px var(--accent-glow);
+  }
+  .desktop-studio input.studio-glass-range:active:not(:disabled)::-webkit-slider-thumb { transform: scale(0.9); }
+  .desktop-studio input.studio-glass-range:active:not(:disabled)::-moz-range-thumb { transform: scale(0.9); }
+  .desktop-studio .studio-timeline .playhead .playhead {
+    background: linear-gradient(180deg, var(--studio-glass-top), var(--color-signal-500));
+    box-shadow: 0 1px 4px var(--studio-glass-shadow);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .desktop-studio .tab-on, .desktop-studio .tab-on svg,
+    .desktop-studio .timeline-tool[aria-pressed='true'] svg, .desktop-studio .panel-in { animation: none; }
+    .desktop-appearance-segments span { transition: none; }
+    .desktop-appearance-segments label:active span { transform: none; }
+    .desktop-studio input.studio-glass-range::-webkit-slider-thumb { transition: none; }
+    .desktop-studio input.studio-glass-range::-moz-range-thumb { transition: none; }
+    .desktop-studio input.studio-glass-range:active:not(:disabled)::-webkit-slider-thumb { transform: none; }
+    .desktop-studio input.studio-glass-range:active:not(:disabled)::-moz-range-thumb { transform: none; }
+  }
+  @media (forced-colors: active) {
+    .desktop-studio input.studio-glass-range { appearance: auto; }
+    .desktop-studio input.studio-glass-range::-webkit-slider-thumb { appearance: auto; }
+    .desktop-appearance-segments input:checked + span { outline: 1px solid SelectedItem; }
+  }
+}

@@ -59,3 +59,10 @@ settings.json
 *-findings.md
 *-ideas.md
 CHANGELOG*
+
+# Private Android signing material never belongs in this repository.
+*.jks
+*.keystore
+*.p12
+keystore.pass
+keystore.properties

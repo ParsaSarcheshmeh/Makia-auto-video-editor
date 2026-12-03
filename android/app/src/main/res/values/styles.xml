@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Makia Auto Video Mobile</string>
+    <string name="studio_header_kicker">MOBILE VIDEO EDITOR</string>
+    <string name="check_pairing">Checking the Studio remote API…</string>
+    <string name="replace_clip">＋  Replace clip</string>
+    <string name="reading_clip">Reading clip…</string>
+    <string name="name_with_detail">%1$s  ·  %2$s</string>
+    <string name="unknown_duration">%1$s  ·  Duration unknown</string>
+    <string name="trim_range">%1$s — %2$s</string>
+    <string name="rotate_angle">Rotate %1$d°</string>
+    <style name="StudioTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#EBFF81</item>
+        <item name="android:windowBackground">#101015</item>
+    </style>
+</resources>

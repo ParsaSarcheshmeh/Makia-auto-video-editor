@@ -4,9 +4,9 @@ import React, { useId } from 'react'
 const COLOR_BARS = ['#e9e4da', '#e8c547', '#3fc5cf', '#4cc577', '#d65bb0', '#ee5545', '#5470f0']
 
 /**
- * The studio's mark: the colour bars a monitor shows before the picture starts, over a one-line timeline with its
+ * Legacy mark kept for the compact web header: the colour bars a monitor shows before the picture starts, over a one-line timeline with its
  * playhead. The frame and the timeline follow the chosen look (the `signal` colour); the bars never change, they are
- * what makes it read as video at a glance. Also drawn into public/favicon.svg, keep the two in step.
+ * what makes it read as video at a glance.
  */
 export const BrandMark: React.FC<{ size?: number; className?: string }> = ({ size = 32, className }) => {
   const id = useId().replace(/:/g, '')
@@ -32,6 +32,11 @@ export const BrandMark: React.FC<{ size?: number; className?: string }> = ({ siz
     </svg>
   )
 }
+
+/** The desktop studio and Linux launcher share the original, fixed-colour application mark. */
+export const DesktopBrandMark: React.FC<{ size?: number; className?: string }> = ({ size = 32, className }) => (
+  <img src="/favicon.svg" width={size} height={size} className={className} alt="MakiaAutoVideo" draggable={false} />
+)
 
 /** "MakiaAutoVideo": the site's wordmark weight, with the middle word in the signal colour. */
 export const Wordmark: React.FC<{ className?: string }> = ({ className = '' }) => (

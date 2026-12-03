@@ -3028,7 +3028,7 @@ export function App() {
   const panel = toolPanel(activeTab)
 
   return (
-    <div className="app-shell flex flex-col h-screen w-screen overflow-hidden text-ink-100 select-none">
+    <div className="app-shell desktop-studio flex flex-col h-screen w-screen overflow-hidden text-ink-100 select-none">
       {hiddenFileInput}
 
       {/* Top Studio Header */}

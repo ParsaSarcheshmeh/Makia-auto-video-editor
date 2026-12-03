@@ -506,7 +506,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       {/* Video Viewport Stage */}
       <div
         ref={containerRef}
-        className="flex-1 flex items-center justify-center p-3 relative overflow-hidden select-none"
+        className="flex-1 flex items-center justify-center p-3 relative isolate overflow-hidden select-none"
       >
         {videoPath ? (
           <div
@@ -885,7 +885,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           </button>
 
           <div className="font-mono text-xs text-ink-300 ml-2 whitespace-nowrap">
-            <span className="text-white font-semibold">{formatTime(currentTime)}</span>
+            <span className="text-ink-50 font-semibold">{formatTime(currentTime)}</span>
             <span className="text-ink-500"> / {formatTime(duration)}</span>
           </div>
         </div>
@@ -899,8 +899,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             step={0.01}
             value={currentTime}
             onChange={handleSeek}
+            aria-label="Playback position"
+            aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
+            dir="ltr"
+            style={{ '--track-progress': `${duration > 0 ? Math.min(100, Math.max(0, currentTime / duration * 100)) : 0}%` } as React.CSSProperties}
             disabled={!videoPath}
-            className="w-full h-1.5 bg-ink-800 rounded-lg appearance-none cursor-pointer accent-signal-500"
+            className="studio-glass-range w-full h-1.5 bg-ink-800 rounded-lg appearance-none cursor-pointer accent-signal-500"
           />
         </div>
 
