@@ -1,0 +1,98 @@
+name: Sign Makia Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact Android release version (for example 0.1.5)
+        required: true
+        type: string
+      version_code:
+        description: Exact Android versionCode (for example 6)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: makia-android-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'ParsaSarcheshmeh/Video-Editor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require green desktop CI on this exact main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          payload=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs" \
+            -f head_sha="$GITHUB_SHA" -f branch=main -f event=push -f status=success -f per_page=10)
+          jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha == $sha and .head_branch == "main" and .event == "push" and .conclusion == "success")' <<< "$payload" >/dev/null ||
+            { echo "Studio checks must pass on this exact main commit before Android signing."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android build tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      - name: Build and check unsigned Android candidate
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: makia-android-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 2
+
+  sign:
+    if: github.repository == 'ParsaSarcheshmeh/Video-Editor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: android-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android signing tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: makia-android-unsigned
+          path: unsigned
+      - name: Sign and verify against the production certificate
+        env:
+          MAKIA_ANDROID_KEYSTORE_B64: ${{ secrets.MAKIA_ANDROID_KEYSTORE_B64 }}
+          MAKIA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MAKIA_ANDROID_KEYSTORE_PASSWORD }}
+          EXPECTED_VERSION: ${{ inputs.version }}
+          EXPECTED_CODE: ${{ inputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir signed
+          name=Makia-Auto-Video-Mobile.apk
+          bash android/tests/sign-production-apk.sh unsigned/app-release-unsigned.apk "signed/$name" "$EXPECTED_VERSION" "$EXPECTED_CODE"
+          (cd signed && sha256sum "$name" > "$name.sha256")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: makia-android-signed-candidate
+          path: signed/
+          if-no-files-found: error
+          retention-days: 2
