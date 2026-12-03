@@ -122,3 +122,32 @@ When a Studio host advertises output presets, **Output quality** offers
 Original size, Balanced (1920-pixel long edge), and Compact (1280-pixel long
 edge). This only affects a deliberately submitted Studio render, and never
 changes the local preview or on-phone trim.
+
+### Studio Auto Edit (Android)
+
+Choose **Auto Edit on Studio** and pair a compatible laptop, VPS, or managed
+Studio host over the existing trusted HTTPS connection. The host must
+advertise Auto Edit and report a ready, isolated worker and model. **On phone**
+is still a separate, offline face-highlight and supported trim/remux workflow;
+it does not run the Studio pipeline.
+
+The Android flow separates clip upload/preparation from starting the job.
+Open **Studio settings** for the controls and prerequisites advertised by that
+host, including advanced grouped choices. A prior host with the basic options
+API may offer a narrower setup. Start explicitly, then watch progress, cancel
+a running job, or retry when the host permits it. Closing the panel stops phone
+polling, not the server job. The app remembers one opaque job ID with its paired
+host address. Pair to the same host again after relaunch; pairing credentials,
+captions, media bytes and transcripts are not stored with the job ID.
+
+Once a job is ready, review the bounded caption sample and the actual MP4
+preview. Compatible hosts can also show actual cuts, overlays, and review flags.
+Source-time timestamps describe the source, not locations in the edited
+preview. There is no mobile multitrack or caption editor in this build. Preview download is capped at 48 MiB and
+cached temporarily on the phone. Explicitly approve export, then choose an
+Android destination to save the final MP4. Uploads are bounded to 512 MiB, ten
+minutes, and up to 4K subject to host validation. No new background job runs
+or clip upload begins just because the panel is opened. Forgetting a job only
+removes the phone checkpoint. If the host advertises safe discard, a separate
+confirmed action removes the job’s generated media, not the source upload or
+any copy already saved on the phone.
