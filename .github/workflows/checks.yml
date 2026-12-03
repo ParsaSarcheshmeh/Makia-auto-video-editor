@@ -44,6 +44,7 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
           ./scripts/make_installer.sh "$version"
           (cd dist && sha256sum VideoStudio-Setup.run > VideoStudio-Setup.run.sha256)
+      - name: Install and exercise local editing
         env:
           HOST: 127.0.0.1
           PORT: '18661'
