@@ -20,6 +20,7 @@ export interface ChatLine {
 export interface ChatState {
   lines: ChatLine[]
   busy: boolean
+  stage?: string
   /**
    * The answers that are in the project right now: turn id → what the project looked like when it went in. The panel
    * compares that print with the live project, so an undo elsewhere in the studio takes the "Applied" mark away by
@@ -63,30 +64,30 @@ export const chatStore = {
   /** Ask the agent for one turn. Resolves when the answer is written, or the request failed or was cancelled. */
   async send(body: Parameters<typeof chatAgent>[0]): Promise<void> {
     if (state.busy) return
-    write({ busy: true, draft: '' })
+    write({ busy: true, draft: '', stage: undefined })
     const cancel = new AbortController()
     controller = cancel
     const message = body.message
     write({ lines: [...state.lines, { role: 'user', text: message }] })
     try {
-      const turn = await chatAgent(body, cancel.signal)
+      const turn = await chatAgent(body, cancel.signal, stage => write({ stage }))
       // The project the question was about, not the answer: that is what the answer is stale against.
       write({ lines: [...state.lines, { role: 'agent', text: turn.reply, turn }],
               askedAbout: { ...state.askedAbout, [turn.id]: projectPrint(body.project) } })
     } catch (err) {
       const aborted = cancel.signal.aborted
-      const why = aborted ? 'Stopped.' : err instanceof Error ? err.message : String(err)
+      const why = aborted ? 'Stopped waiting for the reply.' : err instanceof Error ? err.message : String(err)
       write({
         lines: [...state.lines, { role: 'agent', text: why, failed: !aborted }],
         draft: aborted ? state.draft : message,       // give the words back so they can be sent again
       })
     } finally {
       controller = null
-      write({ busy: false })
+      write({ busy: false, stage: undefined })
     }
   },
 
-  /** Stop the request in flight. The model's own work is cancelled; nothing is applied. */
+  /** Stop waiting for the reply. A running engine may still finish its work. */
   cancel() {
     controller?.abort()
   },

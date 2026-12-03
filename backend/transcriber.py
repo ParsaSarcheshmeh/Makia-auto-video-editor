@@ -11,6 +11,7 @@ Features:
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import threading
@@ -99,6 +100,24 @@ def align_words_to_sound(words: List["WordData"], wav_path: Path) -> List["WordD
         return [WordData(**{**asdict(w), "start": by_id[w.id]["start"], "end": by_id[w.id]["end"]}) if w.id in by_id else w for w in words]
     except Exception:
         return words
+
+
+def audio_cache_path(video_path: str | Path, cache_dir: str | Path) -> Path:
+    """The wav cache for one exact source file.
+
+    The old name was just `<stem>_audio.wav`, so two different videos called `clip.mp4` in different folders shared
+    one wav: transcribing the second silently used the first one's words. The key includes the resolved path, size
+    and modification time, so a different file - or a changed one - gets a different wav. Size and mtime are also
+    what `cached_audio_is_valid` checks, so the filename and the freshness test agree.
+    """
+    video = Path(video_path).resolve()
+    try:
+        stat = video.stat()
+        key = f"{video}|{stat.st_size}|{stat.st_mtime_ns}"
+    except OSError:
+        key = str(video)
+    digest = hashlib.sha256(key.encode("utf-8", "surrogatepass")).hexdigest()[:12]
+    return Path(cache_dir).resolve() / f"{video.stem}_{digest}_audio.wav"
 
 
 def extract_audio_wav(video_path: str | Path, output_wav: str | Path, sample_rate: int = 16000) -> Path:
@@ -395,7 +414,7 @@ class VideoTranscriber:
         cache_dir = Path(cache_dir).resolve()
         cache_dir.mkdir(parents=True, exist_ok=True)
 
-        wav_path = cache_dir / f"{video_path.stem}_audio.wav"
+        wav_path = audio_cache_path(video_path, cache_dir)
         reused_audio = cached_audio_is_valid(wav_path, video_path)
 
         if progress_callback:

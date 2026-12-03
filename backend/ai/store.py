@@ -82,11 +82,15 @@ def _load() -> Dict[str, Any]:
     except Exception:
         return _empty()
     base = _empty()
-    base["providers"] = [p for p in data.get("providers", []) if isinstance(p, dict) and p.get("id")]
-    for task in TASKS:
-        route = data.get("routes", {}).get(task)
-        if isinstance(route, dict):
-            base["routes"][task].update({k: str(route.get(k, "") or "") for k in base["routes"][task]})
+    providers = data.get("providers")
+    if isinstance(providers, list):
+        base["providers"] = [p for p in providers if isinstance(p, dict) and p.get("id")]
+    routes = data.get("routes")
+    if isinstance(routes, dict):
+        for task in TASKS:
+            route = routes.get(task)
+            if isinstance(route, dict):
+                base["routes"][task].update({k: str(route.get(k, "") or "") for k in base["routes"][task]})
     prefs = data.get("prefs")
     if isinstance(prefs, dict):
         base["prefs"].update(prefs)

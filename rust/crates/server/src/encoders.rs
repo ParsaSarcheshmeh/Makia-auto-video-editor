@@ -119,3 +119,13 @@ mod tests {
         assert_eq!(pick(&without, "libvpx-vp9", "libx264"), "libx264");
     }
 }
+
+/// Whether an export's error text says the graphics card refused the encoder, so a software retry can work
+/// (a port of `backend/hwenc.gpu_failed`). The startup probe can pass while a loaded model leaves no room for a
+/// full render.
+pub fn gpu_failed(text: &str) -> bool {
+    let low = text.to_lowercase();
+    ["cuda", "nvenc", "no capable devices", "cannot load libcuda", "out of memory"]
+        .iter()
+        .any(|hint| low.contains(hint))
+}

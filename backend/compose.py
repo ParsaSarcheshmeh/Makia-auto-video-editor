@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import masks
+import hwenc
 from effects import BLEND_TRANSITIONS, adjust_filters, cut_transition_filters, look_filters
 from editor import SAMPLE_RATE, _atempo_chain, _basic_look_filters, _clamp, _even, opening, picture_lead, probe_media
 from enhancer import PROGRESS_RE, _available_encoders, _time_to_seconds
@@ -55,7 +56,9 @@ BLEND_MODES = {
 # The colour that changes nothing under each mode, so the part of the frame the clip does not cover is left alone.
 NEUTRAL = {"multiply": "white", "darken": "white", "burn": "white", "overlay": "0x808080", "softlight": "0x808080", "hardlight": "0x808080"}
 
-ANIMATED = ("x", "y", "scale", "rotation", "opacity")
+TILT_AXES = ("tiltX", "tiltY")
+TILT_LIMIT = 45
+ANIMATED = ("x", "y", "scale", "rotation", "opacity", *TILT_AXES)
 
 
 # ───────────────────────── lengths, speed ramps, keyframes ─────────────────────────
@@ -177,6 +180,7 @@ def is_still(c: Dict[str, Any]) -> bool:
     return (
         abs(float(t.get("scale", 1)) - 1) < 1e-6 and abs(float(t.get("rotation", 0))) < 1e-6 and abs(float(t.get("opacity", 1)) - 1) < 1e-6
         and abs(float(t.get("x", 50)) - 50) < 1e-6 and abs(float(t.get("y", 50)) - 50) < 1e-6 and not c.get("mask") and not is_animated(c)
+        and not any(t.get(axis, 0) for axis in TILT_AXES)
     )
 
 
@@ -289,12 +293,37 @@ def _pieces(c: Dict[str, Any], head: float, tail: float, duration: float) -> Tup
     return pieces, max(0.0, short_head), max(0.0, short_tail)
 
 
+def _perspective_filters(c: Dict[str, Any], fps: float, head: float) -> List[str]:
+    """Project a clip around its centre, keeping transparent pixels outside the projected quad."""
+    transform = c.get("transform") or {}
+    points = [key_points(c, axis) for axis in TILT_AXES]
+    bases = [_clamp(transform.get(axis, 0), -TILT_LIMIT, TILT_LIMIT) for axis in TILT_AXES]
+    if not any(points) and not any(bases):
+        return []
+    # FFmpeg counts input frames from one. The transition's lead-in precedes clip-local time zero.
+    clock = f"((in-1)/{fps:.8f}-{head:.8f})"
+    ax, ay = [f"({kf_expr([(t, _clamp(v, -TILT_LIMIT, TILT_LIMIT), ease) for t, v, ease in keys], base, clock)})*PI/180"
+              for keys, base in zip(points, bases)]
+    distance = "(2*max(W-4,H-4))"
+    corners = []
+    for n, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+        x, y = f"({sx}*W/2)", f"({sy}*H/2)"
+        depth = f"(-{x}*sin({ay})+{y}*sin({ax})*cos({ay}))"
+        zoom = f"({distance}/({distance}-{depth}))"
+        corners.extend((f"x{n}='W/2+({x}*cos({ay})+{y}*sin({ax})*sin({ay}))*{zoom}'",
+                        f"y{n}='H/2+{y}*cos({ax})*{zoom}'"))
+    # Perspective extends boundary pixels, so give it a transparent border and crop back to the input size.
+    return ["format=yuva444p", "pad=iw+4:ih+4:2:2:color=black@0",
+            "perspective=sense=destination:eval=frame:" + ":".join(corners),
+            "crop=iw-4:ih-4:2:2", "format=rgba"]
+
+
 def _transform_stage(g: _Graph, c: Dict[str, Any], src: str, fw: int, fh: int, fps: float, stream_len: float, head: float) -> str:
     """Mask, opacity, size and turn. Returns the label of a picture with transparency (placing it is the overlay's job)."""
     t = c.get("transform") or {}
     ct = f"t-{head:.5f}" if head else "t"  # seconds from the clip's start, inside this stream (geq calls the time T)
     ct_geq = ct.replace("t", "T", 1)
-    kx, ky, ks, kr, ko = (key_points(c, p) for p in ANIMATED)
+    kx, ky, ks, kr, ko = (key_points(c, p) for p in ("x", "y", "scale", "rotation", "opacity"))
     base_scale = _clamp(t.get("scale", 1.0), 0.05, 8.0)
     base_rot = _clamp(t.get("rotation", 0.0), -360, 360)
     base_op = _clamp(t.get("opacity", 1.0), 0.0, 1.0)
@@ -327,7 +356,7 @@ def _transform_stage(g: _Graph, c: Dict[str, Any], src: str, fw: int, fh: int, f
         cur = merged
         g.add(f"[{cur}]format=rgba[{cur}f]")
         cur = f"{cur}f"
-    chain: List[str] = []
+    chain = _perspective_filters(c, fps, head)
     if ks:
         s_expr = kf_expr([(a, _clamp(b, 0.05, 8), e) for a, b, e in ks], base_scale, ct)
         chain.append(f"scale=w='trunc(iw*({s_expr})/2)*2+2':h='trunc(ih*({s_expr})/2)*2+2':eval=frame")
@@ -523,8 +552,10 @@ def _blend_plan(clips: List[Dict[str, Any]]) -> List[Optional[Tuple[str, float]]
     return plan
 
 
-def build_command(clips: List[Dict[str, Any]], out_path: Path, width: int, height: int, fps: float) -> Tuple[List[str], float, List[Path]]:
-    """The ffmpeg command that renders the video tracks, its length in seconds, and scratch files to delete afterwards."""
+def build_command(clips: List[Dict[str, Any]], out_path: Path, width: int, height: int, fps: float,
+                  software: bool = False) -> Tuple[List[str], float, List[Path]]:
+    """The ffmpeg command that renders the video tracks, its length in seconds, and scratch files to delete afterwards.
+    `software` skips the card, for a retry after it refused the encoder."""
     main = normalize(clips)
     upper = layers_of(clips)
     total = total_seconds(clips)
@@ -632,7 +663,7 @@ def build_command(clips: List[Dict[str, Any]], out_path: Path, width: int, heigh
         final_a = "amix"
 
     cmd: List[str] = ["ffmpeg", "-y", *g.inputs, "-filter_complex", ";".join(g.parts), "-map", f"[{current_v}]", "-map", f"[{final_a}]"]
-    if "h264_nvenc" in encoders:
+    if not software and "h264_nvenc" in encoders:
         cmd += ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "14", "-b:v", "0", "-pix_fmt", "yuv420p"]
     else:
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p"]
@@ -663,31 +694,43 @@ def compose_main(clips: List[Dict[str, Any]], out_path: Path, progress: Optional
             raise ValueError(f"A clip's file is missing: {c.get('name') or c.get('path')}")
     width, height, fps = canvas_for(clips)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    cmd, total, scratch = build_command(clips, out_path, width, height, fps)
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
-    tail: List[str] = []
-    try:
-        while True:
-            line = proc.stderr.readline() if proc.stderr else ""
-            if not line:
-                if proc.poll() is not None:
-                    break
-                time.sleep(0.01)
-                continue
-            tail = (tail + [line])[-25:]
-            m = PROGRESS_RE.search(line)
-            if m and progress:
-                progress({"stage": "composing", "percent": min(99.0, round(_time_to_seconds(m.group("time")) / max(0.1, total) * 100.0, 1)), "message": "putting the clips together"})
-        if proc.wait() != 0:
-            raise RuntimeError("Putting the clips together failed:\n" + "".join(tail))
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-        for stream in (proc.stdout, proc.stderr):
-            if stream:
-                stream.close()
+
+    def render(software: bool) -> Tuple[bool, str, float, List[Path]]:
+        """Run one ffmpeg attempt; returns `(finished, last error lines, length, scratch files)`."""
+        cmd, total, scratch = build_command(clips, out_path, width, height, fps, software=software)
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+        tail: List[str] = []
+        try:
+            while True:
+                line = proc.stderr.readline() if proc.stderr else ""
+                if not line:
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(0.01)
+                    continue
+                tail = (tail + [line])[-25:]
+                m = PROGRESS_RE.search(line)
+                if m and progress:
+                    progress({"stage": "composing", "percent": min(99.0, round(_time_to_seconds(m.group("time")) / max(0.1, total) * 100.0, 1)), "message": "putting the clips together"})
+            return proc.wait() == 0, "".join(tail), total, scratch
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            for stream in (proc.stdout, proc.stderr):
+                if stream:
+                    stream.close()
+
+    done, tail, total, scratch = render(software=False)
+    for path in scratch:
+        path.unlink(missing_ok=True)
+    if not done and "h264_nvenc" in _available_encoders() and hwenc.gpu_failed(tail):
+        # A loaded model can leave the card without room for the encoder; the timeline still renders on the processor.
+        out_path.unlink(missing_ok=True)
+        done, tail, total, scratch = render(software=True)
         for path in scratch:
             path.unlink(missing_ok=True)
+    if not done:
+        raise RuntimeError("Putting the clips together failed:\n" + tail)
     if not out_path.is_file() or out_path.stat().st_size < 512:
-        raise RuntimeError("Putting the clips together produced an empty file:\n" + "".join(tail))
+        raise RuntimeError("Putting the clips together produced an empty file:\n" + tail)
     return total

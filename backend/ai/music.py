@@ -225,7 +225,7 @@ def _yue2_tracks(entry: Dict[str, Any], style: str, seconds: int, bpm: int, seed
     """`variations` YuE2 tracks as (mime, mp3 bytes, info), each one checked for a voice. Raises EngineError when none is usable."""
     binary = runtimes.audiocpp_cli_bin()
     if not binary:
-        raise runtimes.EngineError("audio.cpp is not built (run scripts/setup_ai_engines.sh)")
+        raise runtimes.EngineError("Install the YuE2 music engine in AI Models before generating a soundtrack.")
     text = style + (f", {bpm} BPM" if bpm else "")
     rendered: List[tuple[str, bytes, Dict[str, Any]]] = []
     rng = random.Random(seed if seed >= 0 else None)

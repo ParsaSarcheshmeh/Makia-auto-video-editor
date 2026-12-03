@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { AlertTriangle, Check, CornerDownLeft, Loader2, MessageSquareText, Send, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react'
 import { Badge, Card, inputCls } from '../AI/aiUi'
 import { toast } from '../../lib/toast'
-import { agentHealth, type AgentHealth, type AgentOp, type AgentTurn } from '../../lib/agent'
+import { agentHealth, connectInkling, type AgentHealth, type AgentOp, type AgentTurn } from '../../lib/agent'
 import { chatStore, projectPrint, type ChatLine } from '../../lib/agentChat'
 
 /**
@@ -14,6 +14,20 @@ import { chatStore, projectPrint, type ChatLine } from '../../lib/agentChat'
  * as one undoable step. The conversation itself lives in `lib/agentChat` because a turn takes minutes and the panel is
  * unmounted every time another tab is opened.
  */
+
+const PROGRESS: Record<string, string> = {
+  starting_music: 'Starting the music engine…',
+  music_planning: 'Planning the instrumental…',
+  music_rendering: 'Generating the soundtrack…',
+  'music_rendering again (a voice was heard)': 'Regenerating the soundtrack without vocals…',
+  music_done: 'Soundtrack generated. Finishing the edit…',
+  captions_extracting_audio: 'Preparing the audio for transcription…',
+  captions_analyzing_waveform: 'Listening to the audio…',
+  captions_transcribing: 'Transcribing the speech…',
+  captions_segmenting: 'Writing the captions…',
+  captions_done: 'Captions written. Finishing the edit…',
+  preview_rendering: 'Rendering the preview…',
+}
 
 interface Props {
   /** The studio's project, in the shape the agent's tools read (video, captions, overlays, texts, tracks, edit, preset). */
@@ -27,17 +41,26 @@ interface Props {
   onOpenModels: () => void
 }
 
-const OpRow: React.FC<{ op: AgentOp }> = ({ op }) => (
-  <li className="flex items-start gap-2 rounded-lg bg-ink-900/70 border border-ink-800 px-2 py-1.5">
-    <Badge tone={op.ok ? 'emerald' : 'rose'}>{op.ok ? 'done' : 'refused'}</Badge>
-    <span className="min-w-0 flex-1">
-      <span className="block font-mono text-[10px] text-ink-500">{op.tool}</span>
-      <span className={`block text-[11px] leading-snug break-words ${op.ok ? 'text-ink-200' : 'text-rose-200'}`}>
-        {op.ok ? op.summary || 'changed' : op.error || 'refused'}
+const OpRow: React.FC<{ op: AgentOp }> = ({ op }) => {
+  const script = op.tool === 'run_code' && typeof op.arguments?.code === 'string' ? op.arguments.code : ''
+  return (
+    <li className="flex items-start gap-2 rounded-lg bg-ink-900/70 border border-ink-800 px-2 py-1.5">
+      <Badge tone={op.ok ? 'emerald' : 'rose'}>{op.ok ? 'done' : 'refused'}</Badge>
+      <span className="min-w-0 flex-1">
+        <span className="block font-mono text-[10px] text-ink-500">{op.tool}</span>
+        <span className={`block text-[11px] leading-snug break-words ${op.ok ? 'text-ink-200' : 'text-rose-200'}`}>
+          {op.ok ? op.summary || 'changed' : op.error || 'refused'}
+        </span>
+        {script && (
+          <details className="mt-1">
+            <summary className="cursor-pointer text-[10px] text-ink-500 hover:text-ink-300">View the script</summary>
+            <pre className="mt-1 max-h-48 overflow-auto rounded bg-ink-950/80 p-2 text-[10px] leading-snug text-ink-300 whitespace-pre-wrap break-words">{script}</pre>
+          </details>
+        )}
       </span>
-    </span>
-  </li>
-)
+    </li>
+  )
+}
 
 /** The proof strip: what the diff found, and anything the editor would trip on. */
 const Verdict: React.FC<{ turn: AgentTurn }> = ({ turn }) => {
@@ -114,6 +137,7 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
   const [pinning, setPinning] = useState<string | null>(null)
   const [text, setText] = useState(state.draft)
   const [withFrame, setWithFrame] = useState(false)
+  const [connectingInkling, setConnectingInkling] = useState(false)
   const [health, setHealth] = useState<AgentHealth | null>(null)
   const endRef = useRef<HTMLDivElement | null>(null)
   const boxRef = useRef<HTMLTextAreaElement | null>(null)
@@ -137,7 +161,20 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
   // A failure hands the typed words back, and a busy turn may have cleared the box: follow the store.
   useEffect(() => { setText((old) => (old === state.draft ? old : state.draft)) }, [state.draft])
 
+  const canShareFrames = health?.route.supports_vision !== false
   const ready = Boolean(health?.route.ok && health?.probe.ok)
+
+  const connectLocalInkling = async () => {
+    setConnectingInkling(true)
+    try {
+      await connectInkling()
+      await check()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not connect to local Inkling.')
+    } finally {
+      setConnectingInkling(false)
+    }
+  }
 
   const send = async (spoken?: string) => {
     const message = (spoken ?? text).trim()
@@ -146,12 +183,12 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
     if (!ready) return void toast.info('Choose an assistant model in AI Models.')
     if (!duration) return void toast.info('Wait for the video to finish loading, then send.')
     const history = state.lines
-      .filter((l) => l.turn?.reply)
+      .filter((l) => l.role === 'user' || l.turn?.reply)
       .slice(-8)
       .map((l) => ({ role: (l.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant', content: l.text }))
     chatStore.setDraft('')
     boxRef.current?.focus()
-    await chatStore.send({ project, duration, video_path: videoPath, message, history, with_frame: withFrame })
+    await chatStore.send({ project, duration, video_path: videoPath, message, history, with_frame: canShareFrames && withFrame })
   }
 
   const apply = (turn: AgentTurn) => {
@@ -197,6 +234,13 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
                 <button type="button" onClick={onOpenModels} className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 px-2 py-1 text-[11px] text-amber-100 hover:bg-amber-500/10">
                   Open AI Models
                 </button>
+                {health.can_connect_inkling && (
+                  <button type="button" disabled={connectingInkling} onClick={() => void connectLocalInkling()}
+                    title="Connect to an Inkling 2 Mini server already running on this PC"
+                    className="px-2 py-1 text-[11px] text-amber-100 hover:text-white disabled:opacity-50">
+                    {connectingInkling ? 'Connecting…' : 'Connect local Inkling'}
+                  </button>
+                )}
                 <button type="button" onClick={() => void check()} className="px-2 py-1 text-[11px] text-amber-200/80 hover:text-white">Check again</button>
               </div>
             </div>
@@ -224,7 +268,7 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
         ))}
         {state.busy && (
           <div className="flex items-center gap-2 text-[11px] text-ink-400" aria-live="polite">
-            <Loader2 className="w-3 h-3 animate-spin text-signal-400" /> reading the project and making the change… this can take a minute on a local model
+            <Loader2 className="w-3 h-3 animate-spin text-signal-400" /> {PROGRESS[state.stage ?? ''] ?? 'Working on your request…'}
           </div>
         )}
         <div ref={endRef} />
@@ -237,6 +281,7 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
             { label: 'Clean pass', ask: 'give this video the clean look' },
             { label: 'Punchy pass', ask: 'give this video the punchy look' },
             { label: 'Cinematic pass', ask: 'give this video the cinematic look, great visuals' },
+            { label: 'Marketing intro', ask: 'make this a marketing intro' },
           ].map(({ label, ask }) => (
             <button key={label} type="button" disabled={state.busy || !ready} onClick={() => void send(ask)}
               className="rounded-md bg-ink-800 px-2 py-0.5 text-[11px] text-ink-200 hover:bg-ink-750 hover:text-white disabled:opacity-40">
@@ -269,7 +314,7 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
           {state.busy ? (
             <button type="button" onClick={() => chatStore.cancel()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/10">
-              <Square className="w-3 h-3" /> Stop
+              <Square className="w-3 h-3" /> Stop waiting
             </button>
           ) : (
             <button type="button" onClick={() => void send()} disabled={!text.trim() || !project || !duration}
@@ -277,11 +322,11 @@ export const AgentChat: React.FC<Props> = ({ project, duration, videoPath, onApp
               <Send className="w-3 h-3" /> Send
             </button>
           )}
-          <button type="button" role="switch" aria-checked={withFrame} onClick={() => setWithFrame(!withFrame)}
-            title="Send the first frame of the kept part, so the model can see the shot"
+          {canShareFrames ? <button type="button" role="switch" aria-checked={withFrame} onClick={() => setWithFrame(!withFrame)}
+            title="Share up to three frames from the kept footage"
             className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition ${withFrame ? 'bg-signal-950 text-signal-200' : 'bg-ink-800 text-ink-300 hover:bg-ink-750 hover:text-ink-100'}`}>
-            {withFrame ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />} Show it the frame
-          </button>
+            {withFrame ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />} Share video frames
+          </button> : <span className="text-[11px] text-ink-400">This model edits from the timeline and captions.</span>}
           {state.lines.length > 0 && (
             <button type="button" onClick={() => chatStore.clear()} className="ml-auto inline-flex items-center gap-1 text-[10px] text-ink-500 hover:text-ink-200">
               <Undo2 className="w-3 h-3" /> clear the log

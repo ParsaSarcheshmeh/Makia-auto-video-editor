@@ -2,6 +2,19 @@
 
 Use the editor on a local workstation. The workstation owns the video files, model files, working cache and finished exports.
 
+## Quick install (Linux x86-64)
+
+Once a stable GitHub release is published, install it from a terminal with:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash
+```
+
+The script fetches the latest stable release and its SHA-256 file over HTTPS, verifies the installer, then runs it as the current user. It does not use `sudo`; the installer downloads Python, packages and FFmpeg as needed. AI models are separate downloads from the studio. To install without starting the server, run `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash -s -- --no-start`. This quick path supports Linux x86-64 only.
+
+The default listener is loopback-only. For a trusted home LAN, opt in explicitly with `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash -s -- --host 0.0.0.0`; this makes the editor reachable on every network interface. Do not expose it directly to the public internet.
+
+
 ## Windows 11 x64
 
 The Windows distribution path runs the Linux server inside Ubuntu 24.04 on WSL 2 and opens the Windows browser. A native Windows executable is outside this distribution path. From administrator PowerShell:
@@ -11,23 +24,24 @@ wsl --install -d Ubuntu-24.04
 wsl --list --verbose
 ```
 
-Restart if Windows requests it, complete Ubuntu's first-run setup, and confirm the distro reports WSL version 2. In Ubuntu install `curl`, `ca-certificates`, `ffmpeg` and the OpenCV runtime for the Ubuntu 24.04 package:
+Complete Ubuntu's first-run setup and confirm the distro reports WSL version 2. Install the runtime dependencies, then install the latest stable build:
 
 ```bash
 sudo apt update
-sudo apt install curl ca-certificates ffmpeg libopencv-imgcodecs406t64 libopencv-imgproc406t64
-VIDEOSTUDIO_CPU_INFERENCE=1 bash "/mnt/c/Users/YOUR_NAME/Downloads/VideoStudio-Setup.run" --yes --no-start
+sudo apt install curl ca-certificates libopencv-imgcodecs406t64 libopencv-imgproc406t64
+curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | VIDEOSTUDIO_CPU_INFERENCE=1 VIDEOSTUDIO_SOFTWARE_ONLY=1 bash
 ```
 
-Use the **Ubuntu 24.04 x86-64** build for this environment. Keep the installation and model files in Ubuntu's Linux filesystem. In Windows PowerShell, run `.\scripts\start-windows.ps1` from the extracted release artifact or source checkout. It opens the terminal console for the default installation. Press Enter to start the server on loopback with CPU speech/chat inference and software encoding, and press O to open the Windows browser. Pass `-Browser` to skip the console. Upload footage using the Windows browser at <http://localhost:8000>. When typing a disk path into the editor instead, use the Ubuntu path, such as `/mnt/c/Users/YOUR_NAME/Videos/example.mp4`.
+Open <http://localhost:8000> in the Windows browser after the installer says the studio is starting. The server listens on loopback. Use the **Ubuntu 24.04 x86-64** environment and keep installation and model files in Ubuntu's Linux filesystem. When typing a disk path into the editor, use the Ubuntu path, such as `/mnt/c/Users/YOUR_NAME/Videos/example.mp4`.
 
-For a custom install location, open the console with the following command inside that directory, then press Enter:
 
-```bash
-HOST=127.0.0.1 VIDEOSTUDIO_SOFTWARE_ONLY=1 VIDEOSTUDIO_CPU_INFERENCE=1 ./run.sh
+For a custom install, pass its Linux path. You can also override the distribution name and port:
+
+```powershell
+.\scripts\start-windows.ps1 -Distribution Ubuntu-24.04 -InstallDirectory '/home/you/offline studio' -Port 9000
 ```
 
-If Windows cannot reach the editor, test `curl http://127.0.0.1:8000/api/health` inside Ubuntu first. If it works there, check Windows localhost forwarding and whether port 8000 is already occupied on Windows. The launcher assumes the default distro, install location, and port. [Microsoft WSL installation](https://learn.microsoft.com/windows/wsl/install) · [Microsoft WSL networking](https://learn.microsoft.com/windows/wsl/networking)
+If Windows cannot reach the editor, test its health endpoint inside Ubuntu first, for example `curl http://127.0.0.1:8000/api/health`. If it works there, check Windows localhost forwarding and whether the same port is occupied on Windows. [Microsoft WSL installation](https://learn.microsoft.com/windows/wsl/install) · [Microsoft WSL networking](https://learn.microsoft.com/windows/wsl/networking)
 
 ## Hardware and editing
 

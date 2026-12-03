@@ -199,7 +199,8 @@ def plan(brief: str, *, count: int = 3, complete: Optional[Any] = None) -> List[
     except Exception:
         return []
     out: List[Dict[str, Any]] = []
-    for item in (data or {}).get("plans", [])[:count]:
+    plans = data.get("plans") if isinstance(data, dict) else []
+    for item in (plans or [])[:count]:
         if not isinstance(item, dict):
             continue
         head, kick = _clean(item.get("headline", "")), _clean(item.get("kicker", ""))

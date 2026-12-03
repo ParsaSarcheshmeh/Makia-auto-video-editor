@@ -80,6 +80,13 @@ class Target:
     warning: str = ""
     sampling: Dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def supports_vision(self) -> Optional[bool]:
+        """Managed models declare a projector. External providers may omit capability metadata."""
+        if self.kind != "local":
+            return None
+        return any(spec.get("role") == "mmproj" for spec in (self.entry or {}).get("files", []))
+
     def meta(self) -> Dict[str, Any]:
         return {"kind": self.kind, "label": self.label, "model": self.model, "warning": self.warning}
 
@@ -134,7 +141,11 @@ def pick_local(task: str, language: Optional[str] = None) -> Optional[Target]:
     """Best installed local model for the task, language-aware."""
     installed = {e["id"]: e for e in catalog.for_task(task, installed_only=True)}
     ordered = [installed[i] for i in PREFERENCE.get(task, []) if i in installed]
-    ordered += [e for i, e in installed.items() if i not in PREFERENCE.get(task, [])]
+    unlisted = [e for i, e in installed.items() if i not in PREFERENCE.get(task, [])]
+    if task == "agent":
+        # Discovered models have no quality ranking. Prefer smaller known downloads over discovery order.
+        unlisted.sort(key=lambda e: float(e["size_gb"]) if (e.get("size_gb") or 0) > 0 else float("inf"))
+    ordered += unlisted
     speaking = [e for e in ordered if catalog.speaks(e, language or "")]
     chosen = (speaking or ordered or [None])[0]
     return _local_target(task, chosen, language) if chosen else None

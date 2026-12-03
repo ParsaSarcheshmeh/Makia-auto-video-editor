@@ -33,6 +33,7 @@ AUTOSTART=""
 UNINSTALL=0
 WHEELHOUSE=""
 PORT="${PORT:-8000}"
+export HOST="${HOST:-127.0.0.1}"
 
 say()  { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -49,6 +50,7 @@ MakiaAutoVideo installer $VERSION
   --no-start        do not start the studio when the install is done
   --wheelhouse DIR  offline CPU setup with system Python 3.12, local wheels and system FFmpeg
   --port N          port of the studio (default 8000)
+  --host IP         listen only on this IP (default 127.0.0.1; 0.0.0.0 exposes it to the LAN)
   --uninstall       remove the studio (asks before deleting your models and data)
 EOF
 }
@@ -62,6 +64,7 @@ while [ $# -gt 0 ]; do
         --no-start) START=0 ;;
         --wheelhouse) WHEELHOUSE="$(realpath -e "${2:?--wheelhouse needs a folder}")" || die "wheelhouse does not exist"; shift ;;
         --port) PORT="${2:?--port needs a number}"; shift ;;
+        --host) HOST="${2:?--host needs an IP address}"; shift ;;
         --uninstall) UNINSTALL=1 ;;
         --help|-h) usage; exit 0 ;;
         *) usage; die "unknown option $1" ;;
@@ -146,11 +149,26 @@ uninstall() {
 
 [ "$UNINSTALL" = 1 ] && uninstall
 
+valid_host() {
+    case "$HOST" in ::|::1) return 0 ;; esac
+    [[ "$HOST" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || return 1
+    local octet
+    IFS=. read -r -a octets <<< "$HOST"
+    for octet in "${octets[@]}"; do
+        ((10#$octet <= 255)) || return 1
+    done
+}
+
+
 # ── checks ───────────────────────────────────────────────────────────────
 [ "$(uname -s)" = Linux ] || die "this installer is for Linux"
 [ "$(uname -m)" = x86_64 ] || die "this installer is for 64-bit Intel/AMD computers (x86-64); this one is $(uname -m)"
 [ "$(id -u)" != 0 ] || die "run the installer as your normal user, not as root (it installs into your home folder, no sudo needed)"
 for tool in tar gzip; do command -v "$tool" >/dev/null 2>&1 || die "$tool is missing"; done
+valid_host || die "--host must be an IPv4 address or ::/::1"
+if [ "$HOST" = 0.0.0.0 ] || [ "$HOST" = :: ]; then
+    note "warning: this exposes the studio on every network interface; use only on a trusted network"
+fi
 
 SELF="$(realpath "${BASH_SOURCE[0]}")"
 PAYLOAD_LINE="$(awk '/^__VIDEOSTUDIO_PAYLOAD_BELOW__$/ { print NR + 1; exit }' "$SELF")"
@@ -272,14 +290,15 @@ say "4/5 Menu entry and the videostudio command"
 mkdir -p "$BIN_DIR" "$APPS_DIR"
 cat > "$BIN_DIR/videostudio" <<EOF
 #!/usr/bin/env bash
-# Open the terminal console interactively. The desktop shortcut requests the browser explicitly.
+# The command and desktop shortcut open the terminal console by default.
 DEST="$DEST"
 export PORT="\${PORT:-$PORT}"
-if [[ \$# -eq 0 && -t 0 && -t 1 ]]; then
+export HOST="\${HOST:-$HOST}"
+if [[ \$# -eq 0 ]]; then
     exec "\$DEST/run.sh"
 fi
 case "\${1:-}" in
-    tui) exec "\$DEST/run.sh" --tui ;;
+    tui) exec "\$DEST/run.sh" ;;
     stop)
         if systemctl --user is-active --quiet videostudio.service 2>/dev/null; then systemctl --user stop videostudio.service; fi
         [ -f "\$DEST/logs/server.pid" ] && kill -INT "\$(cat "\$DEST/logs/server.pid")" 2>/dev/null; rm -f "\$DEST/logs/server.pid"; exit 0 ;;
@@ -305,9 +324,9 @@ Type=Application
 Name=MakiaAutoVideo
 GenericName=AI video editor
 Comment=Edit videos, make subtitles and let AI do the first cut
-Exec="$BIN_DIR/videostudio" --open
+Exec="$BIN_DIR/videostudio"
 Icon=$DEST/icon.svg
-Terminal=false
+Terminal=true
 Categories=AudioVideo;Video;AudioVideoEditing;
 EOF
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
@@ -327,6 +346,7 @@ After=network.target
 Type=simple
 WorkingDirectory=$DEST
 Environment=PORT=$PORT
+Environment=HOST=$HOST
 ExecStart="$DEST/run.sh" --serve
 KillSignal=SIGINT
 TimeoutStopSec=20
@@ -348,7 +368,15 @@ say "5/5 Done"
 note "Open it any time from your applications menu (MakiaAutoVideo) or with: $BIN_DIR/videostudio"
 note "Remove it with: $BIN_DIR/videostudio uninstall"
 if [ "$START" = 1 ]; then
-    exec "$BIN_DIR/videostudio"
+    if [ -t 0 ] && [ -t 1 ]; then
+        exec "$BIN_DIR/videostudio"
+    fi
+    # --yes installs often run over SSH or from a package script with no terminal. The console refuses that by
+    # design, so start the server directly and leave it running.
+    mkdir -p "$DEST/logs"
+    nohup "$DEST/run.sh" --serve >"$DEST/logs/server.log" 2>&1 &
+    echo $! > "$DEST/logs/server.pid"
+    note "The studio is starting at http://localhost:$PORT (log: $DEST/logs/server.log)"
 fi
 exit 0
 __VIDEOSTUDIO_PAYLOAD_BELOW__

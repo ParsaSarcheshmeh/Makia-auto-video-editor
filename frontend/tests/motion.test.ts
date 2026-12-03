@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chunksOf, curveAt, ease, lengthOf, remapCurve, removeKey, setKey, shiftKeys, splitKeys, transformAt, valueAt } from '../src/lib/motion.ts'
+import { clipTransformStyle, chunksOf, curveAt, ease, lengthOf, remapCurve, removeKey, setKey, shiftKeys, splitKeys, transformAt, valueAt } from '../src/lib/motion.ts'
 import { clipEnd, clipLength, overlayToClip, rateAt, sourceTime, splitClip, trimEdge } from '../src/lib/clips.ts'
 import type { Clip } from '../src/types/index.ts'
 
@@ -40,6 +40,14 @@ test('a clip transform follows its keyframes in timeline time', () => {
   near(transformAt(c, 10).x, 20)
   assert.equal(transformAt(c, 12).scale, 1)
   assert.equal(removeKey(removeKey(keys, 'x', 0), 'x', 4), undefined)
+})
+
+test('perspective uses clip-local keyframes and the fitted picture size', () => {
+  const c = clip('card', 2, 0, 6, { keyframes: { tiltY: [{ t: 0, v: 30, ease: 'inout' }, { t: 4, v: 0, ease: 'linear' }] } })
+  const halfway = transformAt(c, 4)
+  assert.equal(halfway.tiltY, 15)
+  assert.match(clipTransformStyle(halfway, c, 320, 16 / 9), /perspective\(360px\) rotateY\(15deg\)/)
+  assert.doesNotMatch(clipTransformStyle(transformAt(c, 6), c, 320, 16 / 9), /perspective/)
 })
 
 test('splitting keyframes keeps the value on both sides of the cut', () => {

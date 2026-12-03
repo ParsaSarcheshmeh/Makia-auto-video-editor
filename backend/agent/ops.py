@@ -20,9 +20,13 @@ Raising `OpError` means "this edit cannot be made" (the message says why); the t
 from __future__ import annotations
 
 import copy
+import math
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
+
+from effects import BLEND_TRANSITIONS, CUT_TRANSITIONS, LOOKS
+from compose import TILT_AXES, TILT_LIMIT
 
 
 class OpError(ValueError):
@@ -97,15 +101,14 @@ def window(p: Dict[str, Any], duration: float = 0.0) -> Tuple[float, float, floa
 
 
 def media_paths(p: Dict[str, Any]) -> List[str]:
-    """Every file the project points at (video, overlays, sound tracks), for the missing-file check."""
-    out = [p.get("video") or ""]
-    for o in p.get("overlays") or []:
-        if isinstance(o, dict):
-            out.append(o.get("path") or "")
-    for t in p.get("tracks") or []:
-        if isinstance(t, dict):
-            out.append(t.get("path") or "")
-    return [x for x in out if isinstance(x, str) and x]
+    """List media paths consumed by the renderer."""
+    paths = [p.get("video")]
+    edit = p.get("edit")
+    clips = edit.get("clips") if isinstance(edit, dict) else None
+    for items in (p.get("overlays"), p.get("tracks"), clips):
+        if isinstance(items, list):
+            paths.extend(item.get("path") for item in items if isinstance(item, dict))
+    return list(dict.fromkeys(str(path) for path in paths if path))
 
 
 def resolve_file(raw: str, roots: Optional[List[str]] = None) -> Optional[str]:
@@ -153,6 +156,34 @@ def _same(a: Any, b: Any) -> bool:
     if isinstance(a, list) and isinstance(b, list):
         return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
     return a == b
+
+
+def _merged_cuts(cuts: Any, gap: float = 0.03) -> List[List[float]]:
+    """Source-second cuts, sorted, overlapping and touching ones merged, malformed entries dropped.
+
+    The renderer already treats two cuts a few milliseconds apart as one; storing them merged keeps the saved
+    project honest: a pause found again on a second pass does not become a second entry, and the digest, the
+    learning notes and the undo step all count it once.
+    """
+    clean: List[Tuple[float, float]] = []
+    for pair in cuts if isinstance(cuts, list) else []:
+        try:
+            a, b = float(pair[0]), float(pair[1])
+        except (TypeError, ValueError, IndexError, KeyError):
+            continue
+        if not (math.isfinite(a) and math.isfinite(b)):
+            continue
+        a, b = min(a, b), max(a, b)
+        if b - a >= gap:
+            clean.append((a, b))
+    clean.sort()
+    merged: List[Tuple[float, float]] = []
+    for a, b in clean:
+        if merged and a <= merged[-1][1] + gap:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+    return [[round(a, 3), round(b, 3)] for a, b in merged]
 
 
 def _diff_paths(before: Any, after: Any, prefix: str = "") -> List[str]:
@@ -335,8 +366,91 @@ def set_trim(p: Dict[str, Any], *, start: Any = None, end: Any = None, duration:
 # ─────────────────────────────────────────────────────────────
 # Output and sound
 # ─────────────────────────────────────────────────────────────
-_RESOLUTIONS = ("source", "1080p", "720p", "vertical_1080", "vertical_720", "square")
-_FORMATS = ("mp4", "mov", "webm")
+_RESOLUTIONS = ("source", "480p", "720p", "1080p", "1440p", "2160p", "4k", "vertical_1080", "vertical_720", "square")
+_RESOLUTION_NUMBERS = {"480p": "480", "720p": "720", "1080p": "1080", "1440p": "1440", "2160p": "2160", "4k": "2160"}
+_CANVAS_RESOLUTIONS = {"vertical_1080": ("9:16", "1080"), "vertical_720": ("9:16", "720"), "square": ("1:1", "1080")}
+_FORMATS = ("mp4", "webm", "gif", "mp3", "wav")
+
+
+def cut_range(p: Dict[str, Any], start: Any, end: Any, *, duration: float = 0.0) -> Result:
+    """Remove a span using the editor's cut list, which keeps all dependent layers in sync at export."""
+    from editor import _normalized_cuts
+
+    a, b = (_r(_num(value, "cut time")) for value in (start, end))
+    _, lo, hi = window(p, duration)
+    if a < lo or b > hi or b - a < 0.05:
+        raise OpError(f"Choose a cut of at least 0.05 s inside {_fmt(lo)}–{_fmt(hi)} s")
+    edit = p.get("edit") or {}
+    existing = edit.get("cuts") or []
+    before, _ = _normalized_cuts(existing, lo, hi)
+    after, removed = _normalized_cuts([*existing, [a, b]], lo, hi)
+    if hi - lo - removed < 0.1:
+        raise OpError("Keep at least 0.1 s of playable footage")
+    if before == after:
+        return p, "That span is already cut.", []
+    p = copy.deepcopy(p)
+    _edit(p)["cuts"] = [*existing, [a, b]]
+    return p, f"Cut {_fmt(a)}–{_fmt(b)} s.", ["edit.cuts"]
+
+
+def trim_dead_air(p: Dict[str, Any], ranges: Any, *, duration: float = 0.0) -> Result:
+    """Add many pause cuts at once, the way `cut_range` adds one.
+
+    `ranges` is a list of `[start, end]` pairs in source seconds, as found by the tool layer's scan of the
+    subtitles or the sound. Pairs are clamped to the kept part and merged with the cuts already there, so a
+    pause found twice is one cut. At least 0.1 s of footage must remain playable.
+    """
+    from editor import _normalized_cuts
+
+    if not isinstance(ranges, list):
+        raise OpError("Give the cuts as a list of [start, end] pairs")
+    _, lo, hi = window(p, duration)
+    pairs: List[List[float]] = []
+    for pair in ranges:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise OpError("Every cut is a [start, end] pair")
+        a, b = (_r(_num(value, "cut time")) for value in pair)
+        a, b = max(a, lo), min(b, hi)
+        if b - a >= 0.05:
+            pairs.append([a, b])
+    if not pairs:
+        return p, "There was nothing to cut.", []
+    edit = p.get("edit") or {}
+    existing = edit.get("cuts") or []
+    before = _merged_cuts(existing)
+    after = _merged_cuts([*existing, *pairs])
+    merged, removed = _normalized_cuts([*existing, *pairs], lo, hi)
+    if hi - lo - removed < 0.1:
+        raise OpError("Keep at least 0.1 s of playable footage")
+    if after == before:
+        return p, "That span is already cut.", []
+    p = copy.deepcopy(p)
+    _edit(p)["cuts"] = after
+    seconds = sum(b - a for a, b in merged) - sum(b - a for a, b in _normalized_cuts(existing, lo, hi)[0])
+    added = sum(1 for pair in after if pair not in before)
+    return p, f"Cut {added} pause{'s' if added != 1 else ''}, {seconds:.2f} s shorter.", ["edit.cuts"]
+
+
+def replace_project(p: Dict[str, Any], project: Any, *, duration: float = 0.0) -> Result:
+    """Adopt a whole project built outside these ops, as one change (the `run_code` tool's result).
+
+    The script has already made every edit; this only puts its result through the same door as any other change,
+    so the project check and the proof of what moved still apply. A result equal to the current project is not a
+    change and returns no keys, which keeps a script that did nothing from showing up as an edit.
+    """
+    if not isinstance(project, dict):
+        raise OpError("The script must leave the project as a dict")
+    for key in ("captions", "overlays", "texts", "tracks"):
+        if not isinstance(project.get(key), list):
+            raise OpError(f"The script's project has no '{key}' list. Start from the project it was given and change only what the edit needs.")
+    if not isinstance(project.get("edit"), dict):
+        raise OpError("The script's project has no 'edit' object. Start from the project it was given and change only what the edit needs.")
+    if p.get("video") and project.get("video") != p.get("video"):
+        raise OpError("A script cannot change the source video; only the edit can change.")
+    changed = _diff_paths(p, project)
+    if not changed:
+        return copy.deepcopy(p), "The script changed nothing.", []
+    return copy.deepcopy(project), f"The script changed {len(changed)} part{'s' if len(changed) != 1 else ''}.", changed
 
 
 def set_output(p: Dict[str, Any], *, resolution: Any = None, fps: Any = None, quality: Any = None, format: Any = None) -> Result:
@@ -349,8 +463,16 @@ def set_output(p: Dict[str, Any], *, resolution: Any = None, fps: Any = None, qu
         r = str(resolution).strip().lower()
         if r not in _RESOLUTIONS:
             raise OpError(f"Resolution must be one of {', '.join(_RESOLUTIONS)}")
-        out["resolution"] = r
-        changed.append(f"output.resolution={r}")
+        if r in _CANVAS_RESOLUTIONS:
+            ratio, number = _CANVAS_RESOLUTIONS[r]
+            canvas = e.get("canvas") if isinstance(e.get("canvas"), dict) else {}
+            out["resolution"] = number
+            e["canvas"] = {**canvas, "ratio": ratio, "fit": canvas.get("fit") or "fit"}
+            changed += ["output.resolution=" + number, "edit.canvas"]
+        else:
+            value = "source" if r == "source" else _RESOLUTION_NUMBERS.get(r, r)
+            out["resolution"] = value
+            changed.append(f"output.resolution={value}")
     if format not in (None, ""):
         f = str(format).strip().lower().lstrip(".")
         if f not in _FORMATS:
@@ -372,7 +494,7 @@ def set_output(p: Dict[str, Any], *, resolution: Any = None, fps: Any = None, qu
     if not changed:
         raise OpError("Nothing to change; give a resolution, format, frame rate or quality")
     e["output"] = out
-    return p, "Render settings: " + ", ".join(c.replace("output.", "").replace("=", " ") for c in changed) + ".", changed
+    return p, "Render settings: " + ", ".join(c.replace("output.", "").replace("edit.", "").replace("=", " ") for c in changed) + ".", changed
 
 
 def set_look(p: Dict[str, Any], *, look: Any = None, strength: Any = None) -> Result:
@@ -403,6 +525,75 @@ def set_look(p: Dict[str, Any], *, look: Any = None, strength: Any = None) -> Re
     said = "Colour: " + ", ".join(("no grade" if c == "look=none" else c.replace("look_strength=", "at ").replace("look=", ""))
                                  for c in changed) + "."
     return p, said, changed
+
+
+def add_grade_range(p: Dict[str, Any], look: str, start: Any, end: Any, *,
+                    strength: Any = 1, duration: float = 0.0) -> Result:
+    """Add a timeline effect for a timed color change without splitting the underlying clip."""
+    name = str(look).strip().lower()
+    if name not in LOOKS or name == "none":
+        raise OpError("Choose a color grade for this range")
+    level = _num(strength, "look strength")
+    if not 0.05 <= level <= 1:
+        raise OpError("Look strength must be 0.05-1")
+    a, b = (_r(_num(value, "grade time")) for value in (start, end))
+    _, lo, hi = window(p, duration)
+    if a < lo or b > hi or b - a < 0.099999:
+        raise OpError(f"Choose at least 0.1 seconds within the kept range {_fmt(lo)}–{_fmt(hi)} s")
+    p = copy.deepcopy(p)
+    ranges = _edit(p).setdefault("fxRanges", [])
+    if len(ranges) >= 8:
+        raise OpError("The timeline supports up to eight effect ranges")
+    used = {item.get("id") for item in ranges if isinstance(item, dict)}
+    index = 1
+    while f"fx_agent_{index}" in used:
+        index += 1
+    ranges.append({"id": f"fx_agent_{index}", "name": f"{name.title()} grade", "start": a, "end": b,
+                   "look": name, "lookStrength": level, "filters": {}})
+    return p, f"Applied the {name} grade from {_fmt(a)} to {_fmt(b)} s.", ["edit.fxRanges"]
+
+
+def update_grade_range(p: Dict[str, Any], range_id: str, *, look: Optional[str] = None,
+                       strength: Any = None) -> Result:
+    """Revise an effect's grade while preserving its timing, filters and other adjustments."""
+    p = copy.deepcopy(p)
+    ranges = _edit(p).get("fxRanges") or []
+    item = next((r for r in ranges if isinstance(r, dict) and r.get("id") == range_id), None)
+    if item is None:
+        raise OpError("Choose a timed effect by its id from read_project")
+    if look is None and strength is None:
+        raise OpError("Provide a grade or strength to change")
+    if look is not None:
+        name = str(look).strip().lower()
+        if name not in LOOKS:
+            raise OpError("Choose a supported color grade")
+        if item.get("name") == f"{str(item.get('look')).title()} grade":
+            item["name"] = f"{name.title()} grade" if name != "none" else "Timed effect"
+        item["look"] = name
+    if strength is not None:
+        level = _num(strength, "look strength")
+        if not 0.05 <= level <= 1:
+            raise OpError("Look strength must be 0.05-1")
+        item["lookStrength"] = level
+    return p, f"Updated the grade on {range_id}.", ["edit.fxRanges"]
+
+
+def set_clip_look(p: Dict[str, Any], clip_id: str, look: str, strength: Any = 1) -> Result:
+    """Set one shot's grade using the same preset and strength as the clip inspector."""
+    name = str(look).strip().lower()
+    if name not in LOOKS:
+        raise OpError("Choose a supported color grade")
+    level = _num(strength, "look strength")
+    if not 0.05 <= level <= 1:
+        raise OpError("Look strength must be 0.05-1")
+    p = copy.deepcopy(p)
+    clip = next((c for c in _edit(p).get("clips") or []
+                 if isinstance(c, dict) and c.get("id") == clip_id), None)
+    if clip is None or clip.get("kind", "video") not in ("video", "image", "freeze"):
+        raise OpError("Choose a visual clip by its timeline id")
+    clip.update(look=name, lookStrength=level)
+    message = f"Cleared the clip grade on {clip_id}." if name == "none" else f"Set {clip_id} to the {name} grade at {level:.0%}."
+    return p, message, ["edit.clips"]
 
 
 def _music_index(p: Dict[str, Any], track_id: Any = None) -> Optional[int]:
@@ -436,9 +627,13 @@ def set_music(p: Dict[str, Any], path: str, *, roots: Optional[List[str]] = None
     vol = None if volume in (None, "") else _num(volume, "music volume")
     if vol is not None and not MUSIC_MIN <= vol <= MUSIC_MAX:
         raise OpError(f"Music volume must be between {MUSIC_MIN} and {MUSIC_MAX}")
-    new_id = (tracks[idx].get("id") if idx is not None else None) or "music_agent"
-    if any(t is not tracks[idx] and isinstance(t, dict) and t.get("id") == new_id for t in tracks):
-        new_id = "music_agent_2"
+    current = tracks[idx] if idx is not None else {}
+    used_ids = {t.get("id") for t in tracks if isinstance(t, dict) and t is not current}
+    new_id = current.get("id") or "music_agent"
+    suffix = 2
+    while new_id in used_ids:
+        new_id = f"music_agent_{suffix}"
+        suffix += 1
     base = {
         "id": new_id, "name": str(name or Path(real).stem)[:80], "path": real, "url": media_url(real),
         "kind": "music", "start": _r(_num(start or 0, "music start")), "trimIn": 0, "duration": 0, "volume": 0.18 if vol is None else vol,
@@ -474,6 +669,146 @@ def mute_music(p: Dict[str, Any], *, muted: bool = True, track_id: Any = None) -
     return p, ("Music muted." if muted else "Music brought back."), ["music_muted" if muted else "music_unmuted"]
 
 
+def set_clip_speed_ramp(p: Dict[str, Any], clip_id: str, points: Any) -> Result:
+    """Set a clip rate curve, ripple its track and resize the clip's motion keyframes."""
+    from compose import clip_length, track_of
+    from .preview import clips_of
+
+    if not isinstance(points, list) or len(points) > 16:
+        raise OpError("Provide up to 16 ramp points")
+    curve = []
+    previous = -1.0
+    for point in points:
+        if not isinstance(point, dict):
+            raise OpError("Each ramp point needs at and speed")
+        at = _num(point.get("at"), "clip progress")
+        speed = _num(point.get("speed"), "speed multiplier")
+        if not 0 <= at <= 1 or at <= previous or not 0.25 <= speed <= 4:
+            raise OpError("Use increasing positions from 0 to 1 and speeds from 0.25x to 4x")
+        curve.append({"at": at, "speed": speed})
+        previous = at
+
+    p = copy.deepcopy(p)
+    clips = _edit(p).get("clips") or []
+    clip = next((c for c in clips if isinstance(c, dict) and c.get("id") == clip_id), None)
+    if clip is None or clip.get("kind", "video") != "video":
+        raise OpError("Choose a video clip by its timeline id")
+    source = next(c for c in clips_of(p) if c.get("id") == clip_id)
+    before = clip_length(source)
+    if before <= 0:
+        raise OpError("The clip has no playable duration")
+    after = clip_length({**source, "curve": curve})
+    if curve:
+        clip["curve"] = curve
+    else:
+        clip.pop("curve", None)
+    finish = source["start"] + before
+    for other in clips:
+        if other is not clip and isinstance(other, dict) and track_of(other) == track_of(clip):
+            start = _num(other.get("start", 0), "clip start")
+            if start >= finish - 1e-6:
+                other["start"] = start + after - before
+    for keys in (clip.get("keyframes") or {}).values():
+        for key in keys:
+            key["t"] *= after / before
+    return p, f"Updated the speed ramp on {clip_id}.", ["edit.clips"]
+
+
+MOTION_RANGES = {"x": (-100, 200), "y": (-100, 200), "scale": (0.05, 8),
+                 "rotation": (-360, 360), "opacity": (0, 1),
+                 **{axis: (-TILT_LIMIT, TILT_LIMIT) for axis in TILT_AXES}}
+MOTION_EASES = ("linear", "in", "out", "inout", "hold")
+
+
+def set_clip_motion(p: Dict[str, Any], clip_id: str, property: str, points: Any) -> Result:
+    """Replace one motion curve using seconds local to the clip after playback speed is applied."""
+    from compose import clip_length
+    from .preview import clips_of
+
+    if property not in MOTION_RANGES:
+        raise OpError("Choose a supported motion property")
+    if not isinstance(points, list) or len(points) > 16:
+        raise OpError("Provide up to 16 motion points")
+    source = next((c for c in clips_of(p) if c.get("id") == clip_id), None)
+    if source is None or source.get("kind", "video") not in ("video", "image"):
+        raise OpError("Choose a video or image clip by its timeline id")
+    duration = clip_length(source)
+    low, high = MOTION_RANGES[property]
+    keys = []
+    previous = -1.0
+    for point in points:
+        if not isinstance(point, dict):
+            raise OpError("Each motion point needs seconds and v")
+        second = _num(point.get("seconds"), "clip time")
+        value = _num(point.get("v"), property)
+        ease = point.get("ease", "inout")
+        if not 0 <= second <= duration or second <= previous:
+            raise OpError(f"Use increasing times from 0 to {duration:.3f} seconds within the clip")
+        if not low <= value <= high or ease not in MOTION_EASES:
+            raise OpError(f"{property} must be from {low} to {high}, with a supported easing")
+        keys.append({"t": second, "v": value, "ease": ease})
+        previous = second
+    p = copy.deepcopy(p)
+    clip = next(c for c in _edit(p)["clips"] if isinstance(c, dict) and c.get("id") == clip_id)
+    curves = dict(clip.get("keyframes") or {})
+    if keys:
+        curves[property] = keys
+    else:
+        curves.pop(property, None)
+    if curves:
+        clip["keyframes"] = curves
+    else:
+        clip.pop("keyframes", None)
+    times = ", ".join(f"{key['t']:g}" for key in keys)
+    summary = f"Updated {property} motion on {clip_id} at clip seconds {times}." if keys else f"Cleared {property} motion on {clip_id}."
+    return p, summary, ["edit.clips"]
+
+
+def set_clip_transition(p: Dict[str, Any], clip_id: str, kind: str, duration: Any = None) -> Result:
+    """Set the transition into a main-track clip using the same cuts and effect IDs as the renderer."""
+    from compose import clip_length, normalize
+    from .preview import clips_of
+
+    if kind not in CUT_TRANSITIONS and kind not in BLEND_TRANSITIONS:
+        raise OpError("Choose a supported transition")
+    if duration is not None and kind not in BLEND_TRANSITIONS:
+        raise OpError("Only blending transitions support a custom duration")
+    seconds = 0.6 if duration is None else _num(duration, "transition duration")
+    if not 0.2 <= seconds <= 2.5:
+        raise OpError("Transition duration must be from 0.2 to 2.5 seconds")
+    clips = normalize(clips_of(p))
+    index = next((i for i, clip in enumerate(clips) if clip.get("id") == clip_id), None)
+    if index is None:
+        raise OpError("Choose a main-track clip by its timeline id")
+    if kind != "none":
+        if index == 0:
+            raise OpError("A transition needs a clip before this one")
+        previous, current = clips[index - 1:index + 1]
+        if abs(current["start"] - previous["start"] - clip_length(previous)) >= 0.02:
+            raise OpError("The two clips must touch on the timeline")
+        if kind in BLEND_TRANSITIONS and min(clip_length(previous), clip_length(current)) * 0.9 < 0.08:
+            raise OpError("Both clips need enough footage to blend")
+    p = copy.deepcopy(p)
+    clip = next(c for c in _edit(p)["clips"] if isinstance(c, dict) and c.get("id") == clip_id)
+    if kind == "none":
+        clip.pop("transition", None)
+        message = f"Cleared the transition into {clip_id}."
+    else:
+        clip["transition"] = {"type": kind, "duration": seconds}
+        message = f"Set the {kind.replace('_', ' ')} transition into {clip_id}."
+    return p, message, ["edit.clips"]
+
+
+def set_speed(p: Dict[str, Any], speed: Any) -> Result:
+    """Set whole-project playback speed while keeping edits in source-time coordinates."""
+    rate = _num(speed, "playback speed")
+    if not 0.25 <= rate <= 4:
+        raise OpError("Playback speed must be from 0.25x to 4x")
+    p = copy.deepcopy(p)
+    _edit(p)["speed"] = _r(rate)
+    return p, f"Playback speed set to {_r(rate):g}x.", ["edit.speed"]
+
+
 def set_volume(p: Dict[str, Any], volume: Any) -> Result:
     """The video's own sound level: 0 = silent, 1 = as recorded, up to 2."""
     v = _num(volume, "volume")
@@ -492,6 +827,14 @@ def _overlay(p: Dict[str, Any], overlay_id: Any) -> int:
         if isinstance(o, dict) and o.get("id") == overlay_id:
             return i
     raise OpError(f"There is no picture with id '{overlay_id}'")
+
+
+def _position(value: Any, what: str) -> float:
+    """A centre position as a percentage of the frame; rejects NaN and values that would put the item off-frame."""
+    n = _num(value, what)
+    if not 0 <= n <= 100:
+        raise OpError(f"{what} is a position in % of the frame (0-100)")
+    return _r(n)
 
 
 def add_overlay(p: Dict[str, Any], path: str, *, roots: Optional[List[str]] = None, start: Any = 0, end: Any = None,
@@ -523,8 +866,9 @@ def add_overlay(p: Dict[str, Any], path: str, *, roots: Optional[List[str]] = No
     n = 1
     while f"img_agent_{n}" in used:
         n += 1
+    px, py = _position(x, "x"), _position(y, "y")
     item = {"id": f"img_agent_{n}", "path": real, "url": media_url(real),
-            "name": str(name or Path(real).stem)[:80], "start": _r(a), "end": _r(b), "x": _r(x), "y": _r(y), "scale": _r(sc),
+            "name": str(name or Path(real).stem)[:80], "start": _r(a), "end": _r(b), "x": px, "y": py, "scale": _r(sc),
             "opacity": _r(op), "fadeIn": _r(_num(fade_in, "fade in")), "fadeOut": _r(_num(fade_out, "fade out"))}
     if push not in (None, "", 0):
         item["push"] = _r(_num(push, "push"))
@@ -583,19 +927,35 @@ def remove_overlay(p: Dict[str, Any], overlay_id: Any) -> Result:
 # ─────────────────────────────────────────────────────────────
 # Titles
 # ─────────────────────────────────────────────────────────────
+TITLE_ANIMATIONS = ("none", "fade", "pop", "slide_up", "slide_down", "zoom", "spin", "blink", "typewriter")
+
+
+def _title_text(text: Any) -> str:
+    msg = " ".join(str(text or "").split())
+    if not msg:
+        raise OpError("The title needs some words")
+    if len(msg) > 200:
+        raise OpError("That title is too long (200 characters at most)")
+    return msg
+
+
+def _title_color(color: Any) -> str:
+    col = str(color or "#FFFFFF").strip().lstrip("#").upper()
+    if len(col) != 6 or any(c not in "0123456789ABCDEF" for c in col):
+        raise OpError("Colour must be six hex digits, like #FFFFFF or #111111")
+    col = "#" + col
+    return col
+
+
 def add_text(p: Dict[str, Any], text: str, *, start: Any = 0, end: Any = None, x: Any = 50, y: Any = 18,
-             size: Any = 8, color: Any = "#FFFFFF", duration: float = 0.0) -> Result:
+             size: Any = 8, color: Any = "#FFFFFF", anim: str = "none", duration: float = 0.0) -> Result:
     """A title on screen from `start` (to `end`, or to the end of the kept part).
 
     `size` is the editor's own unit: the text's height in % of the frame (2-24 is the range the Layers slider offers,
     the default 8 is a headline). `color` is written back as `#RRGGBB`, the form the player paints and the exporter
     reads, so a title made here looks the same in the studio as in the finished file.
     """
-    msg = " ".join(str(text or "").split())
-    if not msg:
-        raise OpError("The title needs some words")
-    if len(msg) > 200:
-        raise OpError("That title is too long (200 characters at most)")
+    msg = _title_text(text)
     d, lo, hi = window(p, duration)
     a = _num(start or 0, "title start")
     b = _num(end, "title end") if end not in (None, "") else hi
@@ -604,20 +964,44 @@ def add_text(p: Dict[str, Any], text: str, *, start: Any = 0, end: Any = None, x
         raise OpError("Show the title for at least 0.3 s")
     if d and b > d + 0.01:
         raise OpError(f"The video is {_fmt(d)} s long; a title cannot end at {_fmt(b)} s")
-    col = str(color or "#FFFFFF").strip().lstrip("#").upper()
-    if len(col) != 6 or any(c not in "0123456789ABCDEF" for c in col):
-        raise OpError("Colour must be six hex digits, like #FFFFFF or #111111")
-    col = "#" + col
+    col = _title_color(color)
+    if anim not in TITLE_ANIMATIONS:
+        raise OpError("Choose a supported title animation")
     p = copy.deepcopy(p)
     texts = _list(p, "texts")
     used = {t.get("id") for t in texts if isinstance(t, dict)}
     n = 1
     while f"text_agent_{n}" in used:
         n += 1
-    item = {"id": f"text_agent_{n}", "text": msg, "start": _r(a), "end": _r(b), "x": _r(x), "y": _r(y),
-            "size": _r(min(24.0, max(2.0, _num(size, "size")))), "color": col, "bold": True}
+    px, py = _position(x, "x"), _position(y, "y")
+    item = {"id": f"text_agent_{n}", "text": msg, "start": _r(a), "end": _r(b), "x": px, "y": py,
+            "size": _r(min(24.0, max(2.0, _num(size, "size")))), "color": col, "bold": True, "anim": anim}
+    fields = ("text", "start", "end", "x", "y", "size", "color", "bold", "anim")
+    if any(isinstance(existing, dict) and all(_same(existing.get(k), item[k]) for k in fields)
+           for existing in texts):
+        return p, f"The title '{msg}' is already present at those times.", []
     texts.append(item)
     return p, f"Added the title '{msg}' from {_fmt(a)} s to {_fmt(b)} s.", [f"text:{item['id']}"]
+
+
+def update_title(p: Dict[str, Any], title_id: str, *, text: Optional[str] = None,
+                 color: Optional[str] = None, anim: Optional[str] = None) -> Result:
+    """Revise the visible content of one title, keeping its timing and placement."""
+    if text is None and color is None and anim is None:
+        raise OpError("Give new wording, color or animation")
+    p = copy.deepcopy(p)
+    title = next((t for t in p.get("texts") or [] if isinstance(t, dict) and t.get("id") == title_id), None)
+    if title is None:
+        raise OpError("Choose a title by its id from read_project")
+    if text is not None:
+        title["text"] = _title_text(text)
+    if color is not None:
+        title["color"] = _title_color(color)
+    if anim is not None:
+        if anim not in TITLE_ANIMATIONS:
+            raise OpError("Choose a supported title animation")
+        title["anim"] = anim
+    return p, f"Updated the title '{title.get('text', '')}'.", [f"text_moved:{title_id}"]
 
 
 # ─────────────────────────────────────────────────────────────
@@ -652,6 +1036,9 @@ def update_caption(p: Dict[str, Any], caption_id: Any, *, text: Any = None, star
     p = copy.deepcopy(p)
     i = _caption(p, caption_id)
     c = dict(p["captions"][i])
+    old_start = float(c.get("start", 0) or 0)
+    old_end = float(c.get("end", 0) or 0)
+    retimed = False
     if text not in (None, ""):
         msg = " ".join(str(text).split())
         if not msg:
@@ -670,9 +1057,101 @@ def update_caption(p: Dict[str, Any], caption_id: Any, *, text: Any = None, star
         c["end"] = _r(_num(end, "caption end"))
     if float(c.get("end", 0)) - float(c.get("start", 0)) < 0.05:
         raise OpError("A caption must last at least 0.05 s")
+    # Moving a caption without moving its words would leave the karaoke highlight on the old seconds. A manual
+    # retime scales the word times with the caption; a text rewrite already spread fresh word times above.
+    if c.get("words") and not (text not in (None, "") and replace_words):
+        new_start, new_end = float(c.get("start", 0) or 0), float(c.get("end", 0) or 0)
+        if old_end - old_start > 0.05 and abs(new_start - old_start) + abs(new_end - old_end) > 1e-9:
+            scale = (new_end - new_start) / (old_end - old_start)
+            moved = []
+            for word in c["words"]:
+                if not isinstance(word, dict):
+                    continue
+                try:
+                    wa, wb = float(word.get("start")), float(word.get("end"))
+                except (TypeError, ValueError):
+                    moved.append(word)
+                    continue
+                if not (math.isfinite(wa) and math.isfinite(wb)):
+                    moved.append(word)
+                    continue
+                a = min(new_end, max(new_start, new_start + (wa - old_start) * scale))
+                b = min(new_end, max(a, new_start + (wb - old_start) * scale))
+                moved.append({**word, "start": _r(a), "end": _r(b)})
+            c["words"] = moved
+            retimed = True
     p["captions"][i] = c
     fields = [k for k, v in (("text", text), ("start", start), ("end", end)) if v not in (None, "")]
-    return p, f"Updated caption '{caption_id}' ({', '.join(fields)}).", [f"caption:{caption_id}:{f}" for f in fields]
+    keys = [f"caption:{caption_id}:{f}" for f in fields]
+    if (text not in (None, "") and c.get("words") and replace_words) or retimed:
+        keys.append(f"caption:{caption_id}:words")
+    return p, f"Updated caption '{caption_id}' ({', '.join(fields)}).", keys
+
+
+def set_captions(p: Dict[str, Any], captions: Any, *, duration: float = 0.0) -> Result:
+    """Replace the project's subtitles with a transcript's captions.
+
+    The transcription is the source of truth here: each caption keeps its id, times, text and per-word timings, so
+    the word highlight and the caption styling keep working. Malformed or empty captions are dropped; at least one
+    has to survive, because "transcribed nothing" must not silently erase subtitles the user had.
+    """
+    if not isinstance(captions, list) or not captions:
+        raise OpError("The transcription returned no captions")
+    cleaned: List[Dict[str, Any]] = []
+    used_ids: set = set()
+    for n, raw in enumerate(captions, 1):
+        if not isinstance(raw, dict):
+            continue
+        text = " ".join(str(raw.get("text") or "").split())
+        if not text:
+            continue
+        try:
+            a, b = float(raw.get("start")), float(raw.get("end"))
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(a) and math.isfinite(b)) or b - a < 0.05:
+            continue
+        item = copy.deepcopy(raw)
+        base_id = str(raw.get("id") or f"cap_agent_{n}")
+        item_id, suffix = base_id, 2
+        while item_id in used_ids:                       # duplicate ids collapse keyed lists and hide one caption
+            item_id = f"{base_id}_{suffix}"
+            suffix += 1
+        used_ids.add(item_id)
+        item["id"] = item_id
+        item["start"], item["end"], item["text"] = _r(a), _r(b), text
+        words = raw.get("words")
+        if isinstance(words, list):
+            kept = []
+            for w in words:
+                if not isinstance(w, dict) or not str(w.get("text") or "").strip():
+                    continue
+                try:
+                    wa, wb = float(w.get("start")), float(w.get("end"))
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(wa) and math.isfinite(wb) and wb > wa:
+                    kept.append({**w, "text": str(w.get("text")).strip(), "start": _r(wa), "end": _r(wb)})
+            if kept:
+                item["words"] = kept
+            else:
+                item.pop("words", None)
+        cleaned.append(item)
+    if not cleaned:
+        raise OpError("The transcription returned no usable captions")
+    p = copy.deepcopy(p)
+    old_items = [c for c in p.get("captions") or [] if isinstance(c, dict)]
+    old_by_id = {str(c.get("id")): c for c in old_items}
+    old_ids = [str(c.get("id")) for c in old_items]
+    new_ids = [c["id"] for c in cleaned]
+    had = len(old_ids)
+    p["captions"] = cleaned
+    said = f"Added {len(cleaned)} captions" + (f", replacing {had}" if had else "") + "."
+    keys = [f"caption:{c['id']}" for c in cleaned
+            if c["id"] not in old_by_id or not _same(old_by_id[c["id"]], c)]
+    if old_ids != new_ids and len(old_ids) == len(new_ids) and set(old_ids) == set(new_ids):
+        keys.append("caption_order")                    # same captions, new reading order: a real change
+    return p, said, keys
 
 
 def set_caption_style(p: Dict[str, Any], *, style_id: Any = None, preset: Any = None, font_size: Any = None,
@@ -746,7 +1225,7 @@ def apply_principle(p: Dict[str, Any], ops: List[Dict[str, Any]], *, roots: Opti
         args = dict(op.get("args") or {})
         if name in ("add_overlay", "set_music"):
             args.setdefault("roots", roots)
-        if name in ("add_zoom", "add_overlay", "add_text", "set_trim"):
+        if name in ("add_zoom", "add_overlay", "add_text", "set_trim", "add_grade_range"):
             args.setdefault("duration", duration)
         try:
             current, summary, changed = fn(current, **args)
@@ -759,10 +1238,33 @@ def apply_principle(p: Dict[str, Any], ops: List[Dict[str, Any]], *, roots: Opti
     return current, " ".join(summaries), keys
 
 
+def api_listing() -> str:
+    """A compact catalog of the edit functions for the model: name, signature, first docstring line.
+
+    `run_code` scripts and the `read_api` tool use this instead of introspecting the module. Introspection of a
+    module's internals can hand back `__future__._Feature` objects, whose source does not exist, and a small model
+    reading a traceback has wasted its turn. This listing is exactly the callable surface scripts should use.
+    """
+    import inspect
+
+    lines: List[str] = []
+    for name in sorted(OPS):
+        fn = OPS[name]
+        try:
+            signature = str(inspect.signature(fn))
+        except (TypeError, ValueError):
+            signature = "(...)"
+        doc = (inspect.getdoc(fn) or "").split("\n")[0]
+        lines.append(f"{name}{signature} — {doc}")
+    return "\n".join(lines)
+
+
 # The op name → function table the tool layer and the phrasebook both use. Every entry takes (project, **args).
 OPS: Dict[str, Callable[..., Result]] = {
-    "add_zoom": add_zoom, "remove_zoom": remove_zoom, "scale_zooms": scale_zooms, "set_trim": set_trim,
+    "add_zoom": add_zoom, "remove_zoom": remove_zoom, "scale_zooms": scale_zooms, "set_trim": set_trim, "cut_range": cut_range,
+    "trim_dead_air": trim_dead_air,
     "set_output": set_output, "add_overlay": add_overlay, "move_overlay": move_overlay, "remove_overlay": remove_overlay,
-    "add_text": add_text, "update_caption": update_caption, "set_caption_style": set_caption_style,
-    "set_music": set_music, "mute_music": mute_music, "set_volume": set_volume, "set_look": set_look,
+    "add_text": add_text, "update_title": update_title, "update_caption": update_caption, "set_captions": set_captions, "set_caption_style": set_caption_style,
+    "set_music": set_music, "mute_music": mute_music, "set_volume": set_volume, "set_speed": set_speed, "set_clip_speed_ramp": set_clip_speed_ramp,
+    "set_clip_transition": set_clip_transition, "set_clip_motion": set_clip_motion, "set_clip_look": set_clip_look, "add_grade_range": add_grade_range, "update_grade_range": update_grade_range, "set_look": set_look,
 }

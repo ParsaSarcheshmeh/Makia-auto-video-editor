@@ -107,6 +107,8 @@ export const ClipInspector: React.FC<{ ctx: StudioCtx; c: Clip }> = ({ ctx, c })
           <KeyedSlider c={c} prop="y" ctx={ctx} label="Up / down" min={-50} max={150} step={1} format={(v) => `${Math.round(v)}%`} reset={50} onValue={(v) => patchT({ y: v })} />
         </div>
         <KeyedSlider c={c} prop="rotation" ctx={ctx} label="Rotate" min={-180} max={180} step={1} format={(v) => `${Math.round(v)}°`} reset={0} onValue={(v) => patchT({ rotation: v })} />
+        <KeyedSlider c={c} prop="tiltX" ctx={ctx} label="Tilt up / down" min={-45} max={45} step={1} format={(v) => `${Math.round(v)}°`} reset={0} onValue={(v) => patchT({ tiltX: v })} />
+        <KeyedSlider c={c} prop="tiltY" ctx={ctx} label="Tilt left / right" min={-45} max={45} step={1} format={(v) => `${Math.round(v)}°`} reset={0} onValue={(v) => patchT({ tiltY: v })} />
         <KeyedSlider c={c} prop="opacity" ctx={ctx} label="Opacity" min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} reset={1} onValue={(v) => patchT({ opacity: v })} />
         <div className="grid grid-cols-2 gap-1.5">
           <Toggle checked={t.hflip} onChange={(v) => patchT({ hflip: v })} label="Mirror" />

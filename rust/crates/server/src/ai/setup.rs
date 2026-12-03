@@ -81,7 +81,9 @@ fn ids(cfg: &Config, language: &str) -> (Vec<String>, Vec<String>) {
     }
     essentials.push("deepfilternet3".into());
     let mut extras = vec!["sd-engine".to_owned(), picture_model(cfg)];
-    extras.extend(["subject-models", "voice-models", "realesrgan-ncnn", "rife-ncnn", "timelens2-2b", "speaker-engine", "filler-detector", "music-engine", "acestep-turbo"].map(str::to_owned));
+    extras.extend(["subject-models", "voice-models", "realesrgan-ncnn", "rife-ncnn", "timelens2-2b", "speaker-engine", "filler-detector", "music-engine",
+                   if machine::profile(None).get("vram_total_mb").and_then(Value::as_i64).unwrap_or(0) >= 7500 { "acestep-turbo" } else { "acestep-turbo-lite" }]
+        .into_iter().map(str::to_owned));
     (essentials, extras)
 }
 

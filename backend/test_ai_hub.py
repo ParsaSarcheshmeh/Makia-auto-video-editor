@@ -234,6 +234,21 @@ def test_store() -> None:
     assert len(store.list_providers()) == 30  # no limit on providers
     for m in many:
         store.delete_provider(m["id"])
+    # A hand-edited or half-written settings file must not take every AI call down: wrong shapes are ignored field
+    # by field, and a missing task still gets its default route.
+    saved = store.SETTINGS_PATH.read_text(encoding="utf-8") if store.SETTINGS_PATH.exists() else None
+    try:
+        store.SETTINGS_PATH.write_text(json.dumps({"providers": None, "routes": None, "prefs": "broken"}), encoding="utf-8")
+        snap = store.snapshot()
+        assert snap["providers"] == [] and snap["prefs"]["keep_alive_min"] == 5, snap
+        assert snap["routes"]["agent"]["source"] == "auto", snap["routes"]
+        store.add_provider({"name": "After damage", "protocol": "openai", "base_url": "http://good:1"})
+        assert store.list_providers()[0]["name"] == "After damage"
+    finally:
+        if saved is None:
+            store.SETTINGS_PATH.unlink(missing_ok=True)
+        else:
+            store.SETTINGS_PATH.write_text(saved, encoding="utf-8")
 
 
 def test_clients_and_proxy() -> None:
@@ -325,6 +340,18 @@ def test_music_engine_safety() -> None:
         manager.log = real_log
 
 
+def test_assistant_auto_route_prefers_smaller_unlisted_models(monkeypatch) -> None:
+    entries = [
+        {"id": "large", "name": "Large", "size_gb": 12},
+        {"id": "unknown", "name": "Unknown", "size_gb": 0},
+        {"id": "small", "name": "Small", "size_gb": 2},
+    ]
+    monkeypatch.setattr(catalog, "for_task", lambda *args, **kwargs: entries)
+    assert router.pick_local("agent").model == "small"
+    entries.append({"id": "gemma-4-e2b-qat", "name": "Curated", "size_gb": 3})
+    assert router.pick_local("agent").model == "gemma-4-e2b-qat"
+
+
 def test_catalog() -> None:
     status = catalog.status()
     assert status["models"] and status["machine"]["ram_total_mb"] > 0
@@ -357,7 +384,7 @@ def test_external_models_and_placement_flags() -> None:
 
     # Any chat model serves every text task; only one with a projector can see (and so edit videos).
     text = catalog.widen_tasks(entry(["verify"]))
-    assert {"verify", "emphasis", "ideas", "effects", "translate", "plan"} <= set(text["tasks"])
+    assert {"verify", "emphasis", "ideas", "effects", "translate", "plan", "agent"} <= set(text["tasks"])
     assert "autoedit" not in text["tasks"] and "vision" not in text["tasks"]
     seeing = catalog.widen_tasks(entry(["verify"], roles=("model", "mmproj")))
     assert {"autoedit", "vision", "plan", "translate"} <= set(seeing["tasks"])
@@ -688,6 +715,57 @@ def test_remote_transcribe(clip: Path) -> None:
     text = " ".join(c.text for c in result.captions)
     assert "hello" in text and "world" in text and meta["kind"] == "provider"
     store.delete_provider(prov["id"])
+
+
+def test_transcription_cuda_oom_falls_back_to_cpu() -> None:
+    from ai import transcribe
+    from transcriber import TranscriptionResult
+
+    devices = []
+
+    class FakeWhisper:
+        def __init__(self, *, model_size, device):
+            devices.append(device)
+
+        def transcribe(self, video, cache, **kwargs):
+            if len(devices) == 1:
+                raise RuntimeError("CUDA out of memory while loading the speech model")
+            return TranscriptionResult(language="en", duration=1.0, captions=[])
+
+    target = router.Target(task="transcribe", kind="local", label="Whisper small",
+                           entry={"runtime": "whisper", "whisper_size": "small"})
+    with patch.object(router, "resolve", return_value=target), patch.object(transcribe, "VideoTranscriber", FakeWhisper):
+        result, meta = transcribe._run(TMP / "clip.mp4", TMP, language="en", pacing="balanced",
+                                       auto_emoji=False, hotwords=None)
+    assert devices == ["cuda", "cpu"], devices
+    assert result.language == "en" and meta["model"] == "small"
+
+    class BrokenWhisper(FakeWhisper):
+        def transcribe(self, video, cache, **kwargs):
+            raise ValueError("the audio file is damaged")
+
+    with patch.object(router, "resolve", return_value=target), patch.object(transcribe, "VideoTranscriber", BrokenWhisper):
+        try:
+            transcribe._run(TMP / "clip.mp4", TMP, language="en", pacing="balanced", auto_emoji=False, hotwords=None)
+            raise AssertionError("an unrelated transcription failure was hidden by the CPU fallback")
+        except ValueError as exc:
+            assert "damaged" in str(exc)
+
+
+def test_audio_cache_is_per_source_file(tmp_path=None) -> None:
+    from transcriber import audio_cache_path
+
+    root = Path(tmp_path) if tmp_path is not None else Path(tempfile.mkdtemp(prefix="vs_cache_key_"))
+    one = root / "a" / "clip.mp4"
+    two = root / "b" / "clip.mp4"
+    for path in (one, two):
+        path.parent.mkdir()
+        path.write_bytes(b"not a video, only the path matters here")
+    first = audio_cache_path(one, root / "cache")
+    assert first == audio_cache_path(one, root / "cache")
+    assert first != audio_cache_path(two, root / "cache")
+    one.write_bytes(b"a changed file")
+    assert audio_cache_path(one, root / "cache") != first
 
 
 def test_images_sizes() -> None:
@@ -1100,6 +1178,8 @@ def main() -> None:
         ("hf browser", test_hf_browser),
         ("check+verify", test_check_and_verify), ("emphasis", test_emphasis), ("emphasis guard", test_emphasis_guard), ("translate", test_translate),
         ("effects+ideas", test_effects_ai_and_ideas), ("image sizes", test_images_sizes),
+        ("audio cache key", test_audio_cache_is_per_source_file),
+        ("whisper cpu fallback", test_transcription_cuda_oom_falls_back_to_cpu),
     ]:
         fn()
         print("ok", name)

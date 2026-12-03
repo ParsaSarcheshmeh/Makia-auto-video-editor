@@ -553,7 +553,7 @@ export function trimToWindow(clips: Clip[], path: string, start: number, end: nu
   const main = byStart(mainClips(clips))
   const first = main.find((c) => c.path === path && c.kind === 'video')
   if (!first) return { clips, head: 0 }
-  const head = Math.max(0, start - first.srcIn)
+  const head = Math.max(0, (start - first.srcIn) / Math.max(0.05, first.speed))
   const kept: Clip[] = []
   for (const c of main) {
     if (c.path !== path || c.kind !== 'video') {

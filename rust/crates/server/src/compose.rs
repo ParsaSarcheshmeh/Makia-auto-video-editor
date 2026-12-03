@@ -29,9 +29,12 @@ const MAX_TRACK: i64 = 4;
 const CURVE_CHUNKS: usize = 16;
 const MIN_RATE: f64 = 0.1;
 const MAX_RATE: f64 = 16.0;
+/// Perspective tilt axes and their limit, matching `backend/compose.py`.
+const TILT_AXES: [&str; 2] = ["tiltX", "tiltY"];
+const TILT_LIMIT: f64 = 45.0;
 /// Seconds of sound dipped on each side of a cut between two main-track clips.
 const SEAM_FADE: f64 = 0.008;
-const ANIMATED: [&str; 5] = ["x", "y", "scale", "rotation", "opacity"];
+const ANIMATED: [&str; 7] = ["x", "y", "scale", "rotation", "opacity", "tiltX", "tiltY"];
 
 fn blend_mode(m: &str) -> Option<&'static str> {
     Some(match m {
@@ -222,6 +225,7 @@ fn is_still(c: &Clip) -> bool {
         && (f(t, "opacity", 1.0) - 1.0).abs() < 1e-6
         && (f(t, "x", 50.0) - 50.0).abs() < 1e-6
         && (f(t, "y", 50.0) - 50.0).abs() < 1e-6
+        && TILT_AXES.iter().all(|axis| f(t, axis, 0.0).abs() < 1e-9)
         && !truthy(c, "mask")
         && !is_animated(c)
 }
@@ -379,6 +383,48 @@ fn atempo_chain(speed: f64) -> Vec<String> {
     parts
 }
 
+/// Perspective projection around the clip's centre, matching Python's `_perspective_filters`.
+fn perspective_filters(c: &Clip, fps: f64, head: f64) -> Vec<String> {
+    let empty = Map::new();
+    let t = obj(c, "transform").filter(|t| !t.is_empty()).unwrap_or(&empty);
+    let points: Vec<Vec<Key>> = TILT_AXES.iter().map(|axis| key_points(c, axis)).collect();
+    let bases: Vec<f64> = TILT_AXES
+        .iter()
+        .map(|axis| clamp(Some(&t.get(*axis).cloned().unwrap_or(json!(0.0))), -TILT_LIMIT, TILT_LIMIT))
+        .collect();
+    if points.iter().all(Vec::is_empty) && bases.iter().all(|b| b.abs() < 1e-9) {
+        return Vec::new();
+    }
+    // FFmpeg counts input frames from one. The transition's lead-in precedes clip-local time zero.
+    let clock = format!("((in-1)/{fps:.8}-{head:.8})");
+    let angles: Vec<String> = points
+        .iter()
+        .zip(&bases)
+        .map(|(keys, base)| {
+            let pts: Vec<Key> = keys.iter().map(|(a, b, e)| (*a, clampf(*b, -TILT_LIMIT, TILT_LIMIT), e.clone())).collect();
+            format!("({})*PI/180", kf_expr(&pts, *base, &clock))
+        })
+        .collect();
+    let (ax, ay) = (&angles[0], &angles[1]);
+    let distance = "(2*max(W-4,H-4))";
+    let mut corners: Vec<String> = Vec::new();
+    for (n, (sx, sy)) in [(-1, -1), (1, -1), (-1, 1), (1, 1)].iter().enumerate() {
+        let x = format!("({sx}*W/2)");
+        let y = format!("({sy}*H/2)");
+        let depth = format!("(-{x}*sin({ay})+{y}*sin({ax})*cos({ay}))");
+        let zoom = format!("({distance}/({distance}-{depth}))");
+        corners.push(format!("x{n}='W/2+({x}*cos({ay})+{y}*sin({ax})*sin({ay}))*{zoom}'"));
+        corners.push(format!("y{n}='H/2+{y}*cos({ax})*{zoom}'"));
+    }
+    vec![
+        "format=yuva444p".into(),
+        "pad=iw+4:ih+4:2:2:color=black@0".into(),
+        format!("perspective=sense=destination:eval=frame:{}", corners.join(":")),
+        "crop=iw-4:ih-4:2:2".into(),
+        "format=rgba".into(),
+    ]
+}
+
 /// Mask, opacity, size and turn: the label of a picture with transparency.
 #[allow(clippy::too_many_arguments)]
 fn transform_stage(g: &mut Graph, c: &Clip, src: &str, fw: i64, fh: i64, fps: f64, stream_len: f64, head: f64) -> Result<String, String> {
@@ -386,7 +432,7 @@ fn transform_stage(g: &mut Graph, c: &Clip, src: &str, fw: i64, fh: i64, fps: f6
     let t = obj(c, "transform").filter(|t| !t.is_empty()).unwrap_or(&empty);
     let ct = if head != 0.0 { format!("t-{head:.5}") } else { "t".to_owned() };
     let ct_geq = ct.replacen('t', "T", 1);
-    let [kx, ky, ks, kr, ko] = ANIMATED.map(|p| key_points(c, p));
+    let [kx, ky, ks, kr, ko, _tx, _ty] = ANIMATED.map(|p| key_points(c, p));
     let _ = (kx, ky);
     let base_scale = clamp(Some(&t.get("scale").cloned().unwrap_or(json!(1.0))), 0.05, 8.0);
     let base_rot = clamp(Some(&t.get("rotation").cloned().unwrap_or(json!(0.0))), -360.0, 360.0);
@@ -426,7 +472,7 @@ fn transform_stage(g: &mut Graph, c: &Clip, src: &str, fw: i64, fh: i64, fps: f6
         g.add(format!("[{cur}]format=rgba[{cur}f]"));
         cur = format!("{cur}f");
     }
-    let mut chain: Vec<String> = Vec::new();
+    let mut chain: Vec<String> = perspective_filters(c, fps, head);
     if !ks.is_empty() {
         let pts: Vec<Key> = ks.iter().map(|(a, b, e)| (*a, clampf(*b, 0.05, 8.0), e.clone())).collect();
         let se = kf_expr(&pts, base_scale, &ct);
@@ -677,10 +723,15 @@ fn blend_plan(clips: &[Clip]) -> Vec<Option<(String, f64)>> {
 
 /// The command that renders the video tracks, its length, and the scratch files to delete afterwards.
 pub async fn build_command(cfg: &Config, clips: &[Clip], out_path: &Path, width: i64, height: i64, fps: f64) -> Result<(Vec<String>, f64, Vec<PathBuf>), String> {
+    build_command_with(cfg, clips, out_path, width, height, fps, false).await
+}
+
+/// `build_command` with the encoder forced to the processor (`software`), for a retry after the card refuses.
+pub async fn build_command_with(cfg: &Config, clips: &[Clip], out_path: &Path, width: i64, height: i64, fps: f64, software: bool) -> Result<(Vec<String>, f64, Vec<PathBuf>), String> {
     let main = normalize(clips);
     let upper = layers_of(clips);
     let total = total_seconds(clips);
-    let nvenc = crate::encoders::usable(&cfg.root).await.contains("h264_nvenc");
+    let nvenc = !software && crate::encoders::usable(&cfg.root).await.contains("h264_nvenc");
     let mut g = Graph { scratch: out_path.parent().map(Path::to_path_buf).unwrap_or_default(), inputs: Vec::new(), count: 0, parts: Vec::new(), uid: 0, temp_files: Vec::new() };
     let mut probes: HashMap<String, MediaInfo> = HashMap::new();
     let plan = blend_plan(&main);
@@ -850,12 +901,28 @@ pub async fn compose_main(cfg: &Config, clips: &[Clip], out_path: &Path, mut pro
     if let Some(dir) = out_path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    let (cmd, total, scratch) = build_command(cfg, clips, out_path, width, height, fps).await?;
-    let ran = crate::editor::run_ffmpeg(cfg, &cmd, |t, _, _| {
+    let (mut cmd, total, mut scratch) = build_command_with(cfg, clips, out_path, width, height, fps, false).await?;
+    let mut ran = crate::editor::run_ffmpeg(cfg, &cmd, |t, _, _| {
         let pct = crate::util::py_round(t / total.max(0.1) * 100.0, 1).min(99.0);
         progress(json!({"stage": "composing", "percent": pct, "message": "putting the clips together"}));
     })
     .await;
+    let retry = matches!(&ran, Err(tail) if crate::encoders::gpu_failed(tail));
+    if retry {
+        for p in scratch.drain(..) {
+            let _ = std::fs::remove_file(p);
+        }
+        let _ = std::fs::remove_file(out_path);
+        progress(json!({"stage": "composing", "percent": 0.0, "message": "graphics card busy; composing on the processor"}));
+        let (c, _total, s) = build_command_with(cfg, clips, out_path, width, height, fps, true).await?;
+        cmd = c;
+        scratch = s;
+        ran = crate::editor::run_ffmpeg(cfg, &cmd, |t, _, _| {
+            let pct = crate::util::py_round(t / total.max(0.1) * 100.0, 1).min(99.0);
+            progress(json!({"stage": "composing", "percent": pct, "message": "putting the clips together"}));
+        })
+        .await;
+    }
     for p in scratch {
         let _ = std::fs::remove_file(p);
     }

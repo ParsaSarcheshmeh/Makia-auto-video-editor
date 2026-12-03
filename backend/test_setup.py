@@ -19,7 +19,7 @@ from unittest.mock import patch
 BACKEND = Path(__file__).resolve().parent
 sys.path.insert(0, str(BACKEND))
 
-from ai import catalog, download, machine, setup, tools  # noqa: E402
+from ai import catalog, download, machine, runtimes, setup, tools  # noqa: E402
 
 
 def _wait(job_id: str, limit: float = 30.0) -> dict:
@@ -42,6 +42,16 @@ def _tar(path: Path, members: dict, links: dict | None = None) -> None:
             info = tarfile.TarInfo(name)
             info.type, info.linkname = tarfile.SYMTYPE, target
             tf.addfile(info)
+
+
+def test_music_setup_chooses_independent_ace_engine_and_small_model() -> None:
+    with patch.object(machine, "profile", return_value={"vram_total_mb": 4096}):
+        extras = setup._ids("en")["extras"]
+    assert "music-engine" in extras and "acestep-turbo-lite" in extras
+    assert "acestep-turbo" not in extras and "yue-music-engine" not in extras
+    assert catalog.get("music-engine")["check"] == "engines/acestep.cpp/build/ace-server"
+    with patch.object(runtimes, "ace_server_bin", return_value="/test/ace-server"), patch.dict(os.environ, {"VIDEOSTUDIO_CPU_INFERENCE": "1"}):
+        assert runtimes.ace.command("music", 18739)[-2:] == ["--device", "CPU"]
 
 
 def test_unpack_and_remove() -> None:

@@ -63,7 +63,12 @@ pub fn pick_local(cfg: &Config, task: &str, language: Option<&str>) -> Option<Ta
     }
     let prefs: Vec<String> = super::tables()["preference"][task].as_array().into_iter().flatten().map(py_str).collect();
     let mut ordered: Vec<Value> = prefs.iter().filter_map(|id| installed.get(id).cloned()).collect();
-    ordered.extend(installed.iter().filter(|(id, _)| !prefs.contains(id)).map(|(_, e)| e.clone()));
+    let mut unlisted: Vec<Value> = installed.iter().filter(|(id, _)| !prefs.contains(id)).map(|(_, e)| e.clone()).collect();
+    if task == "agent" {
+        let size = |e: &Value| e["size_gb"].as_f64().filter(|size| *size > 0.0).unwrap_or(f64::INFINITY);
+        unlisted.sort_by(|a, b| size(a).total_cmp(&size(b)));
+    }
+    ordered.extend(unlisted);
     let lang = language.unwrap_or("");
     let chosen = ordered.iter().find(|e| catalog::speaks(e, lang)).cloned().or_else(|| ordered.first().cloned())?;
     Some(local_target(chosen, language))

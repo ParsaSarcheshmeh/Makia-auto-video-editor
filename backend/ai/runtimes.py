@@ -641,14 +641,17 @@ class AceManager(ManagedServer):
     def command(self, key: Any, port: int) -> List[str]:
         binary = ace_server_bin()
         if not binary:
-            raise EngineError("acestep.cpp is not built (run scripts/setup_ai_engines.sh)")
+            raise EngineError("Install the ACE-Step music engine in AI Models before generating a soundtrack.")
         # The VAE turns the finished sound into audio. It works in tiles of this
         # many latent frames (1 frame = 40 ms); a bigger tile needs far more
         # video memory, and a whole 30 s clip overflowed a card that the desktop
         # already shares. So the tile is sized from the memory free right now.
         chunk = vae_chunk_for(machine.profile().get("vram_free_mb", 0))
-        return [binary, "--models", str(catalog.MODELS_DIR / "acestep"), "--host", "127.0.0.1", "--port", str(port),
-                "--vae-chunk", str(chunk), "--vae-overlap", str(max(16, min(64, chunk // 4)))]
+        command = [binary, "--models", str(catalog.MODELS_DIR / "acestep"), "--host", "127.0.0.1", "--port", str(port),
+                   "--vae-chunk", str(chunk), "--vae-overlap", str(max(16, min(64, chunk // 4)))]
+        if os.getenv("VIDEOSTUDIO_CPU_INFERENCE") == "1":
+            command += ["--device", "CPU"]
+        return command
 
 
 class SdManager(ManagedServer):

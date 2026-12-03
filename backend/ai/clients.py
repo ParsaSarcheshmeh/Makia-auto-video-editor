@@ -123,7 +123,9 @@ def strip_thinking(text: str) -> str:
 
 def list_models(conn: Conn) -> List[str]:
     try:
-        with client(conn, 15) as c:
+        # A discovery probe asks for 1.5 s; a saved provider keeps its own timeout. The old hard-coded 15 s made a
+        # half-dead local port stall "Connect local Inkling" for 15 s before trying the next one.
+        with client(conn, min(15.0, conn.timeout or 15.0)) as c:
             resp = c.get(conn.base_url.rstrip("/") + "/models", headers=_headers(conn))
             resp.raise_for_status()
             data = resp.json()

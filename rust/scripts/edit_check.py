@@ -192,9 +192,11 @@ def main() -> None:
             if rnd.random() < 0.2:
                 c["curve"] = [{"at": 0, "speed": 1}, {"at": 0.5, "speed": r(2, 0.3)}, {"at": 1, "speed": 1}]
             if rnd.random() < 0.3:
-                c["transform"] = {"x": r(50, 30), "y": r(50, 60), "scale": r(1, 0.6, 1.4), "rotation": r(0, 10), "opacity": r(1, 0.8), "hflip": rnd.random() < 0.3}
+                c["transform"] = {"x": r(50, 30), "y": r(50, 60), "scale": r(1, 0.6, 1.4), "rotation": r(0, 10), "opacity": r(1, 0.8), "hflip": rnd.random() < 0.3,
+                                  "tiltX": r(0, 12, -8), "tiltY": r(0, 25, -25)}
             if rnd.random() < 0.2:
-                c["keyframes"] = {"x": [{"t": 0, "v": 30, "ease": "inout"}, {"t": 1, "v": 70, "ease": "out"}], "opacity": [{"t": 0.2, "v": 0, "ease": "in"}, {"t": 1, "v": 1}]}
+                c["keyframes"] = {"x": [{"t": 0, "v": 30, "ease": "inout"}, {"t": 1, "v": 70, "ease": "out"}], "opacity": [{"t": 0.2, "v": 0, "ease": "in"}, {"t": 1, "v": 1}],
+                                  "tiltY": [{"t": 0, "v": 20, "ease": "out"}, {"t": 1, "v": 0, "ease": "inout"}]}
             if rnd.random() < 0.15:
                 c["mask"] = {"shape": r("circle", "rect", "heart"), "feather": 8, "w": 50, "h": 60}
             if rnd.random() < 0.25:

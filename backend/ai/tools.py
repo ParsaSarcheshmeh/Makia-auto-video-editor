@@ -99,8 +99,8 @@ def _ffmpeg() -> Dict[str, Any]:
     }
 
 
-def _music_script() -> str:
-    return 'echo "@@step 1 Building the music engines (several minutes)"\nbash scripts/setup_ai_engines.sh music\n'
+def _music_script(engine: str, label: str) -> str:
+    return f'echo "@@step 1 Building {label} (several minutes)"\nbash scripts/setup_ai_engines.sh {engine}\n'
 
 
 def _filler_script() -> str:
@@ -172,13 +172,19 @@ def entries() -> List[Dict[str, Any]]:
             "check": "models/ai/ears/filledpause-w2vbert-int8.onnx", "build": _filler_script(), "needs": ["uv"], "files": [],
         },
         {
-            "id": "music-engine", "name": "Music engines (ACE-Step + YuE2)", "runtime": "tool", "tasks": ["engine"],
+            "id": "music-engine", "name": "ACE-Step music engine", "runtime": "tool", "tasks": ["engine"],
             "size_gb": 0.5, "languages": ["*"], "recommended": False, "license": "MIT", "family": "engine",
-            "note": "Make background music locally (Create -> Music, Auto Edit music). No ready-made download exists for the builds the "
-                    "studio uses, so they are compiled on this computer: needs git, cmake and a C++ compiler (and the CUDA toolkit to use "
-                    "an NVIDIA card). Takes 5-15 minutes.",
-            "check": ["engines/acestep.cpp/build/ace-server", "engines/audio.cpp/build/*/bin/audiocpp_cli"],
-            "build": _music_script(), "needs": ["git", "cmake", "c++"], "files": [],
+            "note": "Builds the local ACE-Step synthesizer for Create, Auto Edit and Assistant. Needs git, cmake and a C++ compiler. "
+                    "The CUDA toolkit enables NVIDIA acceleration when available.",
+            "check": "engines/acestep.cpp/build/ace-server",
+            "build": _music_script("ace", "ACE-Step"), "needs": ["git", "cmake", "c++"], "files": [],
+        },
+        {
+            "id": "yue-music-engine", "name": "YuE2 music engine", "runtime": "tool", "tasks": ["engine"],
+            "size_gb": 0.5, "languages": ["*"], "recommended": False, "license": "MIT", "family": "engine",
+            "note": "Builds the optional YuE2 runtime. Its model weights have separate non-commercial terms.",
+            "check": "engines/audio.cpp/build/*/bin/audiocpp_cli",
+            "build": _music_script("yue", "YuE2"), "needs": ["git", "cmake", "c++"], "files": [],
         },
     ]
 

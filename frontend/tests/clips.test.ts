@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clipAt, clipEnd, clipLength, duplicateClip, editPoints, freezeFrame, insertClip, layout, moveClip, nextEdit, normaliseClips, previousEdit, removeClips, setSpeed, slipClip, sourceTime, splitAt, splitClip, timelineEnd, transitionPoints, trimEdge, trimToPlayhead } from '../src/lib/clips.ts'
+import { clipAt, clipEnd, clipLength, duplicateClip, editPoints, freezeFrame, insertClip, layout, moveClip, nextEdit, normaliseClips, previousEdit, removeClips, setSpeed, slipClip, sourceTime, splitAt, splitClip, timelineEnd, transitionPoints, trimEdge, trimToPlayhead, trimToWindow } from '../src/lib/clips.ts'
 import type { Clip } from '../src/types/index.ts'
 
 const clip = (id: string, start: number, srcIn: number, srcOut: number, extra: Partial<Clip> = {}): Clip => ({
@@ -197,4 +197,14 @@ test('a clip from an older project gets every field the player reads, and nothin
   const [same] = normaliseClips([kept])
   assert.deepEqual([same.volume, same.speed, same.muted], [0.3, 2, true])
   assert.deepEqual(normaliseClips(undefined), [])
+})
+
+
+test('trimming a fast clip shifts the timeline by its own seconds, not the source seconds', () => {
+  const fast = clip('a', 0, 0, 8, { speed: 2 })
+  const layer = clip('layer', 3, 0, 2, { track: 1 })
+  const cut = trimToWindow([fast, layer], '/a.mp4', 4, 8)
+  assert.equal(cut.head, 2)
+  assert.deepEqual([cut.clips[0].srcIn, cut.clips[0].srcOut, cut.clips[0].start], [4, 8, 0])
+  assert.equal(cut.clips[1].start, 1)
 })

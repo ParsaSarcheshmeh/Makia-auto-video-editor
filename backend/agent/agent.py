@@ -42,13 +42,22 @@ class AgentError(RuntimeError):
 
 def run(project: Dict[str, Any], duration: float, video_path: Any, message: str, *, history: Optional[List[Dict[str, Any]]] = None,
         with_frame: bool = False, root: Optional[Path] = None, turn_id: Optional[str] = None,
-        roots: Optional[List[str]] = None, chat: Optional[Chat] = None) -> Dict[str, Any]:
+        roots: Optional[List[str]] = None, chat: Optional[Chat] = None,
+        progress: Optional[Callable[[Dict[str, Any]], None]] = None,
+        resolve_media: Optional[Callable[[str], Path]] = None) -> Dict[str, Any]:
     """Take one turn on `project` (never modified). See the module note for the result."""
     started = time.time()
-    chat = chat or _llm_chat
     msg = str(message or "").strip()
     if not msg:
         raise AgentError("Write a message first")
+    vision = True
+    if chat is None:
+        chat = _llm_chat
+        try:
+            target = router.resolve("agent")
+        except router.NoRoute as exc:
+            raise AgentError(str(exc)) from exc
+        vision = target.supports_vision is not False
     base = copy.deepcopy(project or {})
     if video_path:
         base["video"] = str(Path(str(video_path)).expanduser().resolve())
@@ -59,17 +68,58 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
     if whole:
         notes.append(f"The message asks for a whole-video pass with no concrete change; the words point at the "
                      f"{looks.LOOKS[whole]['label'].lower()} look. Call plan_edit, then apply_look with that look.")
-    if with_frame:
-        frame = None
-        if base.get("video"):
-            video = Path(str(base["video"]))
-            head = verify._timing(base, duration).start
-            frame = tools.frame_jpeg(video, head, max_side=640)
-        if frame:
-            frames.append(frame)
-            notes.append("The attached picture is the first frame of the kept part.")
+    if not vision:
+        notes.append("The selected model can edit from project data but cannot inspect images or video frames.")
+    if vision and with_frame and base.get("video"):
+        from editor import _kept_ranges
+        from compose import clip_length
+        from .preview import clips_of
+
+        video = Path(str(base["video"]))
+        timeline = [c for c in clips_of(base) if c.get("kind", "video") == "video" and int(c.get("track") or 0) == 0]
+        timestamps = []
+        if timeline:
+            # A composed timeline is not one file's clock: read each sample from the clip that plays it, at that
+            # clip's own source second. Sampling `base["video"]` here showed footage the user had cut away.
+            timeline.sort(key=lambda c: float(c.get("start") or 0))
+            lo = float(timeline[0].get("start") or 0)
+            hi = max(float(c.get("start") or 0) + clip_length(c) for c in timeline)
+            span = max(0.0, hi - lo)
+            fractions = (0.12, 0.5, 0.88) if span >= 2 else (0.5,)
+            for fraction in fractions:
+                at = lo + span * fraction
+                clip = next((c for c in timeline if float(c.get("start") or 0) <= at < float(c.get("start") or 0) + clip_length(c)), timeline[-1])
+                into = max(0.0, at - float(clip.get("start") or 0))
+                source = (float(clip.get("src_out") or 0) - into * float(clip.get("speed") or 1)) if clip.get("reverse") else (float(clip.get("src_in") or 0) + into * float(clip.get("speed") or 1))
+                frame = tools.frame_jpeg(Path(str(clip.get("path") or "")), source, max_side=512)
+                if frame:
+                    frames.append(frame)
+                    timestamps.append(f"{at:.2f}s")
+            if frames:
+                notes.append("Attached timeline frames in order at " + ", ".join(timestamps)
+                             + ". These are samples from the clips that play there. Use look_at for other moments.")
         else:
-            notes.append("The frame could not be read, so no picture is attached.")
+            timing = verify._timing(base, duration)
+            kept = _kept_ranges(timing.cuts, timing.length)
+            total = sum(end - start for start, end in kept)
+            # Sample across retained source footage with a fixed visual budget for small models.
+            fractions = (0.12, 0.5, 0.88) if total >= 2 else (0.5,)
+            for fraction in fractions:
+                remaining = total * fraction
+                for start, end in kept:
+                    if remaining < end - start:
+                        at = timing.start + start + remaining
+                        frame = tools.frame_jpeg(video, at, max_side=512)
+                        if frame:
+                            frames.append(frame)
+                            timestamps.append(f"{at:.2f}s")
+                        break
+                    remaining -= end - start
+            if frames:
+                notes.append("Attached source frames in order at " + ", ".join(timestamps)
+                             + ". These are samples. Use look_at for other moments.")
+    if vision and with_frame and not frames:
+        notes.append("No source frames could be read for this turn.")
 
     mem_text = ""
     try:
@@ -87,8 +137,9 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
         user_msg = clients.media_message(msg, frames)
     messages.append(user_msg)
 
-    ctx = tools.Turn(project=copy.deepcopy(base), duration=duration, roots=roots,
+    ctx = tools.Turn(project=copy.deepcopy(base), duration=duration, roots=roots, progress=progress, resolve_media=resolve_media, vision=vision,
                      remember=(lambda text, kind: memory.remember(base.get("video"), text, root=root)))
+    schemas = [schema for schema in tools.schemas() if vision or schema["function"]["name"] != "look_at"]
     op_log: List[Dict[str, Any]] = []
     model = ""
     reasoning = ""
@@ -96,7 +147,7 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
     finish = ""
     for round_no in range(1, MAX_ROUNDS + 1):
         try:
-            turn = chat("agent", messages, tools.schemas(), vision=True)
+            turn = chat("agent", messages, schemas, vision=vision)
         except router.NoRoute as exc:
             raise AgentError(str(exc))
         except (clients.ProviderCallError, RuntimeError) as exc:
@@ -121,15 +172,19 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
                 content["captions"] = result["captions"][:80]      # long lists are cut; the digest still describes all
             if result.get("ok") and ctx.project is not before:
                 proof = verify.diff(before, ctx.project, [])
-                op_log.append({"tool": call["name"], "ok": True, "summary": result.get("summary", ""),
-                               "changed": proof["changed"], "arguments": _args(call["arguments"])})
+                if proof["changed"]:
+                    op_log.append({"tool": call["name"], "ok": True, "summary": result.get("summary", ""),
+                                   "changed": proof["changed"], "arguments": _args(call["arguments"])})
                 content["changed"] = proof["changed"]
             elif not result.get("ok"):
                 op_log.append({"tool": call["name"], "ok": False, "error": result.get("error", ""),
                                "arguments": _args(call["arguments"])})
             results.append((call, content, images_here))
-        for call, content, images_here in results:
+        # Complete the tool-call batch before inserting user messages with the pictures.
+        # Chat templates pair tool results with the preceding assistant message.
+        for call, content, _ in results:
             messages.append(clients.tool_result(call["id"], content, call["name"]))
+        for call, _, images_here in results:
             if images_here:
                 messages.append(clients.media_message(f"Picture from look_at ({call['id']}):", images_here))
     if not reply.strip():
@@ -139,13 +194,19 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
     # tool call actually produced ("zoom_removed:zoom:2-4-0.5"), not the tool's name: a name alone proves nothing about
     # direction (an add would "prove" a removed) and nothing about which picture or sentence it was.
     claimed = [key for c in op_log if c["ok"] for key in (c.get("changed") or [])]
-    try:
-        final_turn = chat("agent", messages + [{"role": "user", "content": FINAL_ASK}], tools.schemas(), tool_choice="none", vision=True)
-        if final_turn.text.strip():
-            reply = final_turn.text.strip()
-        model = (final_turn.meta or {}).get("label") or model
-    except Exception:
-        pass
+    use_receipts = not vision and bool(op_log) and all(
+        op["ok"] and op.get("changed") and op.get("summary") for op in op_log
+    )
+    if use_receipts:
+        reply = " ".join(op["summary"] for op in op_log)
+    else:
+        try:
+            final_turn = chat("agent", messages + [{"role": "user", "content": FINAL_ASK}], schemas, tool_choice="none", vision=vision)
+            if final_turn.text.strip():
+                reply = final_turn.text.strip()
+            model = (final_turn.meta or {}).get("label") or model
+        except Exception:
+            pass
     # A whole-video request with nothing done: the small model sometimes answers such a request with a plan in words
     # and no tool call at all, and the person is left with the same video. The look is fixed by `looks.of`, so it is
     # applied here instead, through the same tool path (so it is checked and its change keys are proven), and the reply
@@ -167,7 +228,7 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
     honest = _honest_reply(reply, proof, base, ctx.project,
                            summaries=[c["summary"] for c in op_log if c["ok"] and c.get("summary")])
     honest = _preview_truth(honest, bool(ctx.renders))
-    final = {"pass": "tool_choice=none", "claimed": claimed + spans, "draft": reply,
+    final = {"pass": "tool_receipts" if use_receipts else "tool_choice=none", "claimed": claimed + spans, "draft": reply,
              "accepted": honest == reply, "not_applied": proof["not_applied"], "unexpected": proof["unexpected"],
              "preview": bool(ctx.renders)}
     if honest != reply:
@@ -184,7 +245,8 @@ def run(project: Dict[str, Any], duration: float, video_path: Any, message: str,
 
 
 FINAL_ASK = ("Now reply to the user in one or two short sentences. Call no tools. Say only what you actually changed "
-             "(with times) and anything you could not do. If nothing was changed, say so plainly. A zoom lasts a few "
+             "(with times from the tool results) and anything you could not do. For an edit, omit unrelated captions and scene "
+             "details. If nothing was changed, say so plainly. A zoom lasts a few "
              "seconds: give it its own times, never one span that covers the whole video or several sentences.")
 
 
@@ -325,13 +387,19 @@ def _same_zoom(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
 # report ("the preview shows the zoom at 2 s", "I made the video faster") is not read as a claim.
 _CLAIMS_FILE = re.compile(
     r"\bpreview\b[^.]{0,40}\b(rendered|ready|saved|written|created|generated|produced|exported|available|here|below|attached)\b"
-    r"|\b(rendered|created|generated|produced|exported|wrote|saved)\b[^.]{0,30}\b(preview|mp4|video)\b"
+    r"|\bpreview\b[^.]{0,40}\b(worked|succeeded|finished)\b"
+    r"|\b(rendered|created|generated|produced|exported|wrote|saved)\b[^.]{0,30}\b(preview|mp4)\b"
+    r"|\b(rendered|created|generated|produced|exported|wrote|saved)\b(?:\s+(?:the|a|an|your|this|final|whole)){0,3}\s+"
+    r"(?:video|movie|file)\b(?!\s*(?:'s|’s)?\s*(?:captions?|subtitles?|titles?|texts?))"
     r"|\b(here|below)\b[^.]{0,20}\bpreview\b"
     r"|پیش.?نمایش[^.]{0,40}(آماده|ساختم|ساخته|تولید|گرفتم|گرفته|ذخیره|اینجا|ببین|فرستادم|بفرست|آپلود)"
     r"|(ساختم|تولید کردم|گرفتم|ذخیره کردم)[^.]{0,25}پیش.?نمایش", re.I)
 # The project's own render or subtitle settings ("the preview settings are saved", "تنظیمات پیش‌نمایش"): a setting is
 # not a file, and those sentences are true whatever this turn did.
 _SETTINGS = re.compile(r"\bsettings?\b|تنظیمات|تنظیم", re.I)
+# A preview that says it went through is a claim even when the same clause also says something else failed
+# ("I couldn't check it — the preview render worked"): the failure is about the checking, not the file.
+_PREVIEW_SUCCESS = re.compile(r"\bpreview\b[^.]{0,40}\b(worked|succeeded|finished|went through)\b", re.I)
 # Words that already say it did not happen, read on the same clause as the claim: such a clause is true and stays.
 # "not ready" is here on purpose ("the preview is not ready yet" is honest), "without" is not ("without sound, ready"
 # still promises a file).
@@ -341,7 +409,11 @@ _SAYS_MISSING = re.compile(r"\b(could not|couldn't|cannot|can't|did not|didn't|d
 
 def _claims_file(clause: str) -> bool:
     """True when this clause promises a written file and does not also say it failed."""
-    return bool(_CLAIMS_FILE.search(clause)) and not _SAYS_MISSING.search(clause) and not _SETTINGS.search(clause)
+    if _SETTINGS.search(clause):
+        return False
+    if _PREVIEW_SUCCESS.search(clause):
+        return True
+    return bool(_CLAIMS_FILE.search(clause)) and not _SAYS_MISSING.search(clause)
 
 
 def _preview_truth(reply: str, rendered: bool) -> str:

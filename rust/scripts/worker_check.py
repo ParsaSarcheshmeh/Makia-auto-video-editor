@@ -3,7 +3,7 @@
 same app run as its own server did.
 
 Start both first:
-    PORT=18000 HOST=127.0.0.1 VS_NO_SEED=1 ./run.sh                                     # Rust + helper
+    PORT=18000 HOST=127.0.0.1 VS_NO_SEED=1 ./run.sh --serve                                     # Rust + helper
     HOST=127.0.0.1 PORT=18001 VS_NO_SEED=1 <venv python> backend/server.py              # the app on its own
 
 Then:  python3 rust/scripts/worker_check.py

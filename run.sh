@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # -*- coding: utf-8 -*-
 # run.sh — MakiaAutoVideo launcher
-#   ./run.sh           open the terminal console, or serve directly when running without a terminal
+#   ./run.sh           open the interactive terminal console
 #   ./run.sh --serve   run the server directly (services and scripts)
 #   ./run.sh --open    the same, and open it in the browser once it answers (or just open it when it is already running)
 #   ./run.sh --open-only   wait until a studio started elsewhere (the autostart service) answers, open it, and exit
@@ -12,7 +12,11 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-if [[ "${1:-}" == "--tui" || ( $# -eq 0 && -t 0 && -t 1 ) ]]; then
+if [[ $# -eq 0 || "${1:-}" == "--tui" ]]; then
+    if [[ ! -t 0 || ! -t 1 ]]; then
+        echo "Open MakiaAutoVideo in an interactive terminal. For a service or script, use ./run.sh --serve." >&2
+        exit 1
+    fi
     terminal_python="${VIDEOSTUDIO_PYTHON:-}"
     if [ -z "$terminal_python" ] && [ -x "$SCRIPT_DIR/.venv/bin/python3" ]; then
         terminal_python="$SCRIPT_DIR/.venv/bin/python3"

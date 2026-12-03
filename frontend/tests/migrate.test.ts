@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { captionsToTimeline, legacyToClips, mapFromClips, mapSpan, migrateProject } from '../src/lib/migrate.ts'
 import { DEFAULT_EDIT } from '../src/types/index.ts'
-import type { EditState } from '../src/types/index.ts'
+import type { Caption, EditState } from '../src/types/index.ts'
 
 const file = { path: '/a.mp4', url: '/a', name: 'a.mp4', duration: 60, hasAudio: true, width: 1080, height: 1920 }
 const edit = (patch: Partial<EditState>): EditState => ({ ...DEFAULT_EDIT, ...patch })
@@ -58,4 +58,14 @@ test('a transcript of the file lands where its words still are on the clips', ()
   const out = captionsToTimeline([{ id: 'c', start: 4, end: 8, text: 'p q', words: [{ id: 'a', text: 'p', start: 4, end: 5 }, { id: 'b', text: 'q', start: 6, end: 8 }] }], map)
   assert.deepEqual(out[0].words.map((w) => w.text), ['q'], 'the word before the trim is gone')
   assert.equal(out[0].start, 1)
+})
+
+
+test('a caption without word timings survives a cut by its own span', () => {
+  const { clips } = legacyToClips(edit({ cuts: [[5, 6]] }), file)
+  const map = mapFromClips(clips, '/a.mp4')
+  const out = captionsToTimeline([{ id: 'c', start: 4, end: 8, text: 'plain line', words: [] } as Caption], map)
+  assert.equal(out.length, 1)
+  assert.equal(out[0].text, 'plain line')
+  assert.deepEqual([out[0].start, out[0].end], [4, 7])
 })

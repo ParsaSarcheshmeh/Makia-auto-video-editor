@@ -112,6 +112,10 @@ export function mapSpan(map: SourceMap, start: number, end: number): { start: nu
 
 export function captionsToTimeline(captions: Caption[], map: SourceMap): Caption[] {
   return captions.flatMap((c) => {
+    if (c.words.length === 0) {
+      const span = mapSpan(map, c.start, c.end)
+      return span ? [{ ...c, ...span }] : []
+    }
     const words = c.words.flatMap((w) => {
       if (!map.kept((w.start + w.end) / 2)) return []
       const s = map.at(w.start)

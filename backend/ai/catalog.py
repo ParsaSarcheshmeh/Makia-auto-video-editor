@@ -556,7 +556,7 @@ def custom_models() -> List[Dict[str, Any]]:
 EXTERNAL_REGISTRY = MODELS_DIR / "external_models.json"
 _external: Dict[str, Any] = {"stamp": None, "models": []}
 
-TEXT_TASKS = ("verify", "emphasis", "ideas", "effects", "translate", "plan", "thumbtext")
+TEXT_TASKS = ("verify", "emphasis", "ideas", "effects", "translate", "plan", "thumbtext", "agent")
 SEEING_TASKS = ("vision", "autoedit")
 
 
@@ -662,7 +662,8 @@ def status() -> Dict[str, Any]:
     for e in all_entries():
         installed = is_installed(e)
         # A llama.cpp built or installed some other way (~/llama.cpp, a package) does the same job: shown as there, never deleted.
-        external = e["id"] == "llama-engine" and not installed and bool(runtimes.llama_server_bin())
+        # A model found in another program's folder carries its own external flag and the app it belongs to.
+        external = bool(e.get("external")) or (e["id"] == "llama-engine" and not installed and bool(runtimes.llama_server_bin()))
         installed = installed or external
         # Only the files still missing count towards what a download will cost.
         missing_gb = 0.0 if installed else round(sum(s["size_gb"] for s in e["files"] if not _complete(s) or e.get("check")), 2)
@@ -672,6 +673,7 @@ def status() -> Dict[str, Any]:
             "installed": installed, "missing_gb": missing_gb,
             "fit": machine.fit(e["size_gb"], bool(e.get("moe")), prof) if e["runtime"] in ("llama", "sd") else "gpu",
             "download": jobs.get(e["id"]),
+            **({"external_app": e["external_app"]} if e.get("external_app") else {}),
         })
     return {"machine": prof, "models": items}
 

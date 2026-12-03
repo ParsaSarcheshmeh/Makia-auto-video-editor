@@ -9,15 +9,15 @@ AI features need the corresponding model files, with memory and disk requirement
 
 ### Linux x86-64
 
-If the GitHub release includes `VideoStudio-Setup.run`, download it and run:
+Install the latest stable release with one command:
 
 ```bash
-bash VideoStudio-Setup.run
+curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash
 ```
 
-The installer includes the studio server and web app, installs its Python environment, and fetches FFmpeg if needed.
-Use an installer built for your Linux distribution and install its matching OpenCV runtime libraries.
-It installs into `~/.local/share/videostudio` by default. Run `bash VideoStudio-Setup.run --help` to see the available options.
+The quick installer downloads the Linux x86-64 release and verifies its SHA-256 before running the per-user installer; no `sudo` is needed. It installs the editor and starts it at <http://localhost:8000>. AI models are downloaded separately from **AI Models**. For options, pass them through, for example `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash -s -- --no-start`.
+
+The command needs a public GitHub release and supports Linux x86-64. Windows users should follow the WSL 2 guide below; macOS and ARM are not supported by this release.
 
 ### From source
 
@@ -47,7 +47,8 @@ Use Windows 11 x64 with Ubuntu 24.04 on WSL 2 and the matching Ubuntu release bu
 
 ### Interactive terminal console
 
-Run `./run.sh` from source or `videostudio` after installing to open the console automatically. On Windows, run
+Run `./run.sh` from source, or select **MakiaAutoVideo** from the Linux applications menu after installing.
+The `videostudio` command opens the same console. On Windows, run
 `.\scripts\start-windows.ps1` from PowerShell in Windows Terminal. Switch views with Tab, 1–3, or a mouse click.
 Enter starts the server, O opens the editing workspace, C changes the next start's CPU profile, and Activity shows
 live logs. S stops a server started by the console. Q quits and stops its managed server, while an existing studio
@@ -58,6 +59,11 @@ session stays running. Scripts and services can use `./run.sh --serve` for direc
 Open **AI Models → Set up the studio**. Install Whisper for captions. For the assistant and model-driven edits, install
 the suggested llama.cpp engine and a GGUF model that fits your machine. Choose one listed for **Chat editing agent**.
 An existing local Ollama, LM Studio, or llama.cpp server can also be added under **Providers**.
+For an Inkling 2 Mini server already running on this PC, the Assistant's **Connect local Inkling** button finds it on the
+usual engine ports (18000, 8092 and 8091) and saves it as the provider, so PolyStrata, Maya and llama.cpp can be switched
+between without editing settings by hand.
+For local soundtrack generation from **Assistant** or **Create**, install the **ACE-Step music engine** and the
+ACE-Step model suggested by setup. On a PC with less than 7.5 GB of detected VRAM, setup suggests **turbo lite**.
 Initial dependency and model downloads require internet. Once installed, local inference uses the files on your PC.
 Features routed to an external provider use that provider's network connection. Your studio data lives in local
 `uploads/`, `output/`, `drafts/`, `memory/`, and `models/` folders.
@@ -284,8 +290,10 @@ The video is no longer one file with a trim: it is **clips on a main track in ti
 
 ### 11. The editing assistant (a chat that really edits the video)
 - **Where it is**: the *Assistant* button in the header opens a chat panel next to the player (`frontend/src/components/Agent/AgentChat.tsx`, `frontend/src/lib/agent.ts`). It talks to `backend/agent/` over `/api/agent/*`; the model is whatever the AI hub is set to (the local Inkling model works, and so does any OpenAI-compatible provider).
-- **It edits, it does not describe**: 22 tools (`backend/agent/tools.py`) cover the whole edit — zooms, trim, cuts, speed, pictures, titles, subtitles, subtitle style, music, volume, colour grade, render a preview, look at a frame, remember a preference. Each edit goes through the same `ops` the Studio's own buttons use (`backend/agent/ops.py`), so it lands in the same project shape, in the same undo, in the same draft.
-- **Vague requests get a real pass**: «edit this video with great visuals» or «این ویدیو رو قشنگ ادیت کن» carry no numbers, so a look is picked from the words (`backend/agent/looks.py`) and run as a whole-video pass — the dead air at both ends is cut, one zoom lands on each sentence (a stronger one on the opening for *punchy*, longer and off centre for *cinematic*), one colour grade covers every clip (*clean* a light punch, *punchy* a bold one, *cinematic* teal-and-orange), and music that is already there is set under the voice. `plan_edit` shows the steps with their seconds first; `apply_look` runs them. Nothing is downloaded and no track is invented. A project without subtitles still gets the grade, and the answer says plainly that the cut and the zooms wait for a transcription.
+- **It edits, it does not describe**: 37 tools (`backend/agent/tools.py`) cover the whole edit — zooms, trim, cuts, pause trimming, speed and speed ramps, pictures, titles, subtitles (including making them from the video's speech), subtitle style, music, volume, colour grade and timed grades, clip motion (including 3D tilt), transitions, render a preview, look at a frame, remember a preference. Each edit goes through the same `ops` the Studio's own buttons use (`backend/agent/ops.py`), so it lands in the same project shape, in the same undo, in the same draft.
+- **Pacing without hand-picked times**: «remove the dead air» or «فاصله‌ها رو کم کن» calls `trim_dead_air`, which finds the pauses itself — from the subtitle word times, or by listening to the sound when there are none — and cuts all but a short breath, so the talking keeps a tight pace and the timeline stays intact.
+- **Real code for a new idea**: `run_code` runs a short Python script the model wrote for edits no fixed tool covers (a custom keyframe curve, the same change on every caption). It gets the project and the same `ops` functions, and runs inside bubblewrap with the network unshared, the filesystem read-only, only the studio's Python and `backend/` mounted, and a 20 s limit (`backend/agent/sandbox.py`). Its result goes through the same project check as every other edit, and the chat panel shows the script under *View the script*. Without bubblewrap (`sudo apt install bubblewrap`) the tool says so and the fixed tools keep working.
+- **Vague requests get a real pass**: «edit this video with great visuals» or «این ویدیو رو قشنگ ادیت کن» carry no numbers, so a look is picked from the words (`backend/agent/looks.py`) and run as a whole-video pass — the dead air at both ends is cut, one zoom lands on each sentence (a stronger one on the opening for *punchy*, longer and off centre for *cinematic*), one colour grade covers every clip (*clean* a light punch, *punchy* a bold one, *cinematic* teal-and-orange), and music that is already there is set under the voice. The **intro** look follows the marketing-opening formula used by short-form editors — a pattern interrupt in the first three seconds, kinetic type, one hero 3D tilt, a colour accent — so it also adds a pop-in hook title from the first line, a tilt and slow scale on the first clip, and a warm switch after the hook. `plan_edit` shows the steps with their seconds first; `apply_look` runs them. Nothing is downloaded and no track is invented. A project without subtitles still gets the grade and the tilt, and the answer says plainly that the cut, the zooms and the hook title wait for a transcription.
 - **Every claim is checked** (`backend/agent/verify.py`): after the tool loop the project is diffed, and a reply that mentions a zoom, a trim, a picture or a file that the project does not show is replaced by an honest account of what really moved — «What I did: …». A sentence that reports a rendered preview is dropped when no preview was written, because the person would go looking for a file that does not exist.
 - **A preview you can watch**: *render a preview* writes a real mp4 of the current project into `cache/agent/previews/` (`backend/agent/preview.py`). It goes the way the Export button goes — the same editor call, so the trim, the zooms, the pictures, the titles, the music and the burnt-in subtitles all land as they will in the export.
 - **Apply or undo**: the panel lists every op the turn ran with its seconds. *Apply* saves the result as a normal draft (`/api/agent/turn/{id}/apply`, the same file format the Drafts tab uses), so it opens in the Studio with everything editable; *Undo* throws the turn away. A turn is also kept on disk (`cache/agent/turns/`), so a reload does not lose the conversation.

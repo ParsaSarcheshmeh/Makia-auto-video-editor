@@ -12,12 +12,20 @@ from typing import Any, Dict, List
 
 from . import ops
 
+CAPTION_CHARS = 120
+
 
 def _t(t: Any) -> str:
     try:
         return f"{float(t):.2f}".rstrip("0").rstrip(".")
     except (TypeError, ValueError):
         return "?"
+
+
+def short_text(value: Any, limit: int = CAPTION_CHARS) -> str:
+    """One line of user text, capped: a few long captions would otherwise fill a small model's whole context."""
+    text = " ".join(str(value or "").split())
+    return text if len(text) <= limit else text[: max(1, limit - 1)].rstrip() + "…"
 
 
 def build(project: Dict[str, Any], *, duration: float = 0.0, per_line: int = 12, zoom_lines: int = 30) -> str:
@@ -36,10 +44,22 @@ def build(project: Dict[str, Any], *, duration: float = 0.0, per_line: int = 12,
         out.append(f"  - {_t(z.get('start'))}-{_t(z.get('end'))} s at {float(scale):.2f}x{where}")
     if len(zooms) > zoom_lines:
         out.append(f"  ... and {len(zooms) - zoom_lines} more")
+    cuts = edit.get("cuts") or []
+    if cuts:
+        spans = [f"{_t(pair[0])}-{_t(pair[1])} s" for pair in cuts[:12]
+                 if isinstance(pair, (list, tuple)) and len(pair) >= 2]
+        out.append(f"Removed spans ({len(cuts)}): " + ", ".join(spans))
+    ranges = [r for r in edit.get("fxRanges") or [] if isinstance(r, dict)]
+    if ranges:
+        out.append(f"Timed effects ({len(ranges)}):")
+        for r in ranges[:8]:
+            grade = r.get("look") or "none"
+            strength = _t(r.get("lookStrength", 1))
+            out.append(f"  - {r.get('id')} [{_t(r.get('start'))}-{_t(r.get('end'))} s] grade {grade}, strength {strength}")
     captions = [c for c in project.get("captions") or [] if isinstance(c, dict)]
     out.append(f"Captions ({len(captions)}):")
     for c in captions[:per_line]:
-        out.append(f"  - {c.get('id')} [{_t(c.get('start'))}-{_t(c.get('end'))} s] {c.get('text', '')!r}")
+        out.append(f"  - {c.get('id')} [{_t(c.get('start'))}-{_t(c.get('end'))} s] {short_text(c.get('text'))!r}")
     if len(captions) > per_line:
         out.append(f"  ... and {len(captions) - per_line} more (read_captions lists them)")
     overlays = [o for o in project.get("overlays") or [] if isinstance(o, dict)]
@@ -50,7 +70,8 @@ def build(project: Dict[str, Any], *, duration: float = 0.0, per_line: int = 12,
     texts = [t for t in project.get("texts") or [] if isinstance(t, dict)]
     out.append(f"Titles ({len(texts)}):")
     for t in texts[:per_line]:
-        out.append(f"  - {t.get('id')} [{_t(t.get('start'))}-{_t(t.get('end'))} s] {t.get('text', '')!r}")
+        out.append(f"  - {t.get('id')} [{_t(t.get('start'))}-{_t(t.get('end'))} s] {short_text(t.get('text'))!r}"
+                   f" · {t.get('anim') or 'none'} animation · {t.get('color') or '#FFFFFF'}")
     tracks = [t for t in project.get("tracks") or [] if isinstance(t, dict)]
     out.append(f"Sound tracks ({len(tracks)}):")
     for t in tracks[:per_line]:
@@ -58,4 +79,26 @@ def build(project: Dict[str, Any], *, duration: float = 0.0, per_line: int = 12,
                    f"volume {t.get('volume')} file {t.get('path')}")
     preset = project.get("preset") or {}
     out.append(f"Subtitle style: {preset.get('id') or preset.get('name') or '(none)'} font {preset.get('font_size')}")
+    from compose import clip_length
+    from .preview import clips_of
+
+    clips = clips_of(project)
+    if clips:
+        out.append(f"Timeline clips ({len(clips)}):")
+        for clip in clips[:12]:
+            details = []
+            if clip.get("look") not in (None, "", "none"):
+                details.append(f"grade {clip['look']} at {clip['look_strength']:.0%}")
+            transition = clip.get("transition") or {}
+            if isinstance(transition, dict) and transition.get("type") not in (None, "", "none"):
+                details.append(f"incoming transition {transition['type']}")
+            if clip.get("curve"):
+                details.append("speed ramp")
+            if isinstance(clip.get("keyframes"), dict):
+                animated = [name for name, keys in clip["keyframes"].items() if keys]
+                if animated:
+                    details.append("animated " + ", ".join(animated))
+            suffix = " · " + " · ".join(details) if details else ""
+            out.append(f"  {clip.get('id')} · {clip.get('kind', 'video')} · timeline start {_t(clip['start'])} s"
+                       f" · duration {clip_length(clip):.3f} s{suffix}")
     return "\n".join(out)

@@ -248,7 +248,8 @@ def build_router(*, sync_broadcast: Callable, safe_task_id: Callable, resolve_me
             p = resolve_media_path(video_path)
         except HTTPException:
             return None
-        wav = cache_dir / f"{p.stem}_audio.wav"
+        from transcriber import audio_cache_path
+        wav = audio_cache_path(p, cache_dir)
         return wav if wav.is_file() else None
 
     # ── overview ─────────────────────────────────────────────

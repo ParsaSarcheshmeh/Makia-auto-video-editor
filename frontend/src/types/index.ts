@@ -324,6 +324,8 @@ export interface ZoomMoment {
 
 /** How a clip sits in the frame. x / y are the centre in % of the frame, scale a multiple of "fitted", opacity 0..1. */
 export interface ClipTransform {
+  tiltX?: number
+  tiltY?: number
   x: number
   y: number
   scale: number
@@ -382,7 +384,7 @@ export interface Clip {
 export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'dodge' | 'burn' | 'softlight' | 'hardlight' | 'difference' | 'exclusion' | 'add'
 
 export type Ease = 'linear' | 'in' | 'out' | 'inout' | 'hold'
-export type Animatable = 'x' | 'y' | 'scale' | 'rotation' | 'opacity'
+export type Animatable = 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'tiltX' | 'tiltY'
 export interface Keyframe {
   /** Seconds from the start of the clip, on the timeline. */
   t: number

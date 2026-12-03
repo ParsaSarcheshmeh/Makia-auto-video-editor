@@ -88,18 +88,20 @@ _WHY = {
     "filler-detector": "Hears umm and emm so they can be cut (prepared on this computer, 10-20 minutes).",
     "music-engine": "Makes background music locally (built on this computer, needs developer tools).",
     "acestep-turbo": "The music model the music engine uses.",
+    "acestep-turbo-lite": "A smaller music model for PCs with less graphics memory.",
 }
 
 
 def _ids(language: str) -> Dict[str, List[str]]:
-    gpu = machine.profile().get("vram_total_mb", 0) > 0
+    vram = machine.profile().get("vram_total_mb", 0)
+    gpu = vram > 0
     essentials = [] if _system_ffmpeg_ok() else ["ffmpeg-static"]
     essentials += ["llama-engine", _brain_model(), "whisper-large-v3-turbo" if gpu else "whisper-small"]
     if (language or "").split("-")[0] == "fa":
         essentials.append("shenava-koochik")
     essentials.append("deepfilternet3")
     extras = ["sd-engine", _picture_model(), "subject-models", "voice-models", "realesrgan-ncnn", "rife-ncnn", "timelens2-2b",
-              "speaker-engine", "filler-detector", "music-engine", "acestep-turbo"]
+              "speaker-engine", "filler-detector", "music-engine", "acestep-turbo" if vram >= 7500 else "acestep-turbo-lite"]
     return {"essentials": essentials, "extras": extras}
 
 

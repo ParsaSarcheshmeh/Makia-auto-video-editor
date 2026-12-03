@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from transcriber import (
-    CaptionData, TranscriptionResult, VideoTranscriber, WordData, cached_audio_is_valid,
+    CaptionData, TranscriptionResult, VideoTranscriber, WordData, audio_cache_path, cached_audio_is_valid,
     extract_audio_wav, extract_waveform_peaks, segment_words_into_captions,
 )
 
@@ -45,7 +45,7 @@ def _estimate_words(segments: list, total: float) -> list:
 
 def _remote(target: router.Target, video: Path, cache: Path, language: Optional[str], pacing: str,
             auto_emoji: bool, progress: Progress) -> TranscriptionResult:
-    wav = cache / f"{video.stem}_audio.wav"
+    wav = audio_cache_path(video, cache)
     if progress:
         progress({"stage": "extracting_audio", "percent": 10.0})
     if not cached_audio_is_valid(wav, video):
@@ -105,10 +105,20 @@ def _run(
             return result, meta
         entry = whisper_entry()         # another language, or the caller asked for a Whisper size by name
     size = entry.get("whisper_size", "small") if model_size in ("", "auto") else model_size
-    result = VideoTranscriber(model_size=size, device="cuda").transcribe(
-        video, cache, language=language, pacing=pacing, auto_emoji=auto_emoji, hotwords=hotwords,
-        progress_callback=progress,
-    )
+    try:
+        result = VideoTranscriber(model_size=size, device="cuda").transcribe(
+            video, cache, language=language, pacing=pacing, auto_emoji=auto_emoji, hotwords=hotwords,
+            progress_callback=progress,
+        )
+    except Exception as exc:
+        # A local language model can already be holding the card (the Assistant and a chat model, say). Whisper is
+        # small but not free, and a CUDA "out of memory" here used to end the transcription; the CPU takes it instead.
+        if "out of memory" not in str(exc).lower() and "cuda" not in str(exc).lower():
+            raise
+        result = VideoTranscriber(model_size=size, device="cpu").transcribe(
+            video, cache, language=language, pacing=pacing, auto_emoji=auto_emoji, hotwords=hotwords,
+            progress_callback=progress,
+        )
     meta = target.meta()
     meta["model"] = size
     if entry is not target.entry:

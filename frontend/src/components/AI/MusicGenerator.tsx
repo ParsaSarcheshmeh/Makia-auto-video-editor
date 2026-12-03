@@ -84,7 +84,7 @@ export const MusicGenerator: React.FC<Props> = ({ videoSeconds, analysis, brief,
     <div className="space-y-3">
       {!engine.label && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-200">
-          No music engine is set up yet. <button className="underline font-semibold" onClick={onOpenModels}>Download YuE2 or ACE-Step in AI Models</button>, or add a music server as a provider.
+          No music engine is set up yet. <button className="underline font-semibold" onClick={onOpenModels}>Set up the music engine and model in AI Models</button>, or add a music server as a provider.
         </div>
       )}
 

@@ -160,7 +160,7 @@ def render(project: Dict[str, Any], out_path: Path, duration: float,
     elif clips:
         # One untouched clip is the track. It may come from another file than the project's own video (the Studio
         # gives every clip its own path), and it may have been shortened at the end: both decide what is shown.
-        main = Path(str(clips[0].get("path") or "")) or video
+        main = Path(str(clips[0].get("path") or "")) if str(clips[0].get("path") or "") else video
         if not main.is_file():
             raise ValueError(f"The clip's file is missing: {clips[0].get('path')}")
         end = _num(edit.get("trim_end"))
@@ -179,9 +179,16 @@ def render(project: Dict[str, Any], out_path: Path, duration: float,
     out_cfg.update({"format": "mp4", "resolution": out_cfg.get("resolution") or "source",
                     "fps": out_cfg.get("fps") or 0, "quality": out_cfg.get("quality") or "high"})
     edit["output"] = out_cfg
+    composed = scratch is not None
+
+    def report_export(d: Dict[str, Any]) -> None:
+        if not progress:
+            return
+        pct = _num(d.get("percent", 0.0))
+        progress(40.0 + pct * 0.6 if composed else pct)
+
     try:
-        export_edit(main, out_path, edit, overlays, length,
-                    progress_callback=lambda d: progress and progress(d.get("percent", 0.0)), tracks=tracks)
+        export_edit(main, out_path, edit, overlays, length, progress_callback=report_export, tracks=tracks)
     finally:
         if scratch is not None:
             scratch.unlink(missing_ok=True)

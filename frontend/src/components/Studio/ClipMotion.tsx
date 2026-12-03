@@ -21,7 +21,7 @@ const EASES: { id: Ease; label: string; title: string }[] = [
   { id: 'inout', label: 'Smooth', title: 'Slow at both ends' },
   { id: 'hold', label: 'Jump', title: 'Stays until the next keyframe, then jumps' },
 ]
-const NAMES: Record<Animatable, string> = { x: 'Left / right', y: 'Up / down', scale: 'Zoom', rotation: 'Rotate', opacity: 'Opacity' }
+const NAMES: Record<Animatable, string> = { x: 'Left / right', y: 'Up / down', scale: 'Zoom', rotation: 'Rotate', opacity: 'Opacity', tiltX: 'Tilt up / down', tiltY: 'Tilt left / right' }
 const SPAN = 0.017 // a keyframe within about half a frame of the playhead counts as "on" the playhead
 
 /** The ◆ button next to a slider: adds a keyframe at the playhead, or removes the one that is there. ‹ › jump between keyframes. */
@@ -34,7 +34,7 @@ export const KeyButton: React.FC<{ c: Clip; prop: Animatable; ctx: StudioCtx }> 
   const toggle = () => {
     if (!inside) return
     if (here) write(removeKey(c.keyframes, prop, here.t))
-    else write(setKey(c.keyframes, prop, Math.max(0, rel), transformAt(c, ctx.currentTime)[prop], 'inout'))
+    else write(setKey(c.keyframes, prop, Math.max(0, rel), (transformAt(c, ctx.currentTime)[prop] ?? 0), 'inout'))
   }
   const sorted = [...list].sort((a, b) => a.t - b.t)
   const prev = [...sorted].reverse().find((k) => k.t < rel - SPAN)
@@ -61,7 +61,7 @@ export const KeyButton: React.FC<{ c: Clip; prop: Animatable; ctx: StudioCtx }> 
 export const KeyedSlider: React.FC<{ c: Clip; prop: Animatable; ctx: StudioCtx; label: string; min: number; max: number; step: number; format: (v: number) => string; reset: number; onValue: (v: number) => void }> = ({
   c, prop, ctx, label, min, max, step, format, reset, onValue,
 }) => {
-  const v = transformAt(c, ctx.currentTime)[prop]
+  const v = (transformAt(c, ctx.currentTime)[prop] ?? 0)
   return (
     <div className="flex items-end gap-1">
       <div className="flex-1 min-w-0">

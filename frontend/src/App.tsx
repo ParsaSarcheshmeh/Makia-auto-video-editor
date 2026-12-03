@@ -43,7 +43,7 @@ import type { PictureBatch, StudioCtx } from './components/Studio/types'
 import { addedWords, duplicate as duplicateCaption, handEdits, retime, snapshotOf, subtitleEdits, withWordTimes } from './lib/captions'
 import type { CaptionSnapshot } from './lib/captions'
 import { normaliseTracks } from './lib/audio'
-import { byStart, clipAt, clipEnd, clipLength, duplicateClip, editPoints, freeTrack, freezeFrame, insertClip, keepRange, mainClips, nextEdit, normaliseClips, nudgeClip, pasteClips, previousEdit, removeClips, removeRange, sourceTime, splitAt, timelineEnd, trackOf, trimToPlayhead, trimToWindow } from './lib/clips'
+import { byStart, clipAt, clipEnd, clipLength, duplicateClip, editPoints, freeTrack, freezeFrame, insertClip, keepRange, mainClips, nextEdit, normaliseClips, nudgeClip, pasteClips, previousEdit, removeClips, removeRange, sourceTime, splitAt, timelineEnd, timeOfSource, trackOf, trimToPlayhead, trimToWindow } from './lib/clips'
 import { clipFromMedia, describeMedia, importFile } from './lib/media'
 import { createDraft, getDraft, updateDraft } from './lib/drafts'
 import { learnEdit, noteSubtitleEdit, placeWords } from './lib/memory'
@@ -531,11 +531,6 @@ export function App() {
     if (history.canUndo) {
       learnPause.current = Date.now() + 3000
       history.undo()
-      // An assistant answer may have changed the subtitle style, which the editor's undo history does not hold.
-      if (presetBeforeApply.current) {
-        setSelectedPreset(presetBeforeApply.current)
-        presetBeforeApply.current = null
-      }
       toast.info('Undo')
     }
   }, [history])
@@ -1103,7 +1098,7 @@ export function App() {
   }
 
   // ── The assistant: what it reads, and putting its answer into the studio ──
-  const presetBeforeApply = useRef<SubtitlePreset | null>(null)
+  const presetByDoc = useRef(new WeakMap<EditorDoc, SubtitlePreset>())
   /** The agent reads the same shape the export assembles: one plain object, no editor state. */
   const agentProject = useMemo(
     () => (currentVideo ? ({ video: currentVideo, ...docRef.current, preset: selectedPreset } as Record<string, unknown>) : null),
@@ -1121,34 +1116,87 @@ export function App() {
   const applyAgentProject = (next: Record<string, unknown>) => {
     const p = next as unknown as SavedProject
     const was = docRef.current
-    if (p.preset && p.preset.id !== selectedPreset.id) presetBeforeApply.current = selectedPreset
-    const edit = mergeEdit(p.edit ?? {})
+    const presetChanged = Boolean(p.preset) && JSON.stringify(p.preset) !== JSON.stringify(selectedPreset)
+    let edit = mergeEdit(p.edit ?? {})
     const oldStart = was.edit.trimStart ?? 0
     const newStart = edit.trimStart ?? 0
     const newEnd = edit.trimEnd || (metadata?.duration ?? 0)
     const windowChanged = Boolean(currentVideo) && (newStart !== oldStart || (newEnd > 0 && Math.abs(newEnd - (was.edit.trimEnd || 0)) > 0.01))
-    const cut = windowChanged && currentVideo ? trimToWindow(was.edit.clips, currentVideo, newStart, newEnd > newStart ? newEnd : newStart + 0.1) : { clips: was.edit.clips, head: 0 }
+    let captions = withWords(p.captions ?? [])
+    let overlays = p.overlays ?? []
+    let texts = p.texts ?? []
+    let tracks = normaliseTracks(p.tracks)
+    let clips = edit.clips
+    // Cuts are source seconds from the assistant's clock. Turn each new one into a real timeline removal, so the
+    // preview and the timeline close the same gaps the export does (and the export must not apply them again).
+    const oldCuts = was.edit.cuts ?? []
+    const newCuts = (edit.cuts ?? []).filter((pair) => !oldCuts.some((old) => Math.abs(old[0] - pair[0]) < 1e-6 && Math.abs(old[1] - pair[1]) < 1e-6))
+    let cutsApplied = false
+    const timelineForSource = (src: number) => {
+      if (!currentVideo) return null
+      const c = byStart(mainClips(clips)).find((x) => x.kind === 'video' && x.path === currentVideo && src >= x.srcIn - 1e-6 && src <= x.srcOut + 1e-6)
+      return c ? timeOfSource(c, Math.min(Math.max(src, c.srcIn), c.srcOut)) : null
+    }
+    for (const [a, b] of [...newCuts].sort((x, y) => y[0] - x[0])) {
+      const ta = timelineForSource(a)
+      const tb = timelineForSource(b)
+      if (ta === null || tb === null || tb - ta < 0.02) continue
+      const total = timelineEnd(mainClips(clips))
+      const removed = removeRange(clips, ta, tb, true, true)
+      if (removed.removed <= 0) continue
+      clips = removed.clips
+      const rip = rippleRemove({ captions, overlays, texts, tracks, edit: { ...edit, clips } }, ta, tb, total)
+      captions = rip.captions
+      overlays = rip.overlays
+      texts = rip.texts
+      tracks = rip.tracks
+      clips = rip.edit.clips
+      edit = rip.edit
+      cutsApplied = true
+    }
+    if (cutsApplied) edit = { ...edit, cuts: [] }
+    const cut = windowChanged && currentVideo ? trimToWindow(clips, currentVideo, newStart, newEnd > newStart ? newEnd : newStart + 0.1) : { clips, head: 0 }
+    const windowMaterialized = cut.clips !== clips
     const shift = -cut.head
     const moved = (t: number) => Math.max(0, t + shift)
     const retime = <T extends { start: number; end: number }>(item: T): T =>
       ({ ...item, start: moved(item.start), end: Math.max(moved(item.start) + 0.1, moved(item.end)) })
     const keep = (item: { start: number; end: number }) => moved(item.end) > 0.05
     learnEpoch.current++
-    patchDoc(() => ({
-      captions: withWords(p.captions ?? []).map(retime).filter(keep),
-      overlays: (p.overlays ?? []).map(retime).filter(keep),
-      texts: (p.texts ?? []).map(retime).filter(keep),
-      tracks: normaliseTracks(p.tracks).map((t) => ({ ...t, start: moved(t.start) })),
-      edit: { ...edit, clips: cut.clips, zooms: edit.zooms.map(retime).filter(keep) },
-    }))
+    const nextDoc: EditorDoc = {
+      captions: captions.map(retime).filter(keep),
+      overlays: overlays.map(retime).filter(keep),
+      texts: texts.map(retime).filter(keep),
+      tracks: tracks.map((t) => ({ ...t, start: moved(t.start) })),
+      edit: {
+        ...edit,
+        trimStart: windowMaterialized ? 0 : edit.trimStart,
+        trimEnd: windowMaterialized ? 0 : edit.trimEnd,
+        clips: cut.clips,
+        zooms: edit.zooms.map(retime).filter(keep),
+        fxRanges: edit.fxRanges.map(retime).filter(keep),
+      },
+    }
+    if (presetChanged && p.preset) {
+      // The preset is separate React state, so the document history does not carry it. Remember both sides of this
+      // exact document step: undo and redo can then put back the style that went with each one.
+      presetByDoc.current.set(was, selectedPreset)
+      presetByDoc.current.set(nextDoc, p.preset)
+    }
+    patchDoc(nextDoc)
     if (p.preset) setSelectedPreset(p.preset)
     if (p.vision !== undefined) setVision(p.vision ?? null)
-    setActiveCaptionId(p.captions?.[0]?.id ?? null)
+    setActiveCaptionId(captions[0]?.id ?? null)
     setSelection(null)
     if (windowChanged && cut.head === 0 && Math.abs((was.edit.trimEnd || 0) - newEnd) > 0.01 && was.edit.clips.length > 0) {
       toast.info('The timeline has clips from more than one file here; the kept part applies to the export.')
     }
   }
+
+  useEffect(() => {
+    const target = presetByDoc.current.get(doc)
+    if (target) setSelectedPreset(target)
+  }, [doc])
 
   // While a draft is open it follows the project: a few seconds after the last change it is updated.
   useEffect(() => {

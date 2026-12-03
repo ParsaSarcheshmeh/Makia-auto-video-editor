@@ -231,7 +231,8 @@
   "speaker-engine": "Tells speakers apart in a video with several people.",
   "filler-detector": "Hears umm and emm so they can be cut (prepared on this computer, 10-20 minutes).",
   "music-engine": "Makes background music locally (built on this computer, needs developer tools).",
-  "acestep-turbo": "The music model the music engine uses."
+  "acestep-turbo": "The music model the music engine uses.",
+  "acestep-turbo-lite": "A smaller music model for PCs with less graphics memory."
  },
  "languages": [
   {

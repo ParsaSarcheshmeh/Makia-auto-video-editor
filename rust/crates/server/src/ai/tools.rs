@@ -151,11 +151,18 @@ pub fn entries() -> Vec<Value> {
             "check": "models/ai/ears/filledpause-w2vbert-int8.onnx", "build": filler_script(), "needs": ["uv"], "files": [],
         }),
         json!({
-            "id": "music-engine", "name": "Music engines (ACE-Step + YuE2)", "runtime": "tool", "tasks": ["engine"],
+            "id": "music-engine", "name": "ACE-Step music engine", "runtime": "tool", "tasks": ["engine"],
             "size_gb": 0.5, "languages": ["*"], "recommended": false, "license": "MIT", "family": "engine",
-            "note": "Make background music locally (Create -> Music, Auto Edit music). No ready-made download exists for the builds the studio uses, so they are compiled on this computer: needs git, cmake and a C++ compiler (and the CUDA toolkit to use an NVIDIA card). Takes 5-15 minutes.",
-            "check": ["engines/acestep.cpp/build/ace-server", "engines/audio.cpp/build/*/bin/audiocpp_cli"],
-            "build": "echo \"@@step 1 Building the music engines (several minutes)\"\nbash scripts/setup_ai_engines.sh music\n", "needs": ["git", "cmake", "c++"], "files": [],
+            "note": "Builds the local ACE-Step synthesizer for Create, Auto Edit and Assistant. Needs git, cmake and a C++ compiler. The CUDA toolkit enables NVIDIA acceleration when available.",
+            "check": "engines/acestep.cpp/build/ace-server",
+            "build": "echo \"@@step 1 Building the ACE-Step music engine (several minutes)\"\nbash scripts/setup_ai_engines.sh ace\n", "needs": ["git", "cmake", "c++"], "files": [],
+        }),
+        json!({
+            "id": "yue-music-engine", "name": "YuE2 music engine", "runtime": "tool", "tasks": ["engine"],
+            "size_gb": 0.5, "languages": ["*"], "recommended": false, "license": "MIT", "family": "engine",
+            "note": "Builds the optional YuE2 runtime. Its model weights have separate non-commercial terms.",
+            "check": "engines/audio.cpp/build/*/bin/audiocpp_cli",
+            "build": "echo \"@@step 1 Building the YuE2 music engine (several minutes)\"\nbash scripts/setup_ai_engines.sh yue\n", "needs": ["git", "cmake", "c++"], "files": [],
         }),
     ]
 }

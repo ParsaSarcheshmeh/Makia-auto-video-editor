@@ -32,11 +32,18 @@ jobs:
           npm ci
           npm run lint
           node --test tests/*.test.ts
+      - name: Check quick installer
+        run: |
+          bash -n install.sh
+          bash install.sh --help
       - name: Test studio server
         run: cargo test --locked --manifest-path rust/Cargo.toml -p videostudio
       - name: Build installer
-        run: ./scripts/make_installer.sh ci
-      - name: Install and exercise local editing
+        run: |
+          version=ci
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
+          ./scripts/make_installer.sh "$version"
+          (cd dist && sha256sum VideoStudio-Setup.run > VideoStudio-Setup.run.sha256)
         env:
           HOST: 127.0.0.1
           PORT: '18661'
@@ -51,6 +58,11 @@ jobs:
             exit 1
           fi
           test -f "$unrelated_dir/keep"
+          if bash dist/VideoStudio-Setup.run --yes --no-start --dir "$unrelated_dir" --host 999.1.1.1; then
+            echo "Installer accepted an invalid listen address" >&2
+            exit 1
+          fi
+          test -f "$unrelated_dir/keep"
           bash dist/VideoStudio-Setup.run --yes --no-start --dir "$studio_dir"
           "$studio_dir/run.sh" --serve >"$RUNNER_TEMP/studio.log" 2>&1 &
           studio_pid=$!
@@ -59,6 +71,7 @@ jobs:
           "$studio_dir/.venv/bin/python3" scripts/smoke_test.py --url "http://$HOST:$PORT"
           kill "$studio_pid"
           wait "$studio_pid"
+          python scripts/tui_smoke_test.py "$studio_dir/run.sh"
           touch "$studio_dir/cache/generated-video" "$studio_dir/presets/user_presets.json"
           bash dist/VideoStudio-Setup.run --yes --uninstall --dir "$studio_dir"
           test -f "$studio_dir/cache/generated-video"
@@ -85,8 +98,17 @@ jobs:
           name: VideoStudio-ubuntu-24.04-x86_64
           path: |
             dist/VideoStudio-Setup.run
+            dist/VideoStudio-Setup.run.sha256
             scripts/start-windows.ps1
             PRODUCTION.md
+          if-no-files-found: error
+      - name: Save release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: VideoStudio-release-assets
+          path: |
+            dist/VideoStudio-Setup.run
+            dist/VideoStudio-Setup.run.sha256
           if-no-files-found: error
   windows-launcher:
     runs-on: windows-2025
@@ -103,3 +125,56 @@ jobs:
             (Join-Path $PWD 'scripts/start-windows.ps1'), [ref]$tokens, [ref]$errors
           ) | Out-Null
           if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+      - name: Verify the launcher defaults to the console
+        shell: powershell
+        run: |
+          $global:StudioWslCalls = [System.Collections.Generic.List[object]]::new()
+          function global:wsl.exe {
+            $global:StudioWslCalls.Add(@($args))
+            $global:LASTEXITCODE = 0
+          }
+          & .\scripts\start-windows.ps1
+          & .\scripts\start-windows.ps1 -Distribution StudioUbuntu -InstallDirectory '/home/you/offline studio' -Port 9000
+          if ($StudioWslCalls.Count -ne 4) { throw 'Expected an install check and launch for each invocation.' }
+          $default = $StudioWslCalls[1] -join '|'
+          $custom = $StudioWslCalls[3] -join '|'
+          if ($default -ne '--distribution|Ubuntu-24.04|--cd|~|--exec|env|HOST=127.0.0.1|PORT=8000|VIDEOSTUDIO_SOFTWARE_ONLY=1|VIDEOSTUDIO_CPU_INFERENCE=1|./.local/share/videostudio/run.sh') {
+            throw "Unexpected default console command: $default"
+          }
+          if ($custom -ne '--distribution|StudioUbuntu|--cd|/home/you/offline studio|--exec|env|HOST=127.0.0.1|PORT=9000|VIDEOSTUDIO_SOFTWARE_ONLY=1|VIDEOSTUDIO_CPU_INFERENCE=1|./run.sh') {
+            throw "Unexpected custom console command: $custom"
+          }
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows-launcher]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Validate release tag and publish tested assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || {
+            echo "Release tags must use vMAJOR.MINOR.PATCH (optionally -prerelease)." >&2
+            exit 1
+          }
+          release_dir="$RUNNER_TEMP/release"
+          mkdir -p "$release_dir"
+          gh run download "$RUN_ID" --name VideoStudio-release-assets --dir "$release_dir"
+          test -s "$release_dir/VideoStudio-Setup.run"
+          test -s "$release_dir/VideoStudio-Setup.run.sha256"
+          (cd "$release_dir" && sha256sum --check VideoStudio-Setup.run.sha256)
+          assets=("$release_dir/VideoStudio-Setup.run" "$release_dir/VideoStudio-Setup.run.sha256")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          elif [[ "$TAG" == *-* ]]; then
+            gh release create "$TAG" "${assets[@]}" --verify-tag --prerelease \
+              --title "MakiaAutoVideo $TAG" --generate-notes
+          else
+            gh release create "$TAG" "${assets[@]}" --verify-tag --latest \
+              --title "MakiaAutoVideo $TAG" --generate-notes
+          fi

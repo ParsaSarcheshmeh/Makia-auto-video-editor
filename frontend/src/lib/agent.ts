@@ -13,7 +13,8 @@ export interface AgentOp {
   ok: boolean
   summary?: string
   error?: string
-  args?: Record<string, unknown>
+  /** The call's arguments as the model sent them (`code` included for run_code). */
+  arguments?: Record<string, unknown>
 }
 
 export interface AgentIssue {
@@ -47,7 +48,8 @@ export interface AgentTurn {
 }
 
 export interface AgentHealth {
-  route: { ok: boolean; kind?: string; model?: string; label?: string; message?: string }
+  can_connect_inkling?: boolean
+  route: { ok: boolean; kind?: string; model?: string; label?: string; message?: string; supports_vision?: boolean | null }
   probe: { ok: boolean; has_model: boolean; models: string[]; ms?: number; message?: string }
 }
 
@@ -74,6 +76,8 @@ export interface SiteState {
 }
 
 /** Is the agent model reachable, and is the `agent` task routed to it? */
+export const connectInkling = () => postJSON('/api/agent/route/init', {})
+
 export const agentHealth = () => getJSON<AgentHealth>('/api/agent/health')
 
 export interface ChatRequest {
@@ -85,20 +89,31 @@ export interface ChatRequest {
   with_frame?: boolean
 }
 
-/**
- * One editing turn. Takes seconds to minutes: the model may call several tools before it answers.
- * Pass a signal to be able to stop it.
- */
-export async function chatAgent(body: ChatRequest, signal?: AbortSignal): Promise<AgentTurn> {
-  const res = await fetch('/api/agent/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(errorText(data, res.statusText))
-  return data as AgentTurn
+/** One editing turn, with optional live progress. The HTTP response carries the saved turn. */
+export async function chatAgent(body: ChatRequest, signal?: AbortSignal, onStage?: (stage: string) => void): Promise<AgentTurn> {
+  const taskId = onStage ? `task_agent_${Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join('')}` : undefined
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const ws = taskId ? new WebSocket(`${proto}//${window.location.host}/ws/progress/${taskId}`) : undefined
+  if (ws) ws.onmessage = ({ data }) => {
+    try {
+      const stage = JSON.parse(data).stage
+      if (typeof stage === 'string') onStage?.(stage)
+    } catch { /* The HTTP result still works if progress is unavailable. */ }
+  }
+
+  try {
+    const res = await fetch('/api/agent/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, task_id: taskId }),
+      signal,
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(errorText(data, res.statusText))
+    return data as AgentTurn
+  } finally {
+    ws?.close()
+  }
 }
 
 /** The turn a browser reload would otherwise forget (the answer is saved on the server). */

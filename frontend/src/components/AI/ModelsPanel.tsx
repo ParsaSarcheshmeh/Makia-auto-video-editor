@@ -132,42 +132,46 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, data, owner, onChanged }) => {
       </div>
       <div className="grid gap-2 sm:grid-cols-2 min-w-0">
         <label className="text-[10px] text-ink-500 min-w-0">Use
-          <Select<AiRoute['source']> className={`${selectCls} mt-1`} disabled={!owner} value={source} ariaLabel="Use"
-            onChange={(v) => void save({ ...route, source: v, provider_id: v === 'provider' ? (providers[0]?.id || '') : '', local_model: '' })}
+          <Select<AiRoute['source']> className={`${selectCls} mt-1`} disabled={!owner || saving} value={source} ariaLabel="Use"
+            onChange={(v) => void save({
+              ...route, source: v, model: '',
+              provider_id: v === 'provider' ? (providers[0]?.id || '') : '',
+              local_model: v === 'local' ? (locals.find((m) => m.installed)?.id || '') : '',
+            })}
             options={[
               { value: 'auto', label: 'Auto: best local model, if installed' },
-              { value: 'local', label: 'A specific local model' },
+              { value: 'local', label: 'A specific local model', disabled: !locals.some((m) => m.installed), hint: locals.some((m) => m.installed) ? undefined : 'Install a compatible model first' },
               { value: 'provider', label: 'A provider', hint: providers.length === 0 ? 'Add one below first' : undefined, disabled: providers.length === 0 },
             ]} />
         </label>
         {source === 'local' && (
           <label className="text-[10px] text-ink-500 min-w-0">Local model
-            <Select className={`${selectCls} mt-1`} disabled={!owner} value={route.local_model} onChange={(v) => void save({ ...route, local_model: v })} ariaLabel="Local model"
+            <Select className={`${selectCls} mt-1`} disabled={!owner || saving} value={route.local_model} onChange={(v) => void save({ ...route, local_model: v })} ariaLabel="Local model"
               options={locals.map((m) => ({ value: m.id, label: m.name, hint: m.installed ? undefined : 'Not installed', disabled: !m.installed }))} />
           </label>
         )}
         {source === 'provider' && (
           <>
             <label className="text-[10px] text-ink-500 min-w-0">Provider
-              <Select className={`${selectCls} mt-1`} disabled={!owner} value={route.provider_id} onChange={(v) => void save({ ...route, provider_id: v })} ariaLabel="Provider"
+              <Select className={`${selectCls} mt-1`} disabled={!owner || saving} value={route.provider_id} onChange={(v) => void save({ ...route, provider_id: v, model: '' })} ariaLabel="Provider"
                 options={providers.map((p) => ({ value: p.id, label: p.name }))} />
             </label>
             {task.id !== 'music' && providerModels.length > 0 && (
               <label className="text-[10px] text-ink-500 min-w-0 sm:col-span-2">Model on that provider
-                <Select className={`${selectCls} mt-1 font-mono`} disabled={!owner} value={route.model} onChange={(v) => void save({ ...route, model: v })} ariaLabel="Model on that provider" placeholder="Pick a model"
+                <Select className={`${selectCls} mt-1 font-mono`} disabled={!owner || saving} value={route.model} onChange={(v) => void save({ ...route, model: v })} ariaLabel="Model on that provider" placeholder="Pick a model"
                   options={[...(route.model && !providerModels.includes(route.model) ? [route.model] : []), ...providerModels].map((m) => ({ value: m, label: m }))} />
               </label>
             )}
             {task.id !== 'music' && providerModels.length === 0 && (
               <label className="text-[10px] text-ink-500 min-w-0 sm:col-span-2">Model name on that provider
-                <input className={`${inputCls} mt-1 font-mono`} disabled={!owner} defaultValue={route.model} placeholder="e.g. gpt-4o-mini, qwen3:8b, whisper-1" onBlur={(e) => e.target.value !== route.model && void save({ ...route, model: e.target.value.trim() })} spellCheck={false} />
+                <input key={route.provider_id} className={`${inputCls} mt-1 font-mono`} disabled={!owner || saving} defaultValue={route.model} placeholder="e.g. gpt-4o-mini, qwen3:8b, whisper-1" onBlur={(e) => e.target.value !== route.model && void save({ ...route, model: e.target.value.trim() })} spellCheck={false} />
               </label>
             )}
           </>
         )}
         {source !== 'provider' && providers.length > 0 && (
           <label className="text-[10px] text-ink-500 min-w-0 sm:col-span-2">If that fails, try
-            <Select className={`${selectCls} mt-1`} disabled={!owner} value={route.fallback} onChange={(v) => void save({ ...route, fallback: v })} ariaLabel="If that fails, try"
+            <Select className={`${selectCls} mt-1`} disabled={!owner || saving} value={route.fallback} onChange={(v) => void save({ ...route, fallback: v })} ariaLabel="If that fails, try"
               options={[{ value: '', label: 'Nothing else (stay local)' }, ...providers.map((p) => ({ value: p.id, label: p.name }))]} />
           </label>
         )}

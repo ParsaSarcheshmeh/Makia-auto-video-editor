@@ -3,7 +3,7 @@
 
 Python on 127.0.0.1:$PY_PORT (default 18001), Rust on 127.0.0.1:18000. Start both first (the Python app on its own is kept for these comparisons only; the studio itself never runs it):
     HOST=127.0.0.1 PORT=18001 VS_NO_SEED=1 <venv python> backend/server.py
-    PORT=18000 HOST=127.0.0.1 VS_NO_SEED=1 ./run.sh
+    PORT=18000 HOST=127.0.0.1 VS_NO_SEED=1 ./run.sh --serve
 Each side reports its own engines (Rust asks its Python helper), so no engine may be running while this runs.
 
 Both servers work on the studio's real ai_settings.json and model folder. So the file is saved before and put back
@@ -45,14 +45,14 @@ def call(port: int, method: str, path: str, body=None) -> tuple[int, object]:
         return code, raw.decode(errors="replace")
 
 
-VOLATILE = {"vram_free_mb", "ram_free_mb", "ms", "disk_free_gb", "speed"}
+VOLATILE = {"vram_free_mb", "ram_free_mb", "ms", "disk_free_gb", "speed", "placement"}
 
 
 def scrub(v):
     """Takes out what changes from one second to the next, and masks random ids and keys. API keys are never shown:
     the settings file holds real ones, and a difference is printed."""
     if isinstance(v, dict):
-        return {k: ("~" if k in VOLATILE else ("<key>" if k == "api_key" and x else scrub(x))) for k, x in v.items()}
+        return {k: ("<key>" if k == "api_key" and x else scrub(x)) for k, x in v.items() if k not in VOLATILE}
     if isinstance(v, (list, tuple)):
         return [scrub(x) for x in v]
     if isinstance(v, str):

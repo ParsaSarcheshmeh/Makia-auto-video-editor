@@ -3,7 +3,7 @@
 
 Python answers on 127.0.0.1:$PY_PORT (default 18001), the Rust server on 127.0.0.1:18000. Start both first (the Python app on its own is kept for these comparisons only; the studio itself never runs it):
     HOST=127.0.0.1 PORT=18001 VS_NO_SEED=1 <venv python> backend/server.py
-    PORT=18000 HOST=127.0.0.1 VS_NO_SEED=1 ./run.sh
+    PORT=18000 HOST=127.0.0.1 VS_NO_SEED=1 ./run.sh --serve
 Each request goes to both; their replies must be identical once random parts (task ids, random file names) are set aside, and the
 files they make must decode to the same picture and sound:
 

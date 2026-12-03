@@ -551,7 +551,7 @@ fn layer_segments(index: usize, layer: &Map<String, Value>, current: &str, frame
     )
 }
 
-async fn video_encoder_args(cfg: &Config, fmt: &str, quality: &str) -> Vec<String> {
+async fn video_encoder_args(cfg: &Config, fmt: &str, quality: &str, software: bool) -> Vec<String> {
     let q = match quality {
         "medium" => 1,
         "small" => 2,
@@ -564,7 +564,7 @@ async fn video_encoder_args(cfg: &Config, fmt: &str, quality: &str) -> Vec<Strin
         a.extend(s(&["-b:v", "0", "-pix_fmt", "yuv420p"]));
         return a;
     }
-    if crate::encoders::usable(&cfg.root).await.contains("h264_nvenc") {
+    if !software && crate::encoders::usable(&cfg.root).await.contains("h264_nvenc") {
         let mut a = s(&["-c:v", "h264_nvenc", "-preset", "p6", "-rc", "vbr", "-cq"]);
         a.push([20, 26, 32][q].to_string());
         a.extend(s(&["-b:v", "0", "-pix_fmt", "yuv420p"]));
@@ -652,6 +652,22 @@ pub async fn build_edit_command(
     duration: f64,
     ass_path: Option<&Path>,
     tracks: &[Map<String, Value>],
+) -> Result<Vec<String>, String> {
+    build_edit_command_with(cfg, video, output_path, edit, overlays, duration, ass_path, tracks, false).await
+}
+
+/// `build_edit_command` with the encoder forced to the processor, for a retry after the card refuses one.
+#[allow(clippy::too_many_arguments)]
+pub async fn build_edit_command_with(
+    cfg: &Config,
+    video: &Path,
+    output_path: &Path,
+    edit: &Map<String, Value>,
+    overlays: &[Map<String, Value>],
+    duration: f64,
+    ass_path: Option<&Path>,
+    tracks: &[Map<String, Value>],
+    software: bool,
 ) -> Result<Vec<String>, String> {
     let info: MediaInfo = media::probe(cfg, video).await?;
     let (width, height, has_audio, src_fps) = (info.width, info.height, info.has_audio, info.fps);
@@ -886,7 +902,7 @@ pub async fn build_edit_command(
     } else if fmt == "gif" {
         cmd.extend(["-loop".to_owned(), "0".to_owned()]);
     } else {
-        cmd.extend(video_encoder_args(cfg, &fmt, &quality).await);
+        cmd.extend(video_encoder_args(cfg, &fmt, &quality, software).await);
         if fmt == "mp4" {
             cmd.extend(["-movflags".to_owned(), "+faststart".to_owned()]);
         }
@@ -1162,13 +1178,24 @@ pub async fn export_edit(
     let usable_tracks: Vec<Map<String, Value>> = tracks.iter().filter(|t| !truthy(t, "muted")).filter_map(resolved).collect();
     let ass_path = output_path.with_extension("titles.ass");
     let result = async {
-        let cmd = build_edit_command(cfg, &video, output_path, edit, &usable, duration, Some(&ass_path), &usable_tracks).await?;
+        let cmd = build_edit_command_with(cfg, &video, output_path, edit, &usable, duration, Some(&ass_path), &usable_tracks, false).await?;
         let out_duration = Timing::new(edit, duration).final_;
-        run_ffmpeg(cfg, &cmd, |t, speed, fps| {
+        let mut ran = run_ffmpeg(cfg, &cmd, |t, speed, fps| {
             progress(json!({"stage": "editing", "percent": (crate::util::py_round(t / out_duration * 100.0, 1)).min(99.9), "fps": fps, "speed": speed}));
         })
-        .await
-        .map_err(|tail| format!("Edit export failed:\n{tail}"))?;
+        .await;
+        let fmt = edit.get("output").and_then(Value::as_object).and_then(|o| o.get("format")).filter(|v| py_truthy(v)).map(py_str).unwrap_or_else(|| "mp4".into());
+        let retry = (fmt != "webm" && fmt != "gif") && matches!(&ran, Err(tail) if crate::encoders::gpu_failed(tail));
+        if retry {
+            let _ = std::fs::remove_file(output_path);
+            progress(json!({"stage": "editing", "percent": 0.0, "message": "graphics card busy; encoding on the processor"}));
+            let cmd = build_edit_command_with(cfg, &video, output_path, edit, &usable, duration, Some(&ass_path), &usable_tracks, true).await?;
+            ran = run_ffmpeg(cfg, &cmd, |t, speed, fps| {
+                progress(json!({"stage": "editing", "percent": (crate::util::py_round(t / out_duration * 100.0, 1)).min(99.9), "fps": fps, "speed": speed}));
+            })
+            .await;
+        }
+        ran.map_err(|tail| format!("Edit export failed:\n{tail}"))?;
         let size = std::fs::metadata(output_path).map(|m| m.len()).unwrap_or(0);
         if size < 512 {
             return Err("Edit export produced an empty file".to_owned());

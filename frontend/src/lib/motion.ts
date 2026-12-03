@@ -18,7 +18,7 @@ import type { Animatable, Clip, ClipTransform, Ease, Keyframe, Keyframes, SpeedP
 export const CURVE_CHUNKS = 16
 export const MIN_RATE = 0.1
 export const MAX_RATE = 16
-export const ANIMATABLE: Animatable[] = ['x', 'y', 'scale', 'rotation', 'opacity']
+export const ANIMATABLE: Animatable[] = ['x', 'y', 'scale', 'rotation', 'opacity', 'tiltX', 'tiltY']
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
@@ -68,8 +68,23 @@ export function transformAt(c: Clip, t: number): ClipTransform {
     y: valueAt(k.y, at, tr.y),
     scale: valueAt(k.scale, at, tr.scale),
     rotation: valueAt(k.rotation, at, tr.rotation),
+    tiltX: clamp(valueAt(k.tiltX, at, tr.tiltX ?? 0), -45, 45),
+    tiltY: clamp(valueAt(k.tiltY, at, tr.tiltY ?? 0), -45, 45),
     opacity: clamp(valueAt(k.opacity, at, tr.opacity), 0, 1),
   }
+}
+
+/** Match the renderer's centred projection and use the fitted picture size for camera distance. */
+export function clipTransformStyle(tr: ClipTransform, clip: Clip, frameWidth: number, frameAspect: number): string {
+  const x = Math.max(-45, Math.min(45, tr.tiltX ?? 0))
+  const y = Math.max(-45, Math.min(45, tr.tiltY ?? 0))
+  const fx = tr.hflip ? -1 : 1
+  const fy = tr.vflip ? -1 : 1
+  const translate = `translate(${tr.x - 50}%, ${tr.y - 50}%)`
+  if (!x && !y) return `${translate} scale(${tr.scale * fx}, ${tr.scale * fy}) rotate(${tr.rotation}deg)`
+  const f = fitted(clip.width > 0 && clip.height > 0 ? clip.width / clip.height : frameAspect, frameAspect)
+  const distance = Math.max(1, 2 * frameWidth * Math.max(f.w, f.h / frameAspect) / 100)
+  return `${translate} rotate(${tr.rotation}deg) scale(${tr.scale}) perspective(${distance}px) rotateY(${y}deg) rotateX(${x}deg) scale(${fx}, ${fy})`
 }
 
 export const hasKeyframes = (c: Clip) => !!c.keyframes && ANIMATABLE.some((p) => (c.keyframes?.[p]?.length ?? 0) > 0)

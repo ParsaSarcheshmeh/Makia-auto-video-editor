@@ -6,7 +6,9 @@
 # Both use CUDA when nvcc is found, otherwise they build for CPU.
 #
 # Run once:   ./scripts/setup_ai_engines.sh            (both)
-#             ./scripts/setup_ai_engines.sh music      (only music)
+#             ./scripts/setup_ai_engines.sh music      (ACE-Step and YuE2)
+#             ./scripts/setup_ai_engines.sh ace        (ACE-Step only)
+#             ./scripts/setup_ai_engines.sh yue        (YuE2 only)
 #             ./scripts/setup_ai_engines.sh images     (only images)
 # Safe to run again: existing checkouts are updated and rebuilt.
 #
@@ -41,13 +43,18 @@ clone() {
   fi
 }
 
-build_music() {
+build_ace() {
   clone https://github.com/ServeurpersoCom/acestep.cpp "$ENGINES/acestep.cpp"
   local gpu=OFF
   [ "${#CUDA_FLAGS[@]}" -gt 0 ] && gpu=ON
   cmake -S "$ENGINES/acestep.cpp" -B "$ENGINES/acestep.cpp/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA="$gpu" "${CUDA_FLAGS[@]}"
-  cmake --build "$ENGINES/acestep.cpp/build" --config Release -j "$JOBS"
+  cmake --build "$ENGINES/acestep.cpp/build" --config Release --target ace-server -j "$JOBS"
   echo "music engine: $ENGINES/acestep.cpp/build/ace-server"
+}
+
+build_yue() {
+  local gpu=OFF
+  [ "${#CUDA_FLAGS[@]}" -gt 0 ] && gpu=ON
   # YuE2 runs on audio.cpp (its YuE2 code is on the dev branch); only that model family is built, which keeps the build short.
   if [ -d "$ENGINES/audio.cpp/.git" ]; then
     git -C "$ENGINES/audio.cpp" pull --ff-only
@@ -70,9 +77,11 @@ build_images() {
 }
 
 case "$WHAT" in
-  music) build_music ;;
+  music) build_ace; build_yue ;;
+  ace) build_ace ;;
+  yue) build_yue ;;
   images) build_images ;;
-  all) build_music; build_images ;;
-  *) echo "usage: $0 [all|music|images]"; exit 2 ;;
+  all) build_ace; build_yue; build_images ;;
+  *) echo "usage: $0 [all|music|ace|yue|images]"; exit 2 ;;
 esac
 echo "Done. Open the studio's AI Models tab to download the models."

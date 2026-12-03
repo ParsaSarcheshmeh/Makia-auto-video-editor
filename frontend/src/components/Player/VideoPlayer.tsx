@@ -14,7 +14,7 @@ import type { AudioTrack, Caption, Clip, EditState, PictureOverlay, StudioSelect
 import { previewFilter, useEffectsCatalog } from '../../lib/catalog'
 import { useTrackPlayback } from '../Audio/useTrackPlayback'
 import { blendAt, clipEnd, sourceTime } from '../../lib/clips'
-import { transformAt } from '../../lib/motion'
+import { clipTransformStyle, transformAt } from '../../lib/motion'
 import { usePreviewProxies } from './usePreviewProxies'
 import { usePlayback } from './usePlayback'
 import { TestCard } from '../Brand'
@@ -388,11 +388,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   }
 
   // The clip showing now: its own filters, and where it sits in the frame (the export does the same).
-  const clipCss = activeClip
-    ? previewFilter({ ...edit, filters: { ...NEUTRAL_FILTERS, ...activeClip.filters }, look: activeClip.look, lookStrength: activeClip.lookStrength, adjust: { ...DEFAULT_ADJUST, ...(activeClip.adjust || {}) }, effects: {} }, catalog)
-    : ''
-  const ct = activeClip ? transformAt(activeClip, currentTime) : undefined
   const frameAspect = boxW > 0 && boxH > 0 ? boxW / boxH : videoDims && videoDims.w > 0 && videoDims.h > 0 ? videoDims.w / videoDims.h : 9 / 16
+  const styleAtPlayhead = (clip: typeof activeClip): React.CSSProperties => {
+    const ct = clip ? transformAt(clip, currentTime) : undefined
+    const clipCss = clip
+      ? previewFilter({ ...edit, filters: { ...NEUTRAL_FILTERS, ...clip.filters }, look: clip.look, lookStrength: clip.lookStrength, adjust: { ...DEFAULT_ADJUST, ...(clip.adjust || {}) }, effects: {} }, catalog)
+      : ''
+    return {
+      objectFit: 'contain',
+      filter: [cssFilter, clipCss].filter(Boolean).join(' ') || undefined,
+      opacity: ct?.opacity ?? 1,
+      transform: ct && clip ? clipTransformStyle(ct, clip, boxW, frameAspect) : undefined,
+      visibility: clip ? 'visible' : 'hidden',
+      ...(clip ? maskStyle(clip.mask, clip, frameAspect) : {}),
+    }
+  }
+  const clipLook = styleAtPlayhead(activeClip)
   // A blending transition (dissolve, wipe, push...) at the playhead: the picture on the other side of the cut is drawn too.
   const blend = blendAt(clips, currentTime)
   const mainIsIncoming = !!blend && currentTime >= blend.to.start
@@ -404,29 +415,21 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       ? Math.min(partner.sourceDuration || Infinity, partner.srcOut + (currentTime - clipEnd(partner)) * partner.speed)
       : Math.max(0, partner.srcIn + (currentTime - partner.start) * partner.speed)
   const mainBlend: React.CSSProperties = blendCss ? { ...(mainIsIncoming ? blendCss.to : blendCss.from), zIndex: mainIsIncoming ? 2 : 1 } : {}
-  const clipLook: React.CSSProperties = {
-    objectFit: 'contain',
-    filter: [cssFilter, clipCss].filter(Boolean).join(' ') || undefined,
-    opacity: ct ? ct.opacity : 1,
-    transform: ct ? `translate(${ct.x - 50}%, ${ct.y - 50}%) scale(${ct.scale * (ct.hflip ? -1 : 1)}, ${ct.scale * (ct.vflip ? -1 : 1)}) rotate(${ct.rotation}deg)` : undefined,
-    visibility: activeClip ? 'visible' : 'hidden',
-    ...(activeClip ? maskStyle(activeClip.mask, activeClip, frameAspect) : {}),
-  }
   const withBlend = (base: React.CSSProperties, extra: React.CSSProperties): React.CSSProperties => ({
     ...base,
     ...extra,
     transform: [base.transform, extra.transform].filter((v) => v && v !== 'translateZ(0)').join(' ') || base.transform,
     opacity: (typeof base.opacity === 'number' ? base.opacity : 1) * (typeof extra.opacity === 'number' ? extra.opacity : 1),
   })
+  const cropStyle: React.CSSProperties = pixelFrame ? {
+    position: 'absolute',
+    width: `${10000 / crop.w}%`,
+    height: `${10000 / crop.h}%`,
+    left: `${(-crop.x * 100) / crop.w}%`,
+    top: `${(-crop.y * 100) / crop.h}%`,
+  } : {}
   const videoStyle: React.CSSProperties = pixelFrame
-    ? {
-        position: 'absolute',
-        width: `${10000 / crop.w}%`,
-        height: `${10000 / crop.h}%`,
-        left: `${(-crop.x * 100) / crop.w}%`,
-        top: `${(-crop.y * 100) / crop.h}%`,
-        ...clipLook,
-      }
+    ? { ...cropStyle, ...clipLook }
     : { ...clipLook, transform: clipLook.transform ?? 'translateZ(0)' }
 
   const startDrag = (
@@ -485,9 +488,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       <img src={activeClip.url} alt="" draggable={false} className="pointer-events-none" style={{ ...withBlend(videoStyle, mainBlend), objectFit: 'contain' }} />
     ) : null
   // The other side of a blending transition, laid over (or under) the main picture while it lasts.
-  const ghostBase: React.CSSProperties = pixelFrame ? videoStyle : { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }
+  const ghostBase: React.CSSProperties = pixelFrame ? cropStyle : { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }
   const ghostStyle: React.CSSProperties = partner && blendCss
-    ? { ...withBlend({ ...ghostBase, transform: undefined, opacity: 1, visibility: 'visible', mask: undefined, WebkitMaskImage: undefined, maskImage: undefined } as React.CSSProperties, mainIsIncoming ? blendCss.from : blendCss.to), zIndex: mainIsIncoming ? 1 : 2, pointerEvents: 'none' }
+    ? { ...withBlend({ ...ghostBase, ...styleAtPlayhead(partner) }, mainIsIncoming ? blendCss.from : blendCss.to), zIndex: mainIsIncoming ? 1 : 2, pointerEvents: 'none' }
     : {}
   const ghostEl =
     partner && blend ? (
@@ -557,6 +560,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 time={currentTime}
                 playing={isPlaying}
                 frameAspect={frameAspect}
+                frameWidth={boxW}
                 filterFor={(c) => previewFilter({ ...edit, filters: { ...NEUTRAL_FILTERS, ...c.filters }, look: c.look, lookStrength: c.lookStrength, adjust: { ...DEFAULT_ADJUST, ...(c.adjust || {}) }, effects: {} }, catalog)}
                 masterMuted={isMuted}
                 masterVolume={volume}

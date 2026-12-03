@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 import custom_fx
+import hwenc
 from media_geometry import display_size
 from effects import (
     adjust_filters, audio_fx_chain, audio_tempo_factor, cut_transition_filters,
@@ -627,14 +628,15 @@ def _layer_segments(
     ], label
 
 
-def _video_encoder_args(fmt: str, quality: str) -> List[str]:
+def _video_encoder_args(fmt: str, quality: str, software: bool = False) -> List[str]:
+    """Encoder settings for the export; `software` skips the card (a retry after a GPU refusal)."""
     q = {"high": 0, "medium": 1, "small": 2}.get(quality, 0)
     if fmt == "webm":
         return ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1",
                 "-crf", str([30, 36, 42][q]), "-b:v", "0", "-pix_fmt", "yuv420p"]
     # Exports must play in the app's own preview: prefer H.264 over HEVC
     # (Chrome cannot decode HEVC on most Linux systems).
-    if "h264_nvenc" in _available_encoders():
+    if not software and "h264_nvenc" in _available_encoders():
         return ["-c:v", "h264_nvenc", "-preset", "p6", "-rc", "vbr", "-cq", str([20, 26, 32][q]),
                 "-b:v", "0", "-pix_fmt", "yuv420p"]
     return ["-c:v", "libx264", "-preset", "veryfast", "-crf", str([20, 25, 30][q]), "-pix_fmt", "yuv420p"]
@@ -706,6 +708,7 @@ def build_edit_command(
     duration: float,
     ass_path: Optional[Path] = None,
     tracks: Optional[List[Dict[str, Any]]] = None,
+    software: bool = False,
 ) -> List[str]:
     """Build the ffmpeg command. When ``ass_path`` is given and the edit has
     titles, the ASS file is (re)written there for the final frame size."""
@@ -916,7 +919,7 @@ def build_edit_command(
     elif fmt == "gif":
         cmd.extend(["-loop", "0"])
     else:
-        cmd.extend(_video_encoder_args(fmt, quality))
+        cmd.extend(_video_encoder_args(fmt, quality, software=software))
         if fmt == "mp4":
             cmd.extend(["-movflags", "+faststart"])
     cmd.extend(["-t", f"{timing.final + 0.05:.3f}", str(output_path)])
@@ -1088,8 +1091,10 @@ def export_edit(
             usable_tracks.append({**track, "path": path})
 
     ass_path = output_path.with_suffix(".titles.ass")
-    try:
-        cmd = build_edit_command(video_path, output_path, edit, usable, duration, ass_path, usable_tracks)
+
+    def encode(software: bool) -> Tuple[bool, str]:
+        """Encode once; returns `(finished, last lines of ffmpeg's error output)`."""
+        cmd = build_edit_command(video_path, output_path, edit, usable, duration, ass_path, usable_tracks, software=software)
         proc = subprocess.Popen(
             cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1
         )
@@ -1114,8 +1119,7 @@ def export_edit(
                         "fps": float(frame.group(2)) if frame else 0.0,
                         "speed": match.group("speed"),
                     })
-            if proc.wait() != 0:
-                raise RuntimeError("Edit export failed:\n" + "".join(stderr[-20:]))
+            return proc.wait() == 0, "".join(stderr[-25:])
         finally:
             if proc.poll() is None:
                 try:
@@ -1128,10 +1132,21 @@ def export_edit(
             if proc.stderr:
                 proc.stderr.close()
 
+    try:
+        done, why = encode(software=False)
+        fmt = str((edit.get("output") or {}).get("format") or "mp4")
+        if not done and fmt not in ("webm", "gif") and "h264_nvenc" in _available_encoders() and hwenc.gpu_failed(why):
+            # The card can pass the startup probe and still refuse a real export when a local model is loaded into
+            # it. The export still has to happen, so it is encoded on the processor; the result is the same.
+            if progress_callback:
+                progress_callback({"stage": "editing", "percent": 0.0,
+                                   "message": "graphics card busy; encoding on the processor"})
+            output_path.unlink(missing_ok=True)
+            done, why = encode(software=True)
+        if not done:
+            raise RuntimeError("Edit export failed:\n" + why)
         if not output_path.is_file() or output_path.stat().st_size < 512:
-            raise RuntimeError(
-                "Edit export produced an empty file:\n" + "".join(stderr[-20:])
-            )
+            raise RuntimeError("Edit export produced an empty file:\n" + why)
         if progress_callback:
             progress_callback({"stage": "editing", "percent": 100.0})
         return output_path

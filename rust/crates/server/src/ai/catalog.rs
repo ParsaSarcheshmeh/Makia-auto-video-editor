@@ -187,7 +187,7 @@ pub fn custom_models(cfg: &Config, curated: &[Value]) -> Vec<Value> {
 /// read and write text, so it may serve every text task (check subtitles, pick highlights, ideas, effects, translate,
 /// plan the edit); one with a vision projector can also look at pictures, which Auto Edit and the vision tasks need.
 /// Specialists keep their job only: a translator is not a proofreader, the video model answers in seconds of film.
-const TEXT_TASKS: [&str; 7] = ["verify", "emphasis", "ideas", "effects", "translate", "plan", "thumbtext"];
+const TEXT_TASKS: [&str; 8] = ["verify", "emphasis", "ideas", "effects", "translate", "plan", "thumbtext", "agent"];
 const SEEING_TASKS: [&str; 2] = ["vision", "autoedit"];
 
 fn widen_tasks(entry: &mut Value) {
@@ -314,10 +314,10 @@ pub fn status(cfg: &Config) -> Value {
         item.insert("installed".into(), json!(installed));
         item.insert("missing_gb".into(), missing_gb);
         let plan = placement_of(cfg, &e, installed, budget);
-        let fit = match &plan {
-            Some((p, _)) => p.fit(),
-            None if runtime == "sd" => machine::fit(e["size_gb"].as_f64().unwrap_or(0.0), &prof),
-            None => "gpu",
+        let fit = if runtime == "llama" || runtime == "sd" {
+            machine::fit(e["size_gb"].as_f64().unwrap_or(0.0), &prof)
+        } else {
+            "gpu"
         };
         item.insert("fit".into(), json!(fit));
         if let Some((p, estimated)) = &plan {
@@ -329,7 +329,6 @@ pub fn status(cfg: &Config) -> Value {
             item.insert("external_app".into(), e["external_app"].clone());
             item.insert("external".into(), json!(true));
         }
-        item.insert("abilities".into(), e.get("abilities").cloned().unwrap_or(Value::Null));
         item.insert("download".into(), jobs.get(&py_str(&e["id"])).cloned().unwrap_or(Value::Null));
         items.push(Value::Object(item));
     }

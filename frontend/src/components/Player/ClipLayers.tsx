@@ -1,7 +1,7 @@
 import React from 'react'
 import type { BlendMode, Clip, ClipMask } from '../../types'
 import { layersAt, sourceTime, rateAt } from '../../lib/clips'
-import { fitted, transformAt } from '../../lib/motion'
+import { clipTransformStyle, fitted, transformAt } from '../../lib/motion'
 import { FollowerVideo } from './Follower'
 
 /**
@@ -45,20 +45,12 @@ export function maskStyle(mask: ClipMask | undefined, clip: Pick<Clip, 'width' |
   }
 }
 
-/** CSS for how a clip sits in the frame at timeline second `t` (keyframes included). */
-export function placeStyle(c: Clip, t: number): React.CSSProperties {
-  const tr = transformAt(c, t)
-  return {
-    opacity: tr.opacity,
-    transform: `translate(${tr.x - 50}%, ${tr.y - 50}%) scale(${tr.scale * (tr.hflip ? -1 : 1)}, ${tr.scale * (tr.vflip ? -1 : 1)}) rotate(${tr.rotation}deg)`,
-  }
-}
-
 interface StackProps {
   clips: Clip[]
   time: number
   playing: boolean
   frameAspect: number
+  frameWidth: number
   /** CSS filter string for a clip (its own filters and look). */
   filterFor: (c: Clip) => string
   masterMuted: boolean
@@ -67,7 +59,7 @@ interface StackProps {
 }
 
 /** Every upper-track clip that is showing at `time`, back to front. */
-export const LayerStack: React.FC<StackProps> = ({ clips, time, playing, frameAspect, filterFor, masterMuted, masterVolume, selectedId }) => {
+export const LayerStack: React.FC<StackProps> = ({ clips, time, playing, frameAspect, frameWidth, filterFor, masterMuted, masterVolume, selectedId }) => {
   const live = layersAt(clips, time)
   if (live.length === 0) return null
   return (
@@ -75,13 +67,14 @@ export const LayerStack: React.FC<StackProps> = ({ clips, time, playing, frameAs
     <div className="absolute inset-0 pointer-events-none">
       {live.map((c) => {
         const filter = filterFor(c)
+        const tr = transformAt(c, time)
         const media: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'contain', filter: filter || undefined, ...maskStyle(c.mask, c, frameAspect) }
         const gain = c.kind === 'video' && !c.muted && !masterMuted ? Math.min(1, c.volume * masterVolume) : 0
         return (
           <div
             key={c.id}
             className="absolute inset-0"
-            style={{ ...placeStyle(c, time), mixBlendMode: c.blend ? CSS_BLEND[c.blend] : undefined, outline: selectedId === c.id ? '2px solid var(--color-signal-400)' : undefined, outlineOffset: -2 }}
+            style={{ opacity: tr.opacity, transform: clipTransformStyle(tr, c, frameWidth, frameAspect), mixBlendMode: c.blend ? CSS_BLEND[c.blend] : undefined, outline: selectedId === c.id ? '2px solid var(--color-signal-400)' : undefined, outlineOffset: -2 }}
           >
             {c.kind === 'video' ? (
               <FollowerVideo src={c.url} time={sourceTime(c, time)} playing={playing} volume={gain} rate={rateAt(c, time)} reverse={c.reverse} style={media} />

@@ -77,6 +77,20 @@ def is_hardware(encoder: str) -> bool:
     return encoder in HARDWARE
 
 
+# What ffmpeg says when the card refuses an encoder: a model loaded into the card is the usual reason on a small GPU.
+_GPU_FAILURE_HINTS = ("cuda", "nvenc", "no capable devices", "cannot load libcuda", "out of memory")
+
+
+def gpu_failed(text: str) -> bool:
+    """Whether an export's error text says the graphics card refused the encoder, so a software retry can work.
+
+    The startup probe (`usable`) encodes three tiny frames and can pass while a real export does not: a loaded
+    language model leaves a few megabytes free, enough for the probe list and not for a full render.
+    """
+    low = str(text or "").lower()
+    return any(hint in low for hint in _GPU_FAILURE_HINTS)
+
+
 def gpu_name() -> Optional[str]:
     """The NVIDIA card's name for display ("NVIDIA GeForce RTX 4060"), or None when there is none or no driver."""
     try:

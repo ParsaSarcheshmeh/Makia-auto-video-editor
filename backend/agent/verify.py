@@ -11,6 +11,7 @@ Three jobs, all of them read-only:
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -48,6 +49,22 @@ def check(project: Dict[str, Any], *, duration: float = 0.0, roots: Optional[Lis
             issue("error", "trim_too_short", "The kept part is shorter than 0.2 s")
         if hi <= lo:
             issue("error", "trim_inverted", "The trim ends before it starts")
+
+        cuts = e.get("cuts") or []
+        for n, cut in enumerate(cuts if isinstance(cuts, list) else [], 1):
+            try:
+                a, b = float(cut[0]), float(cut[1])
+            except (TypeError, ValueError, IndexError, KeyError):
+                issue("error", "cut_pair", f"Cut {n} is not a [start, end] pair")
+                continue
+            if not (math.isfinite(a) and math.isfinite(b)):
+                issue("error", "cut_pair", f"Cut {n} has a time that is not a number")
+        if isinstance(cuts, list) and cuts:
+            from editor import _normalized_cuts
+
+            _, removed = _normalized_cuts(cuts, lo, hi)
+            if hi - lo - removed < 0.1:
+                issue("error", "cuts_too_long", "The cuts leave less than 0.1 s of footage")
 
         zooms = [z for z in e.get("zooms") or [] if isinstance(z, dict)]
         ordered = sorted(zooms, key=lambda z: (float(z.get("start", 0)), float(z.get("end", 0))))
@@ -118,17 +135,28 @@ PROOFS: Dict[str, set] = {
     "scale_zooms": {"zoom", "zoom_added", "zoom_removed"},
     # A trim that cuts a zoom or a picture out of the kept part changes those too, and says so in its own keys.
     "set_trim": {"trim", "zoom", "zoom_added", "zoom_removed", "overlay", "overlay_removed"},
-    "set_output": {"output"},
+    "set_output": {"output", "canvas"},
+    "cut_range": {"cuts"},
     "add_overlay": {"overlay"},
     "move_overlay": {"overlay_moved", "overlay"},
     "remove_overlay": {"overlay_removed"},
     "add_text": {"text"},
+    "update_title": {"text"},
     "update_caption": {"caption"},
+    "add_captions": {"caption"},
     "set_caption_style": {"style"},
     "set_music": {"music", "music_volume", "music_start"},
+    "generate_music": {"music", "music_volume", "music_start", "music_unmuted"},
     "mute_music": {"music", "music_muted", "music_unmuted"},
     "set_volume": {"volume"},
     "set_look": {"look"},
+    "set_speed": {"speed"},
+    "set_clip_motion": {"clips"},
+    "set_clip_look": {"clips"},
+    "add_grade_range": {"fxRanges"},
+    "update_grade_range": {"fxRanges"},
+    "set_clip_transition": {"clips"},
+    "set_clip_speed_ramp": {"clips"},
     "apply_principle": {"zoom", "zoom_added", "zoom_removed", "overlay", "overlay_removed", "text", "caption",
                         "music", "music_volume", "music_start", "music_muted", "trim", "volume", "style",
                         "font_size", "position", "output", "look"},
@@ -140,7 +168,8 @@ HELPERS = {"read_project", "read_captions", "render_preview", "look_at", "rememb
 # Change-key heads that name a family directly ("zoom_removed:zoom:1-2-0.4" is a zoom change).
 _HEADS = {"edit.zooms": "zoom", "zoom_added": "zoom", "zoom_removed": "zoom", "overlay_moved": "overlay",
           "overlay_removed": "overlay", "text_moved": "text", "text_removed": "text", "zooms_dropped": "trim",
-          "overlays_dropped": "trim"}
+          "overlays_dropped": "trim", "caption_order": "caption", "overlay_order": "overlay", "text_order": "text",
+          "music_order": "music"}
 # "edit.<field>" change keys and the family they belong to when that is not the field name itself.
 _FIELDS = {"trimStart": "trim", "trimEnd": "trim", "output": "output", "volume": "volume",
            "look": "look", "lookStrength": "look", "look_strength": "look"}
@@ -152,6 +181,13 @@ _STYLE_FIELDS = {"font_size", "important_font_size", "position"}
 def changed_paths(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
     """Every leaf that differs, without the noise the renderer ignores (`url` follows `path`)."""
     return [p for p in ops._diff_paths(before, after) if not p.endswith(".url") and ".url[" not in p]
+
+
+def _reordered(before: List[Any], after: List[Any]) -> bool:
+    """True when the same ids are present on both sides but in another order (no item was added or removed)."""
+    old = [str(item.get("id")) for item in before if isinstance(item, dict)]
+    new = [str(item.get("id")) for item in after if isinstance(item, dict)]
+    return old != new and len(old) == len(new) and set(old) == set(new)
 
 
 def changed_keys(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
@@ -180,6 +216,8 @@ def changed_keys(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
                 keys.append(f"overlay:{i}")
             elif not ops._same(bo[i], ao[i]):
                 keys.append(f"overlay_moved:{i}")
+        if _reordered(b.get("overlays") or [], a.get("overlays") or []):
+            keys.append("overlay_order")
     if "texts" in roots:
         bt = {t.get("id"): t for t in b.get("texts") or [] if isinstance(t, dict)}
         at = {t.get("id"): t for t in a.get("texts") or [] if isinstance(t, dict)}
@@ -190,6 +228,8 @@ def changed_keys(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
                 keys.append(f"text:{i}")
             elif not ops._same(bt[i], at[i]):
                 keys.append(f"text_moved:{i}")
+        if _reordered(b.get("texts") or [], a.get("texts") or []):
+            keys.append("text_order")
     if "captions" in roots:
         bc = {c.get("id"): c for c in b.get("captions") or [] if isinstance(c, dict)}
         ac = {c.get("id"): c for c in a.get("captions") or [] if isinstance(c, dict)}
@@ -199,7 +239,13 @@ def changed_keys(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
             elif i not in bc:
                 keys.append(f"caption:{i}")
             else:
-                keys += [f"caption:{i}:{f}" for f in ("text", "start", "end") if not ops._same(bc[i].get(f), ac[i].get(f))]
+                # Every field counts, not only the words and their times: a word-timing fix leaves text/start/end
+                # untouched, and with no key for it the turn looked like it changed nothing and its project was
+                # thrown away before Apply could see it.
+                fields = sorted(set(bc[i]) | set(ac[i]), key=str)
+                keys += [f"caption:{i}:{f}" for f in fields if not ops._same(bc[i].get(f), ac[i].get(f))]
+        if _reordered(b.get("captions") or [], a.get("captions") or []):
+            keys.append("caption_order")
     if "tracks" in roots:
         bt = {t.get("id"): t for t in b.get("tracks") or [] if isinstance(t, dict)}
         at = {t.get("id"): t for t in a.get("tracks") or [] if isinstance(t, dict)}
@@ -212,6 +258,8 @@ def changed_keys(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
             if bool(bt[i].get("muted")) != bool(at[i].get("muted")):
                 keys.append("music_muted" if at[i].get("muted") else "music_unmuted")
             keys += ["music_" + f for f in ("volume", "start", "trimIn", "duration") if not ops._same(bt[i].get(f), at[i].get(f))]
+        if _reordered(b.get("tracks") or [], a.get("tracks") or []):
+            keys.append("music_order")
     if "preset" in roots:
         bp, ap = b.get("preset") or {}, a.get("preset") or {}
         keys.append("style=" + str(ap.get("id") or ap.get("name") or "changed"))
@@ -252,14 +300,27 @@ def _zoom_keys(bz: List[Any], az: List[Any]) -> List[str]:
 def _head(raw: str) -> str:
     """The family a change key or claim belongs to ("zoom_removed:zoom:1-2-0.4" -> "zoom", "edit.trimStart" -> "trim",
     "font_size=70" -> "style"). A family is what `PROOFS` is written in, so this is the one place that must know how
-    every spelling of a thing is written down."""
+    every spelling of a thing is written down.
+
+    A raw leaf path from a run_code script ("captions[0].text", "overlays[2].x") names the same families as the
+    change keys the fixed ops return; without that mapping a script's edit was reported as "not applied".
+    """
     head = raw.partition(":")[0].partition("=")[0]
+    root = head.split("[", 1)[0].split(".", 1)[0]
+    if root in ("captions", "overlays", "texts"):
+        return {"captions": "caption", "overlays": "overlay", "texts": "text"}[root]
+    if root == "tracks":
+        return "music"
+    if root == "preset":
+        return "style"
     if head in _HEADS or head.startswith("style"):
         return _HEADS.get(head, "style")
     field = head[len("edit."):] if head.startswith("edit.") else head
+    field = field.split(".", 1)[0].split("[", 1)[0]
+    if field == "zooms":
+        return "zoom"
     if field in _STYLE_FIELDS:
         return "style"
-    field = field.partition(".")[0]         # "output.resolution" is the output's own setting
     return _FIELDS.get(field, field)
 
 
@@ -271,7 +332,7 @@ _FAMILIES = {family for families in PROOFS.values() for family in families}
 
 # A change key's head -> the op that produces it, for claims given as keys instead of op names.
 _KEY_OPS = {"zoom_added": "add_zoom", "zoom": "scale_zooms", "zoom_removed": "remove_zoom", "overlay": "add_overlay",
-            "overlay_moved": "move_overlay", "overlay_removed": "remove_overlay", "text": "add_text", "text_moved": "add_text",
+            "overlay_moved": "move_overlay", "overlay_removed": "remove_overlay", "text": "add_text", "text_moved": "update_title",
             "caption": "update_caption", "music": "set_music", "music_muted": "mute_music", "music_unmuted": "mute_music",
             "edit.volume": "set_volume", "edit.trimStart": "set_trim", "edit.trimEnd": "set_trim", "edit.output": "set_output"}
 
@@ -313,7 +374,7 @@ def _claim_parts(claim: str) -> Tuple[Optional[set], str, str]:
         return None, "", ""
     proves = PROOFS.get(op)
     if proves is not None:
-        kind = {"update_caption": "caption", "add_text": "text", "remove_zoom": "zoom", "add_zoom": "zoom",
+        kind = {"update_caption": "caption", "add_captions": "caption", "add_text": "text", "update_title": "text", "remove_zoom": "zoom", "add_zoom": "zoom",
                 "scale_zooms": "zoom", "move_overlay": "overlay", "remove_overlay": "overlay"}.get(op, "overlay")
         return proves, rest, kind
     family = _head(claim)                   # a change key or a field claim, not an op name
@@ -372,6 +433,13 @@ def _item_ok(want: str, key: str) -> bool:
         return False
     if not item:
         return True
+    if kind == "caption":
+        # A caption claim is its id, optionally followed by the field that moved ("cap_1" or
+        # "cap_1:words"). The field is part of the item, not a number, so it needs its own comparison.
+        need = item.split(":", 1)
+        if bits[1] != need[0]:
+            return False
+        return len(need) == 1 or (len(bits) > 2 and bits[2] == need[1])
     have = _tokens(":".join(bits[1:]))     # "caption:cap_1:text" -> the id and the field after it
     need = _tokens(item)
     if kind == "zoom":
@@ -402,8 +470,11 @@ def diff(before: Dict[str, Any], after: Dict[str, Any], claimed_ops: Optional[Li
     changed = changed_keys(before, after)
     if not claims:
         return {"changed": changed, "not_applied": [], "unexpected": [], "leaf_paths": changed_paths(before, after)}
-    not_applied = [c for c in claims if not _claim_matches(c, changed)]
-    unexpected = [k for k in changed if not any(_claim_matches(c, [k]) for c in claims)]
+    # A claim written exactly as a change key the diff produced proves itself: the project shows that change. This is
+    # how an edit outside the fixed ops' families (a script changing edit.playback, say) is still provable; hand-written
+    # claims that are not in the diff fall through to the family rules, direction included.
+    not_applied = [c for c in claims if c not in changed and not _claim_matches(c, changed)]
+    unexpected = [k for k in changed if k not in claims and not any(_claim_matches(c, [k]) for c in claims)]
     return {"changed": changed, "not_applied": not_applied, "unexpected": unexpected, "leaf_paths": changed_paths(before, after)}
 
 

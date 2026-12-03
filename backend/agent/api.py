@@ -76,6 +76,7 @@ class ChatBody(BaseModel):
     message: str
     history: Optional[List[Dict[str, Any]]] = None
     with_frame: bool = False
+    task_id: Optional[str] = None
 
 
 def _summary(project: Dict[str, Any]) -> Dict[str, int]:
@@ -147,18 +148,37 @@ def build_router(*, sync_broadcast: Callable, safe_task_id: Callable, resolve_me
     @api.post("/api/agent/route/init")
     def route_init() -> Dict[str, Any]:
         owner_only()
+        probe = route.probe()
+        name = None
+        if not probe.get("ok"):
+            # The configured port is silent, but PolyStrata or llama.cpp may be serving Inkling on theirs.
+            found = route.discover()
+            if found:
+                route.BASE_URL, route.MODEL = found["base_url"], found["model"]
+                name = found["label"]
+                probe = route.probe()
+        if not probe.get("ok"):
+            raise HTTPException(status_code=503, detail=probe.get("message") or "Start the local Inkling server first.")
         try:
-            made = route.ensure_route()
+            # This endpoint is the explicit "Connect local Inkling" click, so it may re-point a provider route that
+            # is down. A managed local model remains the person's deliberate pick and is left alone.
+            saved = store.get_routes().get("agent") or {}
+            made = route.ensure_route(name=name, force=bool(name) or saved.get("source", "auto") != "local")
         except store.ProviderError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
-        return {**made, "probe": route.probe()}
+        return {**made, "probe": probe}
 
     @api.get("/api/agent/health")
     def health() -> Dict[str, Any]:
+        saved = store.get_routes().get("agent") or {}
+        # Offered while the assistant is not ready: a provider route may be a local engine on a port that stopped
+        # answering (PolyStrata and llama.cpp use their own), and an explicit click may re-point it. A managed local
+        # model is a deliberate pick, so it is left to AI Models.
+        can_connect_inkling = not saved.get("fallback") and saved.get("source", "auto") != "local"
         try:
             target = ai_router.resolve("agent")
         except ai_router.NoRoute as exc:
-            return {"route": {"ok": False, "message": str(exc)}, "probe": {"ok": False, "has_model": False, "models": []}}
+            return {"can_connect_inkling": can_connect_inkling, "route": {"ok": False, "message": str(exc)}, "probe": {"ok": False, "has_model": False, "models": []}}
         if target.kind == "local":
             # Health checks should not load multi-gigabyte weights just because the Assistant tab was opened.
             ready = bool(runtimes.llama_server_bin())
@@ -170,17 +190,25 @@ def build_router(*, sync_broadcast: Callable, safe_task_id: Callable, resolve_me
             probe["has_model"] = bool(target.model in models if target.model else models)
             if probe["ok"] and not probe["has_model"]:
                 probe.update(ok=False, message=f"Choose a model offered by {target.label} in AI Models.")
-        return {"route": {"ok": True, **target.meta()}, "probe": probe}
+        return {"can_connect_inkling": can_connect_inkling, "route": {"ok": True, **target.meta(), "supports_vision": target.supports_vision}, "probe": probe}
 
     @api.post("/api/agent/chat")
     def chat(body: ChatBody) -> Dict[str, Any]:
         if body.project is None:
             raise HTTPException(status_code=422, detail="Send the open project")
         video = body.video_path or str(body.project.get("video") or "")
-        roots = [str(_path_of(video).parent)] if video else []   # a media tool only reaches the folders given here
+        project = dict(body.project)
+        if video:
+            video = str(_path_of(video))
+            project["video"] = video
+        for raw in ops.media_paths(project):
+            _path_of(raw)
+        roots = [str(Path(video).parent)] if video else []
+        tid = safe_task_id(body.task_id, "task_agent") if body.task_id else None
+        progress = (lambda data: sync_broadcast(tid, data)) if tid else None
         try:
-            result = run(body.project, body.duration, video or None, body.message, history=body.history,
-                         with_frame=body.with_frame, roots=roots or None, root=mem)
+            result = run(project, body.duration, video or None, body.message, history=body.history,
+                         with_frame=body.with_frame, roots=roots or None, root=mem, progress=progress, resolve_media=_path_of)
         except agent.AgentError as exc:
             raise HTTPException(status_code=503, detail=str(exc))
         except clients.ProviderCallError as exc:

@@ -274,13 +274,13 @@ def transcribe(video: Path, cache: Path, *, pacing: str, auto_emoji: bool, progr
     Returns `(TranscriptionResult, info)`. `info` is `{"second": model id or "", "second_text": what it heard,
     "retimed": share of words that took its times, "taught": words added because the user taught them (said.py)}`, so a caller that wants a second opinion does not listen twice.
     """
-    from transcriber import (TranscriptionResult, WordData, align_words_to_sound, cached_audio_is_valid, extract_audio_wav,
-                             extract_waveform_peaks, segment_words_into_captions)
+    from transcriber import (TranscriptionResult, WordData, align_words_to_sound, audio_cache_path, cached_audio_is_valid,
+                             extract_audio_wav, extract_waveform_peaks, segment_words_into_captions)
 
     say = lambda **data: progress and progress(data)
     video, cache = Path(video).resolve(), Path(cache).resolve()
     cache.mkdir(parents=True, exist_ok=True)
-    wav = cache / f"{video.stem}_audio.wav"
+    wav = audio_cache_path(video, cache)
     reused = cached_audio_is_valid(wav, video)
     say(stage="analyzing_waveform" if reused else "extracting_audio", percent=10.0)
     if not reused:

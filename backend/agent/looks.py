@@ -42,6 +42,12 @@ LOOKS: Dict[str, Dict[str, Any]] = {
         "zoom": 0.22, "thirds": True, "head": 0.30, "tail": 0.70, "music": 0.28, "hook": 0.0,
         "grade": "cinematic", "grade_strength": 0.7,
     },
+    "intro": {
+        "label": "Intro",
+        "hint": "A marketing opening: the dead air cut, a punch on the first line, a 3D tilt on the first clip, an animated hook title, a warm colour switch after the hook, music under the voice.",
+        "zoom": 0.42, "thirds": True, "head": 0.08, "tail": 0.24, "music": 0.18, "hook": 0.22,
+        "grade": "punch", "grade_strength": 0.6,
+    },
 }
 
 # The words people use for a finished, handsome video. "a very good edited video" and "make it look great" both mean
@@ -51,15 +57,18 @@ ALIASES = {"great visuals": "cinematic", "beautiful": "cinematic", "film": "cine
            "excellent": "cinematic", "perfect": "cinematic", "best": "cinematic", "very good": "cinematic",
            "good": "cinematic", "energetic": "punchy", "exciting": "punchy", "viral": "punchy", "pop": "punchy",
            "dynamic": "punchy", "fast": "punchy", "minimal": "clean", "simple": "clean", "professional": "clean",
+           "intro": "intro", "marketing": "intro", "promo": "intro", "promotional": "intro", "teaser": "intro",
+           "trailer": "intro", "advert": "intro", "advertisement": "intro", "brand video": "intro",
            "قشنگ": "cinematic", "سینمایی": "cinematic", "عالی": "cinematic", "زیبا": "cinematic", "خوب": "cinematic",
-           "پرانرژی": "punchy", "هیجانی": "punchy", "ساده": "clean", "تمیز": "clean", "حرفه‌ای": "clean"}
+           "پرانرژی": "punchy", "هیجانی": "punchy", "ساده": "clean", "تمیز": "clean", "حرفه‌ای": "clean",
+           "تبلیغ": "intro", "تبلیغاتی": "intro", "اینترو": "intro", "معرفی": "intro", "تریلر": "intro"}
 
 # How a whole-video request is worded: a verb that covers the whole video, and no concrete second or item in it.
 _WHOLE_EN = re.compile(r"\b(edit|editing|re-?edit|finish|polish|improve|upgrade|beautify|keep (it|this)|make (it|this|the video)|"
-                       r"fix (it|this|the video)|make it better|better video|"
+                       r"fix (it|this|the video)|make it better|better video|intro|marketing|promo|teaser|advert|trailer|"
                        r"great visuals|look(s)? (good|great|nice|beautiful|professional|cinematic)|"
                        r"(very )?good (edit|edited|editing)|best (edit|editing))\b", re.I)
-_WHOLE_FA = re.compile(r"(ادیت|ویرایش|ببر|بساز|درستش کن|بهترش کن|قشنگ|حرفه‌ای|خوبش کن|جلوه|زیباش)")
+_WHOLE_FA = re.compile(r"(ادیت|ویرایش|ببر|بساز|درستش کن|بهترش کن|قشنگ|حرفه‌ای|خوبش کن|جلوه|زیباش|تبلیغ|اینترو|معرفی|تریلر)")
 # Anything this concrete is a normal request, not a whole-video one: a time, a sentence, a named part.
 _CONCRETE = re.compile(r"(\d+\s*(s|sec|ثانیه|دقیقه)|from \d|to \d|zoom|زوم|music|موسیقی|title|تیتر|subtitle|زیرنویس|"
                        r"caption|کپشن|volume|صدا|cut|ببر از|trim)", re.I)
@@ -204,6 +213,57 @@ def plan(project: Dict[str, Any], duration: float = 0.0, look: str = "clean",
             note["grade"] = grade
             note["grade_strength"] = float(grade_strength)
 
+    # 3b. The intro's beats, taken from how marketing openings are cut: a pattern interrupt in the first seconds
+    #     (one hero 3D tilt and a kinetic hook title), then a colour accent under the value line. The full formula is
+    #     hook, promise, brand; an edit can make the first two without inventing a brand or a script.
+    if name == "intro":
+        from compose import clip_length
+        from .preview import clips_of
+
+        first = next((c for c in clips_of(project) if c.get("kind", "video") == "video"), None)
+        if first is not None:
+            raw_span = min(2.6, float(clip_length(first)))
+            span = min(round(raw_span, 2), raw_span)       # never round past the clip's end
+            if span >= 1.0:
+                out.append({"op": "set_clip_motion", "args": {"clip_id": first["id"], "property": "tiltX",
+                           "points": [{"seconds": 0, "v": round(-8 * power, 1), "ease": "out"},
+                                      {"seconds": span, "v": 0, "ease": "inout"}]}})
+                out.append({"op": "set_clip_motion", "args": {"clip_id": first["id"], "property": "scale",
+                           "points": [{"seconds": 0, "v": round(1 + 0.06 * power, 3), "ease": "out"},
+                                      {"seconds": span, "v": 1, "ease": "inout"}]}})
+                note["tilt"] = [first.get("id"), span]
+        if blocks:
+            hook_a, hook_b = max(lo, blocks[0][0]), min(hi, blocks[0][1])
+            captions = sorted((c for c in project.get("captions") or [] if isinstance(c, dict)),
+                              key=lambda c: float(c.get("start", 0) or 0))
+            title = ""
+            opening = next((c for c in captions
+                            if float(c.get("end", 0) or 0) > hook_a and float(c.get("start", 0) or 0) < hook_b), None)
+            if opening:
+                words = [str(w.get("text") or "").strip() for w in opening.get("words") or []
+                         if str(w.get("text") or "").strip()]
+                picked: List[str] = []
+                for word in words[:6]:
+                    if picked and len(" ".join([*picked, word])) > 28:
+                        break
+                    picked.append(word[:28])
+                title = " ".join(picked) if picked else str(opening.get("text") or "").strip()[:28]
+                title = title.strip(" .,،؛;:!?…")
+            busy = any(float(t.get("start", 0) or 0) < hook_b and float(t.get("end", 0) or 0) > hook_a
+                       for t in project.get("texts") or [] if isinstance(t, dict))
+            title_a = min(hi, max(lo, round(hook_a + 0.05, 2)))
+            title_b = min(hi, max(title_a, round(hook_a + 2.6, 2)))
+            if title and len(title) >= 2 and not busy and hook_b - hook_a >= 0.8 and title_b - title_a >= 0.8:
+                out.append({"op": "add_text", "args": {"text": title, "start": title_a, "end": title_b,
+                                                       "x": 50, "y": 43, "size": 11, "anim": "pop"}})
+                note["hook_title"] = title
+            accent_a = min(hi, max(lo, round(min(hi, hook_b + 0.1), 2)))
+            accent_b = min(hi, max(accent_a, round(min(hi, hook_b + 2.1), 2)))
+            if accent_b - accent_a >= 1.0:
+                out.append({"op": "add_grade_range", "args": {"look": "warm", "start": accent_a,
+                                                              "end": accent_b, "strength": 0.4}})
+                note["colour_switch"] = [accent_a, accent_b]
+
     # 4. Music: only a track that is already there can be turned down. A look never downloads or guesses a song.
     index = ops._music_index(project)
     if index is not None and spec["music"] is not None:
@@ -213,9 +273,10 @@ def plan(project: Dict[str, Any], duration: float = 0.0, look: str = "clean",
             note["music"] = float(spec["music"])
 
     if not blocks:
-        note["said"] = ("There are no captions, so I cannot see where the sentences begin: the cut and the zooms "
-                        "were left as they are"
-                        + (f", and only the {note['grade']} grade was applied. " if note.get("grade") else ". ")
+        note["said"] = ("There are no captions, so I cannot see where the sentences begin: the cut, the zooms and the "
+                        "hook title were left as they are"
+                        + (", the 3D tilt was added" if note.get("tilt") else "")
+                        + (f", and the {note['grade']} grade was applied. " if note.get("grade") else ". ")
                         + "Transcribe the video and ask again for the full pass.")
     elif not out:
         note["said"] = ("Nothing to do: the video already starts and ends on the words and every sentence has its zoom.")
@@ -229,6 +290,12 @@ def plan(project: Dict[str, Any], duration: float = 0.0, look: str = "clean",
             bits.append(f"{note['restyled']} zoom{'s' if note['restyled'] != 1 else ''} reframed")
         if note.get("grade"):
             bits.append(f"{note['grade']} grade at {int(note['grade_strength'] * 100)}%")
+        if note.get("tilt"):
+            bits.append(f"a 3D tilt on {note['tilt'][0]} for {note['tilt'][1]:g} s")
+        if note.get("hook_title"):
+            bits.append(f"a pop-in hook title «{note['hook_title']}»")
+        if note.get("colour_switch"):
+            bits.append(f"a warm switch at {note['colour_switch'][0]:.2f}-{note['colour_switch'][1]:.2f} s")
         if note["music"] is not None:
             bits.append(f"music at {int(note['music'] * 100)}%")
         note["said"] = f"{spec['label']} look: " + ", ".join(bits) + "."
