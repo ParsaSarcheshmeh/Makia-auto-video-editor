@@ -52,7 +52,7 @@ NV_LIBS="$("$PYTHON_BIN" -c 'import glob, os, site; print(":".join(d for b in si
 [ -n "$NV_LIBS" ] && export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$NV_LIBS"
 
 PORT="${PORT:-8000}"
-HOST="${HOST:-0.0.0.0}"
+HOST="${HOST:-127.0.0.1}"
 export HOST PORT
 
 URL="http://localhost:$PORT"

@@ -23,8 +23,9 @@ import {
   MessageSquareText,
 } from 'lucide-react'
 import type { StudioTab, VideoMetadata } from '../types'
-import { BrandMark, Wordmark } from './Brand'
+import { DesktopBrandMark, Wordmark } from './Brand'
 import { LookPicker } from './LookPicker'
+import { UpdateCheck } from './UpdateCheck'
 
 export const STUDIO_TABS: { id: StudioTab; label: string; Icon: typeof Sparkles }[] = [
   { id: 'auto', label: 'Auto Edit', Icon: Zap },
@@ -94,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Brand & Project Info */}
       <div className="flex items-center gap-3 shrink-0">
         <div className="flex items-center gap-2.5 shrink-0">
-          <BrandMark size={28} className="shrink-0" />
+          <DesktopBrandMark size={28} className="shrink-0" />
           <Wordmark className="hidden xl:inline-flex" />
         </div>
 
@@ -163,6 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <LookPicker />
+        <UpdateCheck />
 
         <button onClick={onDraftsClick} className={QUIET} title="Drafts: save your progress under a name and carry on later (Ctrl+S)">
           <Save className="w-3.5 h-3.5 text-ink-300" />

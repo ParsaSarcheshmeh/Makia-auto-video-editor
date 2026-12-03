@@ -1,0 +1,23 @@
+<resources>
+    <item name="studio_brand_mark" type="id"/>
+    <item name="studio_text_role" type="id"/>
+    <item name="studio_button_role" type="id"/>
+    <item name="studio_panel_role" type="id"/>
+    <string name="studio_appearance">Appearance</string>
+    <string name="studio_system">System</string>
+    <string name="studio_light">Light</string>
+    <string name="studio_dark">Dark</string>
+    <string name="studio_theme_state">%1$s selected</string>
+    <item name="studio_wallpaper_toggle" type="id"/>
+    <string name="studio_wallpaper">Wallpaper colors · Material You</string>
+    <string name="studio_wallpaper_unavailable">Wallpaper colors · Android 12+</string>
+    <string name="studio_theme_state_wallpaper">%1$s, wallpaper colors on</string>
+    <string name="studio_import_video">＋  Import video</string>
+    <string name="studio_draft_clear">Clear draft</string>
+    <string name="studio_draft_saved">Draft saved on this phone</string>
+    <string name="studio_draft_restored">Local draft restored</string>
+    <string name="studio_draft_missing">The draft clip is unavailable. Import it again to start a new cut.</string>
+    <string name="studio_draft_temporary">This provider only allows access for this session.</string>
+    <string name="studio_draft_bad_source">Choose a video through Android’s document picker.</string>
+    <string name="studio_draft_clear_note">Remove the local edits and disconnect this clip. The original video and any MP4 already saved stay where they are.</string>
+</resources>

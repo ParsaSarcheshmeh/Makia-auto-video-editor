@@ -44,6 +44,7 @@ pub mod presets;
 pub mod preview_proxy;
 pub mod progress;
 pub mod quality;
+mod remote;
 pub mod sharing;
 pub mod subtitle_out;
 pub mod tools;
@@ -273,8 +274,18 @@ async fn bind_when_free(
 /// requests, gives open ones a moment, then stops the helper cleanly. Returns when everything is down.
 pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'static) -> std::io::Result<()> {
     let cfg = cfg.prepare()?;
+    let remote_settings = remote::Settings::from_env(cfg.listen)?;
     let mut shutdown = Box::pin(shutdown);
     let Some(listener) = bind_when_free(cfg.listen, &mut shutdown).await? else { return Ok(()) };
+    let remote_listener = if let Some(settings) = remote_settings {
+        let addr = settings.listen;
+        let listener = tokio::net::TcpListener::bind(addr).await?;
+        let router = remote::router(settings, &cfg.root, tools::binary(&cfg.root, "ffmpeg"), tools::binary(&cfg.root, "ffprobe"))?;
+        eprintln!("videostudio: mobile editing proxy target on http://{addr} (HTTPS and Bearer authentication required externally)");
+        Some((listener, router))
+    } else {
+        None
+    };
     // TCP_NODELAY: without it a small reply (a thumbnail, the page) waits ~40 ms for the client's delayed ACK.
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
@@ -311,6 +322,14 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     }
 
     let (stopping_tx, mut stopping) = tokio::sync::watch::channel(false);
+    let remote_task = remote_listener.map(|(listener, router)| {
+        let mut stopping = stopping.clone();
+        tokio::spawn(async move {
+            axum::serve(listener, router).with_graceful_shutdown(async move {
+                let _ = stopping.wait_for(|s| *s).await;
+            }).await
+        })
+    });
     let app = router(state).into_make_service_with_connect_info::<SocketAddr>();
     let server = axum::serve(listener, app).with_graceful_shutdown(async move {
         let _ = stopping.wait_for(|s| *s).await;
@@ -320,6 +339,9 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     let _ = stopping_tx.send(true);
     // Open streams (a video being watched, a websocket) do not end by themselves: give them two seconds.
     let _ = tokio::time::timeout(Duration::from_secs(2), server).await;
+    if let Some(remote_task) = remote_task {
+        let _ = tokio::time::timeout(Duration::from_secs(2), remote_task).await;
+    }
     sup.shutdown().await;
     Ok(())
 }

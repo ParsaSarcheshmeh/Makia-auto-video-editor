@@ -1,0 +1,86 @@
+# Makia Auto Video Mobile
+
+A dependency-light native Android companion for Video-Editor. The phone plays the selected clip locally and the chosen Studio server renders the MP4. The editor includes an interactive local filmstrip, in/out handles and accessible trim sliders, source preview, mute, speed, rotation, real server progress, and Android’s file picker to save the result.
+
+## Build
+
+Use JDK 21, Android SDK 36 with Build Tools 36.0.0, and set `ANDROID_HOME` to that SDK. From this directory:
+
+```sh
+./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+./tests/check-endpoint.sh
+# Optional local HTTPS transport test: JSON_JAR=/path/to/json.jar ./tests/check-transport.sh
+```
+
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The launcher label is **Makia Auto Video Mobile**. This debug preview installs as `com.makia.studio.motionpreview`, separately from the production ID `com.makia.studio`. Never distribute the debug APK as a production release. This app does not use the desktop editor WebView, does not send telemetry, and does not need broad storage permission.
+
+## Choose a render node
+
+You need a **Makia Studio server with authenticated remote editing API v1**, not an AI inference provider key or an arbitrary VPS address. Provider, VPS, and Home are three labeled address slots for that same compatible service. The existing Video-Editor owner/admin port is not a compatible public mobile endpoint. Do not expose it.
+
+- **Provider:** Enter the HTTPS origin your provider gives you for a compatible Studio deployment, and the Studio pairing token.
+- **VPS:** Run Studio’s separate remote editing listener behind your TLS reverse proxy and pair the proxy’s HTTPS origin and Studio token. Keep the owner/admin listener unreachable from the public network.
+- **Home laptop:** Run the same separate ingress on your laptop. Use a DNS name you control (for example, `studio.example.net`), an HTTPS certificate that Android trusts, and local DNS mapping that hostname to the laptop’s LAN address. A DNS-01 certificate challenge can issue a publicly trusted certificate without opening HTTP, HTTPS, or Studio ports to the internet. Bind the reverse proxy to the laptop’s private interface and allow TCP 443 only from your LAN in its firewall; leave the origin services on loopback and do not add router port forwards. Verify the phone resolves the name to your laptop on that Wi-Fi. A private VPN with a trusted HTTPS name is an alternative. A raw LAN HTTP URL or untrusted self-signed certificate is not supported.
+
+Enter **only the HTTPS origin**, with no URL path or prefix. The app remembers addresses by slot but never saves the pairing token; pair again after a process restart. TLS verification is Android’s normal validation. Redirects are blocked so the token and media cannot be forwarded to a different origin. Source media is uploaded only when you tap **Render MP4**, not when you import or preview it.
+
+## Scope
+
+Makia Auto Video Mobile edits one source clip at a time: trim, mute, speed, and rotation. Processing and export are server-side; preview uses Android’s hardware-supported codecs, so some valid server formats may not play on the phone. If duration can’t be read locally, the server can render the whole clip. The host can enforce a stricter upload limit than the app’s 1 GiB cap. Downloads on the phone are capped at 2 GiB; accessible filesystem space is checked for local destinations. Request cancellation stops the phone from waiting or transferring; a render already accepted by the server can continue. Phone process death ends the current session, not an accepted server job.
+
+The client calls these authenticated routes: `GET /api/health`, `POST /api/upload` (multipart `file`), `POST /api/edit/export`, `GET /api/tasks/{task_id}`, and `GET /api/media/stream?path=…` for the completed file.
+
+### Appearance
+
+Tap **Appearance** for **Material You / System**, **Light** or **Dark**.
+System follows Android's night setting and uses the system palette on Android 12
+and newer. Switching modes recolors the current view rather than rebuilding the
+Activity, so it does not reset the current clip, trim, server or export.
+Glass-like gradients apply only to interface controls and panels; video frames
+are not recolored or blurred. Motion is brief and follows Android's animator
+setting. No account or server settings are changed by appearance controls.
+
+### Local draft
+
+Makia Auto Video Mobile keeps one draft on the phone when Android's document picker grants
+lasting read access. It saves the source reference and trim, playhead, audio,
+speed, and rotation settings. It doesn't duplicate your video or store server
+credentials, active transfers, or rendered files. A temporary or revoked
+document permission is shown in the editor. Use **Clear draft** to remove the
+local edits and release the source grant; the original clip and saved MP4 files
+are not changed. Imported video still needs a compatible host for rendering.
+
+### Production Android release gate
+
+Run `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleRelease`.
+The repository intentionally stores no signing key or passwords. The release
+variant uses the production package and is non-debuggable, but the Gradle
+output `app/build/outputs/apk/release/app-release-unsigned.apk` **cannot** be
+installed or released until the Android release owner signs it.
+
+For a direct-download APK, align the unsigned output with the Android SDK
+Build-Tools 36.0.0 `zipalign -P 16 -f 4`, then use `apksigner sign --ks` with
+the preserved, owner-controlled production keystore. Let the tooling prompt for
+passwords or use a protected secret injection mechanism; do not store passwords
+or the keystore here. Do not use the debug keystore. Verify the resulting APK
+against the independently pinned production certificate before attaching it:
+
+```bash
+android/tests/check-release-apk.sh /path/to/Makia-Auto-Video-Mobile.apk     "$ANDROID_RELEASE_CERT_SHA256" 0.1.5 6
+```
+
+The verifier rejects previews, debuggable packages, unsigned APKs, a debug or
+unrecognized signer, and mismatched versions. When publishing, always use the
+same controlled signer for future in-place updates. A build using a new
+production package cannot upgrade a preview in place; it installs alongside it.
+If publishing through Google Play rather than direct download, produce an
+Android App Bundle with `./gradlew :app:bundleRelease` and follow the separate
+Play App Signing and track verification process.
+
+The desktop release workflow currently checks Linux installation and the
+Windows WSL launcher, and publishes the Linux installer/checksum. It is not
+an Android release gate. Run Android build/tests in the same release workflow
+before promoting Android, verify the APK signing certificate, and on a physical
+phone exercise install, local draft recovery, trusted pairing and an actual
+render/download. Windows hosts must set up the backend within WSL and expose
+only the dedicated HTTPS mobile ingress, not the desktop-owner service.

@@ -22,7 +22,7 @@ STAGE="$(mktemp -d "$ROOT/dist/.installer.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 echo "Building the web page ..."
-(cd frontend && npm ci && npm run build >"$STAGE/build.log" 2>&1) || { cat "$STAGE/build.log"; echo "The web page did not build."; exit 1; }
+(cd frontend && npm ci && VITE_MAKIA_BUILD_TAG="$VERSION" VITE_MAKIA_PREVIEW_BASE="" npm run build >"$STAGE/build.log" 2>&1) || { cat "$STAGE/build.log"; echo "The web page did not build."; exit 1; }
 
 echo "Building the studio server ..."
 (cd rust && cargo build --locked --release -p videostudio --target-dir target)

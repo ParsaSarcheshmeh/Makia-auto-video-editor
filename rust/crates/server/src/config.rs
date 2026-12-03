@@ -24,7 +24,7 @@ pub struct Config {
     pub fonts: PathBuf,
     pub dist: PathBuf,
     pub home: PathBuf,
-    /// Address people connect to (all interfaces by default, so home-network sharing works).
+    /// Address people connect to (loopback by default; home-network sharing requires an explicit host).
     pub listen: SocketAddr,
     /// The Python that runs the helper (`VIDEOSTUDIO_PYTHON`, else the project's environment), or None to run without
     /// it (tests, `--no-python`): then only the parts written in Rust answer.
@@ -36,7 +36,7 @@ impl Config {
     pub fn from_env() -> Result<Self, String> {
         let root = find_root().ok_or("no VideoStudio folder found: run from the project folder or set VIDEOSTUDIO_ROOT")?;
         let port: u16 = env_parse("PORT").unwrap_or(8000);
-        let host: IpAddr = env_parse("HOST").unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+        let host: IpAddr = env_parse("HOST").unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
         let python_bin = std::env::var_os("VIDEOSTUDIO_PYTHON").map(PathBuf::from).or_else(|| default_python(&root));
         Ok(Self::at(root, SocketAddr::new(host, port), python_bin))
     }

@@ -1,0 +1,135 @@
+package com.makia.studio;
+
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsExchange;
+import com.sun.net.httpserver.HttpsServer;
+import org.json.JSONObject;
+
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyStore;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public final class StudioApiTest {
+    private static final String TOKEN = "only-a-local-test-token-not-production";
+    private static final byte[] VIDEO = new byte[]{0, 1, 2, 3, 4, 5, 78, 90};
+    private static final String HANDLE = "76543210765432107654321076543210.mp4";
+    private static final String TASK = "edit_test_0001";
+
+    public static void main(String[] args) throws Exception {
+        Path store = Path.of(args[0]);
+        char[] password = "temporarytest".toCharArray();
+        System.setProperty("javax.net.ssl.trustStore", store.toString());
+        System.setProperty("javax.net.ssl.trustStorePassword", new String(password));
+        System.setProperty("javax.net.ssl.trustStoreType", "PKCS12");
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        try (var in = Files.newInputStream(store)) { ks.load(in, password); }
+        KeyManagerFactory km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        km.init(ks, password);
+        SSLContext tls = SSLContext.getInstance("TLS");
+        tls.init(km.getKeyManagers(), null, null);
+
+        HttpsServer h = HttpsServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        h.setHttpsConfigurator(new HttpsConfigurator(tls));
+        AtomicInteger hit = new AtomicInteger();
+        AtomicInteger redirectTarget = new AtomicInteger();
+        h.createContext("/api/health", x -> {
+            if (!auth(x)) return;
+            if (x.getLocalAddress().getPort() < 1) throw new AssertionError();
+            json(x, "{\"status\":\"ok\",\"service\":\"videostudio-ai\",\"remote_editing\":true,\"remote_api_version\":1,\"max_upload_bytes\":100}");
+        });
+        h.createContext("/api/upload", x -> {
+            if (!auth(x)) return;
+            byte[] raw = x.getRequestBody().readAllBytes();
+            String body = new String(raw, StandardCharsets.ISO_8859_1);
+            assert "POST".equals(x.getRequestMethod());
+            assert x.getRequestHeaders().getFirst("Content-Type").startsWith("multipart/form-data; boundary=");
+            assert body.contains("name=\"file\"; filename=\"clip.mp4\"");
+            assert body.contains(new String(VIDEO, StandardCharsets.ISO_8859_1));
+            hit.incrementAndGet();
+            json(x, "{\"status\":\"success\",\"file_path\":\"" + HANDLE + "\"}");
+        });
+        h.createContext("/api/edit/export", x -> {
+            if (!auth(x)) return;
+            JSONObject edit = new JSONObject(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            assert "POST".equals(x.getRequestMethod());
+            assert HANDLE.equals(edit.getString("video_path"));
+            assert edit.getDouble("trim_start") == 0.25 && edit.getDouble("trim_end") == 2.3;
+            assert edit.getBoolean("mute") && edit.getDouble("speed") == 1.5 && edit.getInt("rotate") == 90;
+            hit.incrementAndGet();
+            json(x, "{\"task_id\":\"" + TASK + "\"}");
+        });
+        h.createContext("/api/tasks/" + TASK, x -> {
+            if (!auth(x)) return;
+            hit.incrementAndGet();
+            json(x, "{\"done\":true,\"percent\":100,\"output_path\":\"" + HANDLE + "\",\"size_bytes\":8}");
+        });
+        h.createContext("/api/tasks/redirect", x -> {
+            if (!auth(x)) return;
+            x.getResponseHeaders().set("Location", "https://localhost:" + h.getAddress().getPort() + "/redirect-target");
+            x.sendResponseHeaders(307, -1); x.close();
+        });
+        h.createContext("/redirect-target", x -> {
+            redirectTarget.incrementAndGet();
+            x.sendResponseHeaders(500, -1); x.close();
+        });
+        h.createContext("/api/media/stream", x -> {
+            if (!auth(x)) return;
+            assert ("path=" + HANDLE).equals(x.getRequestURI().getRawQuery());
+            hit.incrementAndGet();
+            x.getResponseHeaders().set("Content-Type", "video/mp4");
+            x.sendResponseHeaders(200, VIDEO.length);
+            try (var out = x.getResponseBody()) { out.write(VIDEO); }
+            catch (IOException ignored) { /* A negative test may close at the headers. */ }
+        });
+        h.start();
+        try {
+            Endpoint endpoint = new Endpoint("https://localhost:" + h.getAddress().getPort());
+            StudioApi api = new StudioApi(endpoint, TOKEN);
+            assert api.health().getLong("max_upload_bytes") == 100;
+            rejected(() -> new StudioApi(endpoint, "an-invalid-token").health(), "pairing token");
+            rejected(() -> api.upload(new ByteArrayInputStream(VIDEO), "mp4", VIDEO.length, 1, null), "larger");
+            String handle = api.upload(new ByteArrayInputStream(VIDEO), "mp4", VIDEO.length, 100, null).getString("file_path");
+            String job = api.export(handle, 250, 2300, true, 1.5f, 90).getString("task_id");
+            JSONObject result = api.task(job);
+            assert result.getBoolean("done");
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            long bytes = api.download(result.getString("output_path"), out, result.getLong("size_bytes"), 20, null);
+            assert bytes == 8 && Arrays.equals(VIDEO, out.toByteArray());
+            assert hit.get() == 4;
+            rejected(() -> api.download(handle, new ByteArrayOutputStream(), 8, 3, null), "space or app limit");
+            rejected(() -> api.download(handle, new ByteArrayOutputStream(), 7, 20, null), "does not match");
+            rejected(() -> api.task("redirect"), "Redirect blocked");
+            assert redirectTarget.get() == 0;
+            api.cancel();
+            rejected(api::health, "Operation stopped");
+            System.out.println("HTTPS pairing, edit JSON, upload, job, download limits, and redirect protections passed");
+        } finally { h.stop(0); }
+    }
+
+    private static boolean auth(com.sun.net.httpserver.HttpExchange x) throws IOException {
+        if (!(x instanceof HttpsExchange) || !("Bearer " + TOKEN).equals(x.getRequestHeaders().getFirst("Authorization"))) {
+            x.sendResponseHeaders(401, -1); x.close(); return false;
+        }
+        return true;
+    }
+    private static void json(com.sun.net.httpserver.HttpExchange x, String message) throws IOException {
+        byte[] b = message.getBytes(StandardCharsets.UTF_8);
+        x.getResponseHeaders().set("Content-Type", "application/json");
+        x.sendResponseHeaders(200, b.length);
+        try (var out = x.getResponseBody()) { out.write(b); }
+    }
+    private static void rejected(Call f, String text) throws Exception {
+        try { f.run(); throw new AssertionError("unexpectedly accepted"); }
+        catch (IOException e) { assert e.getMessage().contains(text) : e; }
+    }
+    @FunctionalInterface private interface Call { void run() throws Exception; }
+}

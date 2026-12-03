@@ -15,6 +15,79 @@ The script fetches the latest stable release and its SHA-256 file over HTTPS, ve
 The default listener is loopback-only. For a trusted home LAN, opt in explicitly with `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash -s -- --host 0.0.0.0`; this makes the editor reachable on every network interface. Do not expose it directly to the public internet.
 
 
+
+## Android remote editing
+
+Use a host that runs MakiaAutoVideo, not just an AI model API. The app does not
+require a separate API vendor: the HTTPS URL can point to a managed host, your
+VPS, or a home laptop running this server. The app saves connection URLs,
+not tokens. Each connection uses its own token, which you re-enter after
+restarting the app. Basic mobile trim, mute, playback speed and rotation render on
+the selected host as MP4. The desktop editing UI, project store, shell, AI
+configuration, and plain HTTP are not exposed by the mobile API.
+
+Install a build that includes remote editing and FFmpeg with `libx264`, AAC,
+and ffprobe. Run it as an unprivileged user. Keep the existing **owner** port
+(8000) on loopback; never point a public proxy at that port, even through
+loopback. Configure the separate mobile port (8043 in this example):
+
+```bash
+install -d -m 700 "$HOME/.config/makiaautovideo"
+( umask 077; set -C; openssl rand -hex 32 > "$HOME/.config/makiaautovideo/mobile.token" )
+HOST=127.0.0.1 PORT=8000 \
+  VIDEOSTUDIO_REMOTE_PORT=8043 \
+  VIDEOSTUDIO_REMOTE_TOKEN_FILE="$HOME/.config/makiaautovideo/mobile.token" \
+  ./run.sh --serve
+```
+
+If the token file already exists, the command leaves it untouched. Transfer the
+token value privately to the Android app and enter the **HTTPS origin**, not a
+path or the local owner URL. Never include the token in a link, logs, or
+screenshots. To rotate the token, replace the private file and restart the
+server, then update the app. To disable remote editing, unset both
+`VIDEOSTUDIO_REMOTE_*` settings and restart; remove the matching proxy route.
+
+| Host | How to connect |
+|---|---|
+| Managed provider | Use a provider that permits running the Studio Linux process and a same-host HTTPS proxy/sidecar, with persistent private storage and support for large streaming uploads. An AI API URL, static hosting, or a provider that cannot reach the dedicated loopback port is not sufficient. Verify routing and limits before uploading. |
+| VPS | Put a TLS-terminating reverse proxy on the same host, point it only at `127.0.0.1:8043`, and use a DNS name and a certificate Android trusts. Allow only the proxy's HTTPS port through the firewall; do not publish 8000 or 8043. Restrict the operator or network at ingress where possible. |
+| Home laptop | Use private [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) with the phone signed into the same tailnet: `tailscale serve --bg 8043`. Visit the `https://…ts.net` origin reported by Serve, not the bare machine name. Use Serve, **not Funnel**. Alternatively use a LAN-only HTTPS proxy with a hostname/certificate trusted by Android and allow only the LAN in the firewall; no port forwarding. |
+
+The trusted local proxy must forward `Authorization` and replace the incoming
+`X-Forwarded-Proto` with `https` **only on TLS-verified ingress**. Do not expose
+the raw mobile port or let a client supply that header directly. For a Caddy
+proxy that terminates TLS itself:
+
+```caddyfile
+studio.example.com {
+    reverse_proxy 127.0.0.1:8043
+}
+```
+
+Caddy supplies the forwarded scheme and disregards client-provided forwarded
+scheme values by default. [Caddy reverse proxy documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+Verify the selected proxy before uploading: `GET /api/health` at the HTTPS
+origin should return 401 without a token (not a desktop health page or an
+HTML sign-in form). A 403 can indicate that the proxy did not send the trusted
+HTTPS scheme; correct the same-host proxy rather than disabling the check.
+With the correct token, the mobile app's connection test should report that
+remote editing is ready. Test a short clip first. The server streams MP4, MOV,
+M4V, MKV and WebM uploads up to 1 GiB. The proxy may have a lower body or
+request-time limit. The server keeps one mobile render active, rejects inputs
+and final exports over 1 GiB, and reserves space within an 8 GiB / 512-entry
+workspace limit while preserving at least 512 MiB of free space on the host.
+Uploads and completed exports stay under the separate `remote-edit/` directory.
+If it is full, stop the server and remove only files you no longer need from
+that directory. An internet-facing operator should also configure ingress rate
+limits and keep the OS and FFmpeg patched. Treat the token as full permission
+to use the mobile workspace.
+
+For developers with a compiled server, ffmpeg, ffprobe and OpenSSL, run
+`python3 scripts/test_mobile_remote.py rust/target/debug/videostudio` to test
+the dedicated listener, authentication, edit, poll, and media download against
+an ephemeral local TLS proxy.
+
 ## Windows 11 x64
 
 The Windows distribution path runs the Linux server inside Ubuntu 24.04 on WSL 2 and opens the Windows browser. A native Windows executable is outside this distribution path. From administrator PowerShell:
