@@ -174,8 +174,8 @@ jobs:
             gh release upload "$TAG" "${assets[@]}" --clobber
           elif [[ "$TAG" == *-* ]]; then
             gh release create "$TAG" "${assets[@]}" --verify-tag --prerelease \
-              --title "MakiaAutoVideo $TAG" --generate-notes
+              --title "MakiaAutoVideo $TAG" --notes-from-tag
           else
             gh release create "$TAG" "${assets[@]}" --verify-tag --latest \
-              --title "MakiaAutoVideo $TAG" --generate-notes
+              --title "MakiaAutoVideo $TAG" --notes-from-tag
           fi
