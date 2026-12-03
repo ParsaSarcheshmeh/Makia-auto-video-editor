@@ -247,6 +247,28 @@ public class MainActivityTest {
         }
     }
 
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Config(sdk = 35, qualifiers = "w390dp-h840dp-night-mdpi")
+    public void autoEditOffersPairingButNeverStartsAnUnpairedJob() throws Exception {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            var screen = controller.get();
+            var root = screen.findViewById(android.R.id.content);
+            text(root, "Auto Edit on Studio").performClick();
+            var panel = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull(panel);
+            var body = panel.getWindow().getDecorView();
+            assertNotNull(text(body, "Pair Studio host"));
+            assertNull(text(body, "Upload and prepare"));
+            render(body, "Makia-Auto-Edit-Entry-simulated.png");
+            panel.dismiss();
+            screen.selectPhone(true);
+            text(root, "Auto Edit on Studio").performClick();
+            body = ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView();
+            assertNotNull(text(body, "Switch to Studio host"));
+            assertNull(text(body, "Upload and prepare"));
+        }
+    }
+
     private static View text(View current, String label) {
         if (current instanceof TextView && label.contentEquals(((TextView) current).getText())) return current;
         if (current instanceof ViewGroup) {

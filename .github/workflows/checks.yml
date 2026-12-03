@@ -48,6 +48,7 @@ jobs:
         run: |
           python3 scripts/test_mobile_remote.py rust/target/release/videostudio
           python3 scripts/test_mobile_control.py rust/target/release/videostudio
+          python3 scripts/test_mobile_auto.py rust/target/release/videostudio
       - name: Install and exercise local editing
         env:
           HOST: 127.0.0.1
