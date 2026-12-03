@@ -217,10 +217,33 @@ public class MainActivityTest {
             MainActivity screen = controller.get();
             View root = screen.findViewById(android.R.id.content);
             assertNotNull(text(root, "The draft clip is unavailable. Import it again to start a new cut."));
-            assertFalse(text(root, "Pair to render  ↗").isEnabled());
+            assertFalse(text(root, "Model required to render").isEnabled());
             assertNull(LocalDraft.source("file:///etc/passwd"));
             assertNull(LocalDraft.source("https://example.test/clip.mp4"));
             assertEquals(java.util.Set.of("source", "start", "end", "playhead", "mute", "speed", "rotation"), prefs.getAll().keySet());
+        }
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Config(sdk = 35, qualifiers = "w390dp-h840dp-night-mdpi")
+    public void controlRoomIsAvailableBeforePairingButChatAndEditAreGated() throws Exception {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            var screen = controller.get();
+            var root = screen.findViewById(android.R.id.content);
+            assertFalse(screen.editingReady());
+            assertNotNull(text(root, "HOST  ·  Pair your laptop or VPS to start"));
+            assertFalse(text(root, "Model required to render").isEnabled());
+            text(root, "Control room").performClick();
+            var panel = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull(panel);
+            View panelRoot = panel.getWindow().getDecorView();
+            assertFalse(text(panelRoot, "Ask assistant").isEnabled());
+            assertTrue(text(root, screen.getString(R.string.studio_import_video)).isEnabled());
+            render(panelRoot, "Makia-Auto-Video-Mobile-Control-Room.png");
+            text(panelRoot, "On phone").performClick();
+            assertFalse(screen.hostSelected());
+            assertFalse(screen.editingReady());
+            assertFalse(text(panelRoot, "Suggest highlight").isEnabled());
         }
     }
 

@@ -35,6 +35,89 @@ final class StudioApi {
         return body;
     }
 
+    record Control(boolean assistant, boolean models, boolean install, boolean ready, boolean compression) {
+        static Control from(JSONObject body) {
+            if (!(body.opt("control_api_version") instanceof Number version) || version.doubleValue() != 1)
+                return new Control(false, false, false, false, false);
+            org.json.JSONArray capabilities = body.optJSONArray("capabilities");
+            boolean assistant = false, models = false, install = false, compression = false;
+            if (capabilities != null) for (int i = 0; i < Math.min(32, capabilities.length()); i++) {
+                String capability = capabilities.optString(i);
+                assistant |= "assistant".equals(capability);
+                models |= "model_catalog".equals(capability);
+                install |= "model_install".equals(capability);
+                compression |= "compression_presets".equals(capability);
+            }
+            return new Control(assistant, models, install && models,
+                    assistant && Boolean.TRUE.equals(body.opt("assistant_ready")), compression);
+        }
+    }
+
+    record Model(String id, String label, String status, String detail, long done, long total) {}
+    record Edit(long start, long end, float speed, int rotate, boolean mute) {}
+    record Chat(String reply, Edit proposal) {}
+
+    java.util.List<Model> models() throws Exception {
+        org.json.JSONArray values = request("GET", "/api/mobile/v1/models", null).optJSONArray("models");
+        if (values == null || values.length() > 64) throw new IOException("The server returned an invalid model catalog.");
+        java.util.ArrayList<Model> result = new java.util.ArrayList<>();
+        java.util.HashSet<String> ids = new java.util.HashSet<>();
+        for (int i = 0; i < values.length(); i++) {
+            JSONObject value = values.optJSONObject(i);
+            if (value == null) continue;
+            String id = value.optString("id"), state = value.optString("status");
+            if (!validModelId(id) || !ids.add(id) || !state.matches("ready|missing|downloading|error")) continue;
+            result.add(new Model(id, bounded(value.optString("label", id), 80), state,
+                    bounded(value.optString("detail"), 220), Math.max(0, value.optLong("done_bytes", 0)),
+                    Math.max(0, value.optLong("total_bytes", 0))));
+        }
+        return java.util.Collections.unmodifiableList(result);
+    }
+
+    void installModel(String id) throws Exception {
+        if (!validModelId(id)) throw new IOException("The server returned an invalid model ID.");
+        request("POST", "/api/mobile/v1/models/" + id + "/install", new JSONObject());
+    }
+
+    Chat chat(String message, long duration, Edit current) throws Exception {
+        if (message.isEmpty() || message.length() > 2000)
+            throw new IllegalArgumentException("Enter a message of up to 2,000 characters.");
+        JSONObject response = request("POST", "/api/mobile/v1/chat", new JSONObject()
+                .put("message", message).put("duration_seconds", duration / 1000d)
+                .put("trim_start", current.start() / 1000d).put("trim_end", current.end() / 1000d)
+                .put("speed", current.speed()).put("rotate", current.rotate()).put("mute", current.mute()));
+        String reply = response.optString("reply", "").trim();
+        if (reply.isEmpty()) throw new IOException("The server returned an empty assistant reply.");
+        return new Chat(bounded(reply, 6000), parseEdit(response.optJSONObject("action"), duration));
+    }
+
+    static Edit parseEdit(JSONObject value, long duration) {
+        if (value == null || duration <= 0 || !"edit".equals(value.optString("type"))) return null;
+        if (!(value.opt("trim_start") instanceof Number start) ||
+            !(value.opt("trim_end") instanceof Number end) ||
+            !(value.opt("speed") instanceof Number speed) ||
+            !(value.opt("rotate") instanceof Number rotate) ||
+            !(value.opt("mute") instanceof Boolean mute)) return null;
+        double a = start.doubleValue() * 1000d, b = end.doubleValue() * 1000d;
+        double step = speed.doubleValue(), turn = rotate.doubleValue();
+        if (!Double.isFinite(a) || !Double.isFinite(b) || a < 0 || b > duration + 0.01 ||
+                b - a < Math.min(50, duration) - 0.01 ||
+                !(step == .5 || step == 1 || step == 1.5 || step == 2) ||
+                !(turn == 0 || turn == 90 || turn == 180 || turn == 270)) return null;
+        long from = Math.round(a), to = Math.round(b);
+        if (from < 0 || to > duration || to - from < Math.min(50, duration)) return null;
+        return new Edit(from, to, (float) step, (int) turn, mute);
+    }
+
+    static String mediaHandle(String value) throws IOException {
+        if (value == null || !value.matches("[0-9a-f]{32}\\.(mp4|mov|m4v|mkv|webm)"))
+            throw new IOException("The server returned an invalid media reference.");
+        return value;
+    }
+
+    private static boolean validModelId(String id) { return id.matches("[a-z0-9][a-z0-9_-]{0,47}"); }
+    private static String bounded(String input, int cap) { return input.length() > cap ? input.substring(0, cap) : input; }
+
     JSONObject upload(InputStream input, String extension, long size, long limit, Progress progress)
             throws Exception {
         extension = extension.toLowerCase(Locale.ROOT);
@@ -61,9 +144,20 @@ final class StudioApi {
     }
 
     JSONObject export(String path, long start, long end, boolean mute, float speed, int rotate) throws Exception {
-        return request("POST", "/api/edit/export", new JSONObject()
+        return export(path, start, end, mute, speed, rotate, "");
+    }
+
+    JSONObject export(String path, long start, long end, boolean mute, float speed, int rotate, String compression) throws Exception {
+        mediaHandle(path);
+        JSONObject edit = new JSONObject()
                 .put("video_path", path).put("trim_start", start / 1000d).put("trim_end", end / 1000d)
-                .put("mute", mute).put("speed", speed).put("rotate", rotate));
+                .put("mute", mute).put("speed", speed).put("rotate", rotate);
+        if (!compression.isEmpty()) {
+            if (!"balanced".equals(compression) && !"compact".equals(compression))
+                throw new IOException("Unsupported Studio output quality.");
+            edit.put("compression", compression);
+        }
+        return request("POST", "/api/edit/export", edit);
     }
 
     JSONObject task(String id) throws Exception {
@@ -72,6 +166,7 @@ final class StudioApi {
     }
 
     long download(String path, OutputStream out, long expected, long cap, Progress progress) throws Exception {
+        mediaHandle(path);
         HttpURLConnection c = open("GET", "/api/media/stream?path=" + Endpoint.encode(path));
         try {
             status(c);

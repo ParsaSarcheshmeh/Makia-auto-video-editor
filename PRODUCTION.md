@@ -88,6 +88,41 @@ For developers with a compiled server, ffmpeg, ffprobe and OpenSSL, run
 the dedicated listener, authentication, edit, poll, and media download against
 an ephemeral local TLS proxy.
 
+### Optional Android Control Room
+
+Enable `VIDEOSTUDIO_REMOTE_CONTROL=1` in the server environment, in addition to
+the separate HTTPS mobile listener and Bearer token above, then restart Studio.
+This enables the authenticated model catalog and assistant. Server-side upload
+and render are blocked until the pinned assistant model and a functioning local
+Studio helper and llama.cpp executable are available. An older host with
+Control Room disabled continues to offer its original manual remote editing API;
+locally running the desktop editor does not require a model.
+
+Use desktop **AI Models** to install the llama.cpp runtime. The approved
+assistant model is Gemma 4 E2B QAT. The host verifies both pinned Gemma files in
+a background task, once per distinct on-disk file identity. The phone does not
+supply model paths, URLs, provider keys, or shell commands. The stable pinned
+revision is `66a399f68ddd113b06dff02fca9523e55465d11d`; if the desktop
+catalog has advanced, an existing mismatched model is not overwritten remotely.
+Manage existing files on that host and use the pinned mobile installation
+option if you want this exact supported revision.
+
+To separately allow the authenticated phone to request this one download, set
+`VIDEOSTUDIO_REMOTE_MODEL_INSTALL=1` together with the Control Room flag.
+The host needs at least 6 GB free and direct HTTPS to the official Hugging Face
+artifact service and its recognized CDN hosts. The bundle transfers roughly
+3.6 GB. The host caps the transfer by exact file size, checks SHA-256 for both
+files, never overwrites existing owner files, and rejects unrecognized
+redirects. Model installation is disabled by default; health and status still
+work without this permission and without a model. Use only with a phone you
+trust to use the host's resources.
+
+The assistant sees the prompt and scalar clip settings, not the uploaded media,
+the desktop AI providers, or local paths. It can return a reviewed trim,
+mute, speed, or rotation suggestion, never an automatic edit or export. It
+does not provide the desktop Auto Edit, transcription, model management, or
+arbitrary tool execution. Use the desktop UI for those features.
+
 ## Windows 11 x64
 
 The Windows distribution path runs the Linux server inside Ubuntu 24.04 on WSL 2 and opens the Windows browser. A native Windows executable is outside this distribution path. From administrator PowerShell:
