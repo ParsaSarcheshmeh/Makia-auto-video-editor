@@ -44,7 +44,7 @@ def late_picture_file() -> Path:
     subprocess.run(cmd, check=True)
     late = TMP / "late.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(plain), "-i", str(plain), "-filter:v", f"setpts=PTS+{LATE}/TB",
-                    "-map", "0:v", "-map", "1:a", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", str(late)], check=True)
+                    "-fps_mode", "passthrough", "-map", "0:v", "-map", "1:a", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", str(late)], check=True)
     return late
 
 
