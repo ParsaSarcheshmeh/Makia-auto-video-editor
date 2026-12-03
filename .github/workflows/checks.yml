@@ -156,6 +156,7 @@ jobs:
       - name: Validate release tag and publish tested assets
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           RUN_ID: ${{ github.run_id }}
         run: |
