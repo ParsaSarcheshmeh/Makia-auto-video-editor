@@ -166,6 +166,20 @@ jobs:
           }
           release_dir="$RUNNER_TEMP/release"
           mkdir -p "$release_dir"
+          tag_oid="$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" |
+            jq -er '.object | select(.type == "tag") | .sha | select(test("^[0-9a-f]{40}$"))')" || {
+            echo "The release ref must point to an annotated Git tag." >&2
+            exit 1
+          }
+          release_notes="$release_dir/release-notes.md"
+          gh api "repos/$GH_REPO/git/tags/$tag_oid" |
+            jq -je --arg oid "$tag_oid" --arg tag "$TAG" --arg commit "$GITHUB_SHA" '
+              select(.sha == $oid and .tag == $tag and .object.type == "commit" and .object.sha == $commit)
+              | .message | select(type == "string" and test("[^[:space:]]"))
+            ' > "$release_notes" || {
+            echo "The annotated tag must target this workflow commit and contain release notes." >&2
+            exit 1
+          }
           gh run download "$RUN_ID" --name VideoStudio-release-assets --dir "$release_dir"
           test -s "$release_dir/VideoStudio-Setup.run"
           test -s "$release_dir/VideoStudio-Setup.run.sha256"
@@ -175,8 +189,8 @@ jobs:
             gh release upload "$TAG" "${assets[@]}" --clobber
           elif [[ "$TAG" == *-* ]]; then
             gh release create "$TAG" "${assets[@]}" --verify-tag --prerelease \
-              --title "MakiaAutoVideo $TAG" --notes-from-tag
+              --title "MakiaAutoVideo $TAG" --notes-file "$release_notes"
           else
             gh release create "$TAG" "${assets[@]}" --verify-tag --latest \
-              --title "MakiaAutoVideo $TAG" --notes-from-tag
+              --title "MakiaAutoVideo $TAG" --notes-file "$release_notes"
           fi
