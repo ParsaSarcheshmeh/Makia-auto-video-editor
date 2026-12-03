@@ -32,7 +32,7 @@ echo "Packing the studio ..."
 # Take source and starter assets from the Git file list so local videos and custom backdrops cannot enter a release.
 git ls-files -z -- backend frontend/src frontend/public frontend/*.json frontend/index.html frontend/vite.config.ts \
     fonts presets backdrops scripts/setup_ai_engines.sh scripts/export_filled_pause.py scripts/studio_tui.py \
-    run.sh setup.sh requirements.txt requirements-nvidia.txt README.md PRODUCTION.md > "$STAGE/files"
+    run.sh setup.sh requirements.txt requirements-nvidia.txt README.md PRODUCTION.md THIRD_PARTY_NOTICES.md > "$STAGE/files"
 tar -czf "$STAGE/payload.tar.gz" \
     --exclude=backend/gloss.json --exclude=presets/user_presets.json \
     --owner=0 --group=0 --numeric-owner --null -T "$STAGE/files" \
