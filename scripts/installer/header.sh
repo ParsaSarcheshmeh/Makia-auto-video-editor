@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MakiaAutoVideo — one-file installer for Linux (x86-64).
+# Makia-auto-video-editor — one-file installer for Linux (x86-64).
 #
 #   bash VideoStudio-Setup.run              install (asks one question), then open the studio in the browser
 #   bash VideoStudio-Setup.run --yes        install without questions
@@ -11,7 +11,7 @@
 #   2. fetches uv, which brings its own Python 3.12, and installs the studio's Python packages into it
 #      (plus the CUDA libraries for Whisper on an NVIDIA computer) — nothing is installed system-wide, no sudo;
 #   3. fetches a complete ffmpeg when the system has none or one that cannot draw subtitles;
-#   4. adds "MakiaAutoVideo" to the applications menu and a `videostudio` command, and optionally starts it with the computer;
+#   4. adds "Makia-auto-video-editor" to the applications menu and a `videostudio` command, and optionally starts it with the computer;
 #   5. starts the studio and opens it. The AI engines and models are then picked and downloaded inside the studio
 #      (a window offers what this computer needs, with one button).
 # The compressed studio follows the line __VIDEOSTUDIO_PAYLOAD_BELOW__ at the end of this file.
@@ -41,7 +41,7 @@ die()  { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
     cat <<EOF
-MakiaAutoVideo installer $VERSION
+Makia-auto-video-editor installer $VERSION
 
   --dir PATH        install into PATH (default: $DEST)
   --yes             do not ask anything (no autostart unless --autostart)
@@ -121,7 +121,7 @@ uninstall() {
     # A mistyped --dir can point anywhere. Only remove a directory previously registered by this installer.
     [ -f "$DEST/VERSION" ] && [ -x "$DEST/run.sh" ] && [ -f "$DEST/installer.run" ] \
         || die "no installed studio found in $DEST (use --dir to point to a studio installation)"
-    say "Removing MakiaAutoVideo from $DEST"
+    say "Removing Makia-auto-video-editor from $DEST"
     stop_running
     if [ -f "$UNIT_DIR/videostudio.service" ] && grep -Fq -- "$DEST" "$UNIT_DIR/videostudio.service"; then
         systemctl --user disable videostudio.service >/dev/null 2>&1 || true
@@ -197,7 +197,7 @@ fi
 UPDATE=0
 [ -x "$DEST/run.sh" ] && UPDATE=1
 echo
-say "MakiaAutoVideo $VERSION"
+say "Makia-auto-video-editor $VERSION"
 if [ "$UPDATE" = 1 ]; then
     note "Updating the studio in $DEST (your models, settings and data stay)."
 else
@@ -314,14 +314,14 @@ if [ -f "\$DEST/logs/server.pid" ] && kill -0 "\$(cat "\$DEST/logs/server.pid")"
 fi
 nohup "\$DEST/run.sh" --open >"\$DEST/logs/server.log" 2>&1 &
 echo \$! > "\$DEST/logs/server.pid"
-echo "MakiaAutoVideo is starting: http://localhost:\$PORT  (videostudio stop | videostudio log)"
+echo "Makia-auto-video-editor is starting: http://localhost:\$PORT  (videostudio stop | videostudio log)"
 EOF
 chmod 755 "$BIN_DIR/videostudio"
 cp "$DEST/frontend/dist/favicon.svg" "$DEST/icon.svg" 2>/dev/null || true
 cat > "$APPS_DIR/videostudio.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=MakiaAutoVideo
+Name=Makia-auto-video-editor
 GenericName=AI video editor
 Comment=Edit videos, make subtitles and let AI do the first cut
 Exec="$BIN_DIR/videostudio"
@@ -339,7 +339,7 @@ if [ "$AUTOSTART" = 1 ] && command -v systemctl >/dev/null 2>&1; then
     else
         cat > "$UNIT_DIR/videostudio.service" <<EOF
 [Unit]
-Description=MakiaAutoVideo (video editor on port $PORT)
+Description=Makia-auto-video-editor (video editor on port $PORT)
 After=network.target
 
 [Service]
@@ -365,7 +365,7 @@ case ":$PATH:" in *":$BIN_DIR:"*) ;; *) note "(add $BIN_DIR to your PATH to type
 
 # ── 5. start ─────────────────────────────────────────────────────────────
 say "5/5 Done"
-note "Open it any time from your applications menu (MakiaAutoVideo) or with: $BIN_DIR/videostudio"
+note "Open it any time from your applications menu (Makia-auto-video-editor) or with: $BIN_DIR/videostudio"
 note "Remove it with: $BIN_DIR/videostudio uninstall"
 if [ "$START" = 1 ]; then
     if [ -t 0 ] && [ -t 1 ]; then

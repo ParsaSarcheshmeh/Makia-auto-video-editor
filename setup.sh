@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup.sh — install MakiaAutoVideo from this folder (for developers; everyone else uses VideoStudio-Setup.run).
+# setup.sh — install Makia-auto-video-editor from this folder (for developers; everyone else uses VideoStudio-Setup.run).
 #
 # What it does, each step safe to run again:
 #   1. checks Python, FFmpeg, Node.js, Rust and OpenCV, with install hints for missing tools;

@@ -7,18 +7,18 @@ Use the editor on a local workstation. The workstation owns the video files, mod
 Once a stable GitHub release is published, install it from a terminal with:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Makia-auto-video-editor/main/install.sh | bash
 ```
 
-The script fetches the latest stable release and its SHA-256 file over HTTPS, verifies the installer, then runs it as the current user. It does not use `sudo`; the installer downloads Python, packages and FFmpeg as needed. AI models are separate downloads from the studio. To install without starting the server, run `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash -s -- --no-start`. This quick path supports Linux x86-64 only.
+The script fetches the latest stable release and its SHA-256 file over HTTPS, verifies the installer, then runs it as the current user. It does not use `sudo`; the installer downloads Python, packages and FFmpeg as needed. AI models are separate downloads from the studio. To install without starting the server, run `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Makia-auto-video-editor/main/install.sh | bash -s -- --no-start`. This quick path supports Linux x86-64 only.
 
-The default listener is loopback-only. For a trusted home LAN, opt in explicitly with `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash -s -- --host 0.0.0.0`; this makes the editor reachable on every network interface. Do not expose it directly to the public internet.
+The default listener is loopback-only. For a trusted home LAN, opt in explicitly with `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Makia-auto-video-editor/main/install.sh | bash -s -- --host 0.0.0.0`; this makes the editor reachable on every network interface. Do not expose it directly to the public internet.
 
 
 
 ## Android remote editing
 
-Use a host that runs MakiaAutoVideo, not just an AI model API. The app does not
+Use a host that runs Makia-auto-video-editor, not just an AI model API. The app does not
 require a separate API vendor: the HTTPS URL can point to a managed host, your
 VPS, or a home laptop running this server. The app saves connection URLs,
 not tokens. Each connection uses its own token, which you re-enter after
@@ -102,7 +102,7 @@ Complete Ubuntu's first-run setup and confirm the distro reports WSL version 2. 
 ```bash
 sudo apt update
 sudo apt install curl ca-certificates libopencv-imgcodecs406t64 libopencv-imgproc406t64
-curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | VIDEOSTUDIO_CPU_INFERENCE=1 VIDEOSTUDIO_SOFTWARE_ONLY=1 bash
+curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Makia-auto-video-editor/main/install.sh | VIDEOSTUDIO_CPU_INFERENCE=1 VIDEOSTUDIO_SOFTWARE_ONLY=1 bash
 ```
 
 Open <http://localhost:8000> in the Windows browser after the installer says the studio is starting. The server listens on loopback. Use the **Ubuntu 24.04 x86-64** environment and keep installation and model files in Ubuntu's Linux filesystem. When typing a disk path into the editor, use the Ubuntu path, such as `/mnt/c/Users/YOUR_NAME/Videos/example.mp4`.

@@ -1,8 +1,8 @@
-# MakiaAutoVideo 🎬
+# Makia-auto-video-editor 🎬
 
 Studio-grade WebUI Video Editor, AI Subtitle Maker, Quality Enhancer, and Smart NVENC Compressor.
 
-MakiaAutoVideo runs a local web studio on Linux x86-64. Manual editing and software exports work without a discrete GPU.
+Makia-auto-video-editor runs a local web studio on Linux x86-64. Manual editing and software exports work without a discrete GPU.
 AI features need the corresponding model files, with memory and disk requirements that vary by model.
 
 ## Getting started
@@ -12,10 +12,10 @@ AI features need the corresponding model files, with memory and disk requirement
 Install the latest stable release with one command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Makia-auto-video-editor/main/install.sh | bash
 ```
 
-The quick installer downloads the Linux x86-64 release and verifies its SHA-256 before running the per-user installer; no `sudo` is needed. It installs the editor and starts it at <http://localhost:8000>. AI models are downloaded separately from **AI Models**. For options, pass them through, for example `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash -s -- --no-start`.
+The quick installer downloads the Linux x86-64 release and verifies its SHA-256 before running the per-user installer; no `sudo` is needed. It installs the editor and starts it at <http://localhost:8000>. AI models are downloaded separately from **AI Models**. For options, pass them through, for example `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Makia-auto-video-editor/main/install.sh | bash -s -- --no-start`.
 
 The command needs a public GitHub release and supports Linux x86-64. Windows users should follow the WSL 2 guide below; macOS and ARM are not supported by this release.
 
@@ -47,7 +47,7 @@ Use Windows 11 x64 with Ubuntu 24.04 on WSL 2 and the matching Ubuntu release bu
 
 ### Interactive terminal console
 
-Run `./run.sh` from source, or select **MakiaAutoVideo** from the Linux applications menu after installing.
+Run `./run.sh` from source, or select **Makia-auto-video-editor** from the Linux applications menu after installing.
 The `videostudio` command opens the same console. On Windows, run
 `.\scripts\start-windows.ps1` from PowerShell in Windows Terminal. Switch views with Tab, 1–3, or a mouse click.
 Enter starts the server, O opens the editing workspace, C changes the next start's CPU profile, and Activity shows
@@ -606,3 +606,12 @@ Video-Editor/
 ├── fonts/                   # Vazirmatn, Anton, Bebas Neue, Montserrat TTF
 └── run.sh                   # Unified launcher script
 ```
+
+## License
+
+The original project code in this repository is licensed under the
+[GNU General Public License, version 3 only](LICENSE) (SPDX: `GPL-3.0-only`).
+Third-party fonts, data, dependencies, and separately downloaded models retain
+their own terms. See [Third-party notices](THIRD_PARTY_NOTICES.md) for bundled
+fonts and data. This notice does not change the terms of previously distributed
+versions.

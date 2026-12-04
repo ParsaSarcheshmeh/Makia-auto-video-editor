@@ -5,7 +5,7 @@ members = ["crates/server", "crates/desktop"]
 [workspace.package]
 edition = "2024"
 version = "0.1.0"
-license = "MIT"
+license = "GPL-3.0-only"
 
 # Speed first (the user's priority), then size: one codegen unit and fat LTO let the compiler inline across crates,
 # `strip` drops symbols nobody reads at run time.

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPOSITORY="ParsaSarcheshmeh/Video-Editor"
+REPOSITORY="ParsaSarcheshmeh/Makia-auto-video-editor"
 RELEASE="https://github.com/${REPOSITORY}/releases/latest/download"
 INSTALLER="VideoStudio-Setup.run"
 CHECKSUM="${INSTALLER}.sha256"
 
 usage() {
     cat <<EOF
-MakiaAutoVideo quick installer
+Makia-auto-video-editor quick installer
 
 Usage:
   curl -fsSL https://raw.githubusercontent.com/${REPOSITORY}/main/install.sh | bash
@@ -21,7 +21,7 @@ EOF
 }
 
 fail() {
-    printf 'MakiaAutoVideo installer: %s\n' "$*" >&2
+    printf 'Makia-auto-video-editor installer: %s\n' "$*" >&2
     exit 1
 }
 
@@ -44,7 +44,7 @@ fetch() {
         --connect-timeout 20 --max-time 900 --output "$2" "$1"
 }
 
-printf 'Downloading the latest MakiaAutoVideo release…\n'
+printf 'Downloading the latest Makia-auto-video-editor release…\n'
 fetch "${RELEASE}/${INSTALLER}" "$work/$INSTALLER" || fail "could not download the latest release. Check that a public stable release exists and try again."
 fetch "${RELEASE}/${CHECKSUM}" "$work/$CHECKSUM" || fail "could not download the release checksum."
 
