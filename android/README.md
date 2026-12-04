@@ -84,3 +84,41 @@ before promoting Android, verify the APK signing certificate, and on a physical
 phone exercise install, local draft recovery, trusted pairing and an actual
 render/download. Windows hosts must set up the backend within WSL and expose
 only the dedicated HTTPS mobile ingress, not the desktop-owner service.
+
+### Control room (0.2 previews)
+
+**Studio host** is selected by default. Pair a compatible laptop or VPS (or
+managed Studio host) over trusted HTTPS. Importing, previewing, connecting and
+recovering a draft work before a model is ready. Editing controls unlock only
+when the selected engine confirms a verified compatible model; older API-v1
+hosts must enable or upgrade the versioned mobile control API.
+
+Host model installation is explicit and uses only the server administrator’s
+allowlisted catalog. The phone displays status (and percentage when available).
+It does not download weights from arbitrary URLs or run desktop commands.
+The assistant receives your question and the current edit timings/settings,
+not the video or an Android file path. Each question is independent. Choose
+**Apply edit** to accept a validated proposal, or **Keep original**. Nothing
+renders or uploads automatically. The app rechecks readiness before submitting
+a host render.
+
+**On phone** is optional and requires Android 8.1 or later. Tap **Download
+face model** to fetch a pinned, verified ~230 KB YuNet model. The offline
+analyzer samples up to 24 video frames and suggests a short highlight where a
+face is visible; it does not identify people or upload clips. This is not
+offline chat and is not equivalent to the desktop editor. The app does not
+enable wallpaper colors by default.
+
+On-phone **Save local trim** is available for supported H.264/HEVC MP4 sources
+with zero or one AAC audio track. It remuxes up to 60 seconds and 128 MiB,
+does not re-encode, and does not preserve subtitles or timed metadata.
+The review shows the requested and actual keyframe-aligned interval before
+Android asks where to save. Speed, mute, and rotation edits require Studio.
+Makia does not upload on-phone edits; choose local source and destination
+providers if you want those files to stay entirely on-device. Android devices
+and document providers differ, so test this workflow on your hardware.
+
+When a Studio host advertises output presets, **Output quality** offers
+Original size, Balanced (1920-pixel long edge), and Compact (1280-pixel long
+edge). This only affects a deliberately submitted Studio render, and never
+changes the local preview or on-phone trim.

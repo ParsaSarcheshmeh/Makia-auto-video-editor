@@ -45,6 +45,9 @@ pub mod preview_proxy;
 pub mod progress;
 pub mod quality;
 mod remote;
+mod remote_compression;
+mod remote_control;
+mod remote_model;
 pub mod sharing;
 pub mod subtitle_out;
 pub mod tools;
@@ -277,12 +280,9 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     let remote_settings = remote::Settings::from_env(cfg.listen)?;
     let mut shutdown = Box::pin(shutdown);
     let Some(listener) = bind_when_free(cfg.listen, &mut shutdown).await? else { return Ok(()) };
-    let remote_listener = if let Some(settings) = remote_settings {
+    let remote_socket = if let Some(settings) = remote_settings {
         let addr = settings.listen;
-        let listener = tokio::net::TcpListener::bind(addr).await?;
-        let router = remote::router(settings, &cfg.root, tools::binary(&cfg.root, "ffmpeg"), tools::binary(&cfg.root, "ffprobe"))?;
-        eprintln!("videostudio: mobile editing proxy target on http://{addr} (HTTPS and Bearer authentication required externally)");
-        Some((listener, router))
+        Some((tokio::net::TcpListener::bind(addr).await?, settings))
     } else {
         None
     };
@@ -299,6 +299,14 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     ];
     let hub: Arc<progress::Hub> = Default::default();
     let (worker, sup) = worker::start(cfg.python_bin.clone(), cfg.root.clone(), cfg.listen, env, internal_key, hub.clone());
+    let remote_listener = if let Some((listener, settings)) = remote_socket {
+        let addr = settings.listen;
+        let router = remote::router(settings, &cfg, worker.clone(), tools::binary(&cfg.root, "ffmpeg"), tools::binary(&cfg.root, "ffprobe"))?;
+        eprintln!("videostudio: mobile editing proxy target on http://{addr} (HTTPS and Bearer authentication required externally)");
+        Some((listener, router))
+    } else {
+        None
+    };
     ai::engines::set_worker(worker.clone());
     let state = Arc::new(AppState {
         worker,

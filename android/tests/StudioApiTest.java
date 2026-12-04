@@ -44,7 +44,7 @@ public final class StudioApiTest {
         h.createContext("/api/health", x -> {
             if (!auth(x)) return;
             if (x.getLocalAddress().getPort() < 1) throw new AssertionError();
-            json(x, "{\"status\":\"ok\",\"service\":\"videostudio-ai\",\"remote_editing\":true,\"remote_api_version\":1,\"max_upload_bytes\":100}");
+            json(x, "{\"status\":\"ok\",\"service\":\"videostudio-ai\",\"remote_editing\":true,\"remote_api_version\":1,\"max_upload_bytes\":100,\"control_api_version\":1,\"assistant_ready\":true,\"capabilities\":[\"assistant\",\"model_catalog\",\"model_install\",\"compression_presets\"]}");
         });
         h.createContext("/api/upload", x -> {
             if (!auth(x)) return;
@@ -64,6 +64,7 @@ public final class StudioApiTest {
             assert HANDLE.equals(edit.getString("video_path"));
             assert edit.getDouble("trim_start") == 0.25 && edit.getDouble("trim_end") == 2.3;
             assert edit.getBoolean("mute") && edit.getDouble("speed") == 1.5 && edit.getInt("rotate") == 90;
+            assert edit.optString("compression").equals("compact");
             hit.incrementAndGet();
             json(x, "{\"task_id\":\"" + TASK + "\"}");
         });
@@ -90,15 +91,46 @@ public final class StudioApiTest {
             try (var out = x.getResponseBody()) { out.write(VIDEO); }
             catch (IOException ignored) { /* A negative test may close at the headers. */ }
         });
+        h.createContext("/api/mobile/v1/models", x -> {
+            if (!auth(x)) return;
+            if ("POST".equals(x.getRequestMethod())) {
+                assert x.getRequestURI().getPath().equals("/api/mobile/v1/models/fixture/install");
+                assert new JSONObject(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)).length() == 0;
+                json(x, "{\"id\":\"fixture\",\"status\":\"downloading\"}"); return;
+            }
+            json(x, "{\"models\":[{\"id\":\"fixture\",\"label\":\"Test model\",\"status\":\"ready\",\"detail\":\"Fixture\"},{\"id\":\"../escape\",\"status\":\"ready\"}]}");
+        });
+        h.createContext("/api/mobile/v1/chat", x -> {
+            if (!auth(x)) return;
+            JSONObject q = new JSONObject(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            assert q.length() == 7 && q.getString("message").equals("Tighten the clip.");
+            assert q.getDouble("duration_seconds") == 3.0 && q.getDouble("trim_end") == 2.3;
+            json(x, "{\"reply\":\"Try a shorter version.\",\"action\":{\"type\":\"edit\",\"trim_start\":0.5,\"trim_end\":1.75,\"speed\":1,\"rotate\":0,\"mute\":false}}");
+        });
         h.start();
         try {
             Endpoint endpoint = new Endpoint("https://localhost:" + h.getAddress().getPort());
             StudioApi api = new StudioApi(endpoint, TOKEN);
             assert api.health().getLong("max_upload_bytes") == 100;
+            StudioApi.Control control = StudioApi.Control.from(api.health());
+            assert control.ready() && control.assistant() && control.install() && control.models() && control.compression();
+            assert !StudioApi.Control.from(new JSONObject().put("assistant_ready", true)).ready();
+            assert api.models().size() == 1 && "fixture".equals(api.models().get(0).id());
+            api.installModel("fixture");
+            rejected(() -> api.installModel("../private"), "invalid model ID");
+            StudioApi.Edit edit = new StudioApi.Edit(250, 2300, 1.5f, 90, true);
+            StudioApi.Chat chat = api.chat("Tighten the clip.", 3000, edit);
+            assert chat.reply().equals("Try a shorter version.");
+            assert chat.proposal().equals(new StudioApi.Edit(500, 1750, 1, 0, false));
+            assert StudioApi.parseEdit(new JSONObject().put("type", "delete"), 3000) == null;
+            assert StudioApi.parseEdit(new JSONObject().put("type", "edit").put("trim_start", 0)
+                    .put("trim_end", 3.1).put("speed", 1).put("rotate", 0).put("mute", false), 3000) == null;
             rejected(() -> new StudioApi(endpoint, "an-invalid-token").health(), "pairing token");
             rejected(() -> api.upload(new ByteArrayInputStream(VIDEO), "mp4", VIDEO.length, 1, null), "larger");
             String handle = api.upload(new ByteArrayInputStream(VIDEO), "mp4", VIDEO.length, 100, null).getString("file_path");
-            String job = api.export(handle, 250, 2300, true, 1.5f, 90).getString("task_id");
+            rejected(() -> api.export(handle, 250, 2300, true, 1.5f, 90, "unlisted"), "Unsupported");
+            rejected(() -> api.export("../private.mp4", 250, 2300, true, 1.5f, 90), "invalid media reference");
+            String job = api.export(handle, 250, 2300, true, 1.5f, 90, "compact").getString("task_id");
             JSONObject result = api.task(job);
             assert result.getBoolean("done");
             ByteArrayOutputStream out = new ByteArrayOutputStream();

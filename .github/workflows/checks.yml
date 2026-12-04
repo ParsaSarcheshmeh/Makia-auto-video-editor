@@ -44,6 +44,10 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
           ./scripts/make_installer.sh "$version"
           (cd dist && sha256sum VideoStudio-Setup.run > VideoStudio-Setup.run.sha256)
+      - name: Check isolated mobile control over HTTPS
+        run: |
+          python3 scripts/test_mobile_remote.py rust/target/release/videostudio
+          python3 scripts/test_mobile_control.py rust/target/release/videostudio
       - name: Install and exercise local editing
         env:
           HOST: 127.0.0.1

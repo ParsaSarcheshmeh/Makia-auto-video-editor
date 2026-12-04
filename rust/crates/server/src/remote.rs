@@ -23,6 +23,9 @@ use tokio::sync::Semaphore;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 
+use crate::remote_compression::CompressionPreset;
+use crate::remote_control::{ChatRequest, Control};
+
 const MAX_UPLOAD: u64 = 1024 * 1024 * 1024;
 const MAX_OUTPUT: u64 = 1024 * 1024 * 1024;
 const WORKSPACE_QUOTA: u64 = 8 * 1024 * 1024 * 1024;
@@ -41,6 +44,8 @@ fn fail(code: StatusCode, text: &'static str) -> Failure {
 pub(crate) struct Settings {
     pub(crate) listen: SocketAddr,
     token: String,
+    control: bool,
+    model_install: bool,
 }
 
 impl Settings {
@@ -72,12 +77,16 @@ impl Settings {
         if token.len() != 64 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(invalid("remote token must be 64 hexadecimal characters generated from 32 random bytes"));
         }
-        Ok(Some(Self { listen: SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port), token: token.to_owned() }))
+        let control = std::env::var("VIDEOSTUDIO_REMOTE_CONTROL").is_ok_and(|v| v == "1");
+        let model_install = std::env::var("VIDEOSTUDIO_REMOTE_MODEL_INSTALL").is_ok_and(|v| v == "1");
+        if model_install && !control { return Err(invalid("model installation requires VIDEOSTUDIO_REMOTE_CONTROL=1")); }
+        Ok(Some(Self { listen: SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port), token: token.to_owned(), control, model_install }))
     }
 }
 
 struct Remote {
     token: String,
+    control: Option<Control>,
     uploads: PathBuf,
     outputs: PathBuf,
     ffmpeg: PathBuf,
@@ -153,10 +162,12 @@ fn private_dir(parent: &Path, name: &str) -> io::Result<PathBuf> {
     Ok(dir)
 }
 
-pub(crate) fn router(settings: Settings, root: &Path, ffmpeg: PathBuf, ffprobe: PathBuf) -> io::Result<Router> {
-    let base = private_dir(&root.canonicalize()?, "remote-edit")?;
+pub(crate) fn router(settings: Settings, cfg: &crate::config::Config, worker: crate::worker::Worker, ffmpeg: PathBuf, ffprobe: PathBuf) -> io::Result<Router> {
+    let base = private_dir(&cfg.root.canonicalize()?, "remote-edit")?;
+    let control = settings.control.then(|| Control::new(cfg.clone(), worker, settings.model_install));
     let shared = Arc::new(Remote {
         token: settings.token,
+        control,
         uploads: private_dir(&base, "uploads")?,
         outputs: private_dir(&base, "outputs")?,
         ffmpeg,
@@ -169,6 +180,9 @@ pub(crate) fn router(settings: Settings, root: &Path, ffmpeg: PathBuf, ffprobe: 
     });
     Ok(Router::new()
         .route("/api/health", get(health))
+        .route("/api/mobile/v1/models", get(models))
+        .route("/api/mobile/v1/models/{id}/install", post(install_model))
+        .route("/api/mobile/v1/chat", post(assistant_chat))
         .route("/api/upload", post(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD as usize + 65_536)))
         .route("/api/media/info", post(info))
         .route("/api/media/stream", get(download).head(download))
@@ -198,6 +212,14 @@ async fn gate(State(st): State<Shared>, req: Request, next: Next) -> Response {
         let mut r = fail(StatusCode::UNAUTHORIZED, "A valid remote editing token is required").into_response();
         r.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer realm=\"MakiaAutoVideo\""));
         r
+    } else if req.method() == axum::http::Method::POST && matches!(req.uri().path(), "/api/upload" | "/api/edit/export") {
+        match &st.control {
+            Some(control) => match control.require_ready().await {
+                Ok(()) => next.run(req).await,
+                Err(error) => error.into_response(),
+            },
+            None => next.run(req).await,
+        }
     } else {
         next.run(req).await
     };
@@ -206,8 +228,34 @@ async fn gate(State(st): State<Shared>, req: Request, next: Next) -> Response {
     response
 }
 
-async fn health() -> Json<Value> {
-    Json(json!({"status":"ok", "service":"videostudio-ai", "remote_editing":true, "remote_api_version":1, "max_upload_bytes":MAX_UPLOAD}))
+async fn health(State(st): State<Shared>) -> Json<Value> {
+    let mut result = json!({"status":"ok", "service":"videostudio-ai", "remote_editing":true, "remote_api_version":1, "max_upload_bytes":MAX_UPLOAD});
+    if let Some(control) = &st.control {
+        result["control_api_version"] = json!(1);
+        result["capabilities"] = json!(control.capabilities());
+        let (ready, detail) = control.readiness().await;
+        result["assistant_ready"] = json!(ready);
+        result["assistant_detail"] = json!(detail);
+    }
+    Json(result)
+}
+
+fn control(st: &Remote) -> Answer<&Control> {
+    st.control.as_ref().ok_or_else(|| fail(StatusCode::NOT_FOUND, "Mobile controls are disabled"))
+}
+
+async fn models(State(st): State<Shared>) -> Answer<Json<Value>> {
+    Ok(Json(control(&st)?.models()))
+}
+
+async fn install_model(State(st): State<Shared>, RoutePath(id): RoutePath<String>) -> Answer<Json<Value>> {
+    Ok(Json(control(&st)?.install(&id).await?))
+}
+
+async fn assistant_chat(State(st): State<Shared>, payload: Result<Json<ChatRequest>, axum::extract::rejection::JsonRejection>) -> Answer<Json<Value>> {
+    let control = control(&st)?;
+    let Json(payload) = payload.map_err(|_| fail(StatusCode::UNPROCESSABLE_ENTITY, "Invalid message or clip edit state"))?;
+    Ok(Json(control.chat(payload).await?))
 }
 
 #[derive(Copy, Clone)]
@@ -402,6 +450,8 @@ struct Edit {
     speed: f64,
     #[serde(default)]
     rotate: u16,
+    #[serde(default)]
+    compression: Option<CompressionPreset>,
 }
 
 fn publish(st: &Remote, id: &str, data: Value) {
@@ -480,7 +530,8 @@ async fn render(st: &Remote, id: &str, input: &Path, kind: Format, temp: &Path, 
         270 => "transpose=cclock,",
         _ => "",
     };
-    let vf = format!("{rotate}pad=ceil(iw/2)*2:ceil(ih/2)*2,setpts=PTS/{}", edit.speed);
+    let scale = edit.compression.map_or(String::new(), |preset| format!("{},", preset.video_filter()));
+    let vf = format!("{rotate}pad=ceil(iw/2)*2:ceil(ih/2)*2,{scale}setpts=PTS/{}", edit.speed);
     let mut cmd = Command::new(&st.ffmpeg);
     cmd.args([
         "-nostdin",
@@ -516,10 +567,16 @@ async fn render(st: &Remote, id: &str, input: &Path, kind: Format, temp: &Path, 
         "-pix_fmt",
         "yuv420p",
     ]);
+    if let Some(preset) = edit.compression {
+        cmd.args(["-crf", preset.crf()]);
+    }
     if edit.mute || !meta.has_audio {
         cmd.arg("-an");
     } else {
         cmd.args(["-map", "0:a:0", "-af", &format!("atempo={},apad", edit.speed), "-c:a", "aac"]);
+        if let Some(preset) = edit.compression {
+            cmd.args(["-b:a", preset.audio_bitrate()]);
+        }
     }
     let Ok(mut child) = cmd
         .args(["-f", "mp4", "-movflags", "+faststart", "-fs", &MAX_OUTPUT.to_string(), "-n"])

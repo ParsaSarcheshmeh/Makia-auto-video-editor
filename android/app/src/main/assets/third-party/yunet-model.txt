@@ -1,0 +1,11 @@
+Makia Auto Video's optional on-phone trim feature uses YuNet face detection.
+The model detects face presence. It does not identify people or keep face data.
+Makia downloads weights only on request. Video frames and scores remain on the device.
+
+Project: OpenCV Zoo / YuNet by Shiqi Yu
+Model: face_detection_yunet_2026may.onnx (dynamic dimensions)
+License: MIT (see yunet-MIT.txt)
+Upstream revision: 47534e27c9851bb1128ccc0102f1145e27f23f98
+Upstream: https://github.com/opencv/opencv_zoo/tree/47534e27c9851bb1128ccc0102f1145e27f23f98/models/face_detection_yunet
+Weights: 229738 bytes
+SHA-256: ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0
