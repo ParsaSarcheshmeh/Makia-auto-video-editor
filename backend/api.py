@@ -51,7 +51,7 @@ from preset_manager import PresetManager
 from quality_detector import VideoQualityDetector
 from text_normalizer import ai_status, auto_normalize_captions, normalize_captions
 from transcriber import VideoTranscriber, extract_waveform_peaks
-from ai import api as ai_api, transcribe as ai_transcribe
+from ai import api as ai_api, providers_api as ai_providers_api, transcribe as ai_transcribe
 from auto import api as auto_api
 from manual import api as manual_api
 from kids import api as kids_api
@@ -1616,6 +1616,11 @@ app.include_router(ai_api.build_router(
     owner_only=_owner_only, uploads_dir=UPLOADS_DIR, cache_dir=CACHE_DIR,
     port=sharing.public_port(),
 ))
+
+# Local model detection, capability records and the bench. Mounted under its
+# own prefix because the AI hub already owns /api/ai/models for its curated
+# catalog; these routes describe what is installed or reachable outside it.
+app.include_router(ai_providers_api.router)
 
 
 # Auto Edit: one-click pipeline (clean sound, subtitles, pictures, render) and its Review data.

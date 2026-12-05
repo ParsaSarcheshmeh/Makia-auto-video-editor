@@ -6,6 +6,7 @@ import { postJSON } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { Badge, Bar, Card, inputCls, selectCls } from './aiUi'
 import { Select } from '../Select'
+import { DetectedCard } from './DetectedCard'
 import { DiscoverCard } from './DiscoverCard'
 import { GatewayCard } from './GatewayCard'
 import { HuggingFaceBrowser } from './HuggingFaceBrowser'
@@ -253,6 +254,7 @@ export const ModelsPanel: React.FC = () => {
         </Card>
 
         <ProviderCard providers={data.providers} owner={data.is_owner} onChanged={() => void refresh()} />
+        <DetectedCard />
         <DiscoverCard owner={data.is_owner} onChanged={() => void refresh()} />
         <HuggingFaceBrowser owner={data.is_owner} downloads={data.downloads} onChanged={() => void refresh()} />
         <LocalModels models={data.models} owner={data.is_owner} onChanged={() => void refresh()} />
