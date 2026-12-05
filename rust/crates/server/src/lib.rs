@@ -21,15 +21,15 @@ pub mod check;
 pub mod compose;
 pub mod compressor;
 pub mod config;
-pub mod difflib;
 pub mod custom_fx;
+pub mod difflib;
 pub mod drafts;
 pub mod editor;
 pub mod effects;
 pub mod emojis;
+pub mod encoders;
 pub mod enhancer;
 pub mod export;
-pub mod encoders;
 pub mod files;
 pub mod grab;
 pub mod judge;
@@ -40,6 +40,7 @@ pub mod media;
 pub mod model;
 pub mod music;
 pub mod npy;
+pub mod pairing;
 pub mod presets;
 pub mod preview_proxy;
 pub mod progress;
@@ -75,6 +76,11 @@ pub struct AppState {
     pub making: media::Making,
     pub progress: Arc<progress::Hub>,
     pub settings: sharing::Settings,
+    /// The QR codes on the Share tab and the phones that scanned them.
+    pub pairing: pairing::Pairing,
+    /// The Android app's route in, when `VIDEOSTUDIO_REMOTE_PORT` is set: the origin the phone calls and the token it
+    /// authenticates with. Only the owner (this computer) may ask for it, and only to draw a QR code.
+    pub app_pair: Option<pairing::AppPair>,
     pub presets: presets::Presets,
     pub memory: learn::Memory,
     pub music_cache: music::SearchCache,
@@ -82,9 +88,8 @@ pub struct AppState {
 
 /// 32 random bytes from the kernel, as hex. Used for keys, so it must not fall back to anything guessable.
 pub fn random_hex(bytes: usize) -> std::io::Result<String> {
-    use std::io::Read;
     let mut buf = vec![0u8; bytes];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut buf)?;
+    getrandom::fill(&mut buf).map_err(|e| std::io::Error::other(e.to_string()))?;
     Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
 }
 
@@ -163,6 +168,14 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/share/list", native(get(sharing::get_list)))
         .route("/api/share/{token}", native(delete(sharing::delete)))
         .route("/api/share/file/{token}", native(get(sharing::file).head(sharing::file)))
+        .route("/api/pair/start", native(post(pairing::start)))
+        .route("/api/pair/state", native(get(pairing::get_state)))
+        .route("/api/pair/hello", native(get(pairing::hello)))
+        .route("/api/pair/send", native(post(pairing::send)).layer(DefaultBodyLimit::disable()))
+        .route("/api/pair/leave", native(post(pairing::leave)))
+        .route("/api/pair/forget", native(post(pairing::forget)))
+        .route("/api/pair/app", native(get(pairing::app_code)))
+        .route("/pair/{token}", native(get(pairing::scan)))
         .route("/watch/{token}", native(get(sharing::watch)))
         .route("/api/presets", native(get(presets::list).post(presets::save)))
         .route("/api/presets/{preset_id}", native(get(presets::get).delete(presets::delete)))
@@ -277,15 +290,8 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     let remote_settings = remote::Settings::from_env(cfg.listen)?;
     let mut shutdown = Box::pin(shutdown);
     let Some(listener) = bind_when_free(cfg.listen, &mut shutdown).await? else { return Ok(()) };
-    let remote_listener = if let Some(settings) = remote_settings {
-        let addr = settings.listen;
-        let listener = tokio::net::TcpListener::bind(addr).await?;
-        let router = remote::router(settings, &cfg.root, tools::binary(&cfg.root, "ffmpeg"), tools::binary(&cfg.root, "ffprobe"))?;
-        eprintln!("videostudio: mobile editing proxy target on http://{addr} (HTTPS and Bearer authentication required externally)");
-        Some((listener, router))
-    } else {
-        None
-    };
+    let app_pair =
+        remote_settings.as_ref().map(|s| pairing::AppPair { origin: s.origin.clone(), token: s.token.clone(), full_ui: s.full_ui });
     // TCP_NODELAY: without it a small reply (a thumbnail, the page) waits ~40 ms for the client's delayed ACK.
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
@@ -302,10 +308,12 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     ai::engines::set_worker(worker.clone());
     let state = Arc::new(AppState {
         worker,
-        cfg,
+        cfg: cfg.clone(),
         making: Default::default(),
         progress: hub,
         settings: Default::default(),
+        pairing: Default::default(),
+        app_pair,
         presets: Default::default(),
         memory: Default::default(),
         music_cache: Default::default(),
@@ -321,16 +329,36 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
         None => eprintln!("videostudio: listening on http://{} (without the Python helper)", state.cfg.listen),
     }
 
+    // The studio page is built once and shared with the phone listener when full UI is on. That gives a paired phone the
+    // very same Router the desktop uses: every tab, every API, the same permission gate.
+    let studio = router(state);
+    let remote_listener = if let Some(settings) = remote_settings {
+        let addr = settings.listen;
+        let listener = tokio::net::TcpListener::bind(addr).await?;
+        let page = settings.full_ui.then(|| studio.clone());
+        let full = settings.full_ui;
+        let router = remote::router(settings, &cfg.root, tools::binary(&cfg.root, "ffmpeg"), tools::binary(&cfg.root, "ffprobe"), page)?;
+        eprintln!(
+            "videostudio: mobile editing proxy target on http://{addr} (HTTPS and Bearer authentication required externally{})",
+            if full { "; full studio UI on, session cookie required" } else { "" }
+        );
+        Some((listener, router))
+    } else {
+        None
+    };
+
     let (stopping_tx, mut stopping) = tokio::sync::watch::channel(false);
     let remote_task = remote_listener.map(|(listener, router)| {
         let mut stopping = stopping.clone();
         tokio::spawn(async move {
-            axum::serve(listener, router).with_graceful_shutdown(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(async move {
                 let _ = stopping.wait_for(|s| *s).await;
-            }).await
+                })
+                .await
         })
     });
-    let app = router(state).into_make_service_with_connect_info::<SocketAddr>();
+    let app = studio.into_make_service_with_connect_info::<SocketAddr>();
     let server = axum::serve(listener, app).with_graceful_shutdown(async move {
         let _ = stopping.wait_for(|s| *s).await;
     });

@@ -58,7 +58,8 @@ fn empty() -> Map<String, Value> {
 /// The settings as saved, completed with defaults (store._load).
 pub fn load(cfg: &Config) -> Map<String, Value> {
     let path = cfg.root.join("ai_settings.json");
-    let Some(data) = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_object().cloned()) else {
+    let Some(data) = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_object().cloned())
+    else {
         return empty();
     };
     let mut base = empty();
@@ -93,14 +94,20 @@ pub fn load(cfg: &Config) -> Map<String, Value> {
 /// Writes the settings through a temporary file, readable by this user only (store._save).
 fn save(cfg: &Config, data: &Map<String, Value>) -> std::io::Result<()> {
     use std::io::Write;
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let path = cfg.root.join("ai_settings.json");
     let tmp = path.with_extension("tmp");
-    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut f = options.open(&tmp)?;
     f.write_all(&crate::util::pretty(&Value::Object(data.clone())))?;
     drop(f);
     std::fs::rename(&tmp, &path)?;
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+    std::fs::set_permissions(&path, crate::util::private_permissions())
 }
 
 /// Python's `urlparse` pieces the checks need: (scheme, netloc, path), with Python's scheme rule.
@@ -110,7 +117,9 @@ fn split_url(text: &str) -> (String, String, String) {
     let mut scheme = String::new();
     if let Some(i) = rest.find(':') {
         let cand = &rest[..i];
-        if cand.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) && cand.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)) {
+        if cand.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && cand.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+        {
             scheme = cand.to_ascii_lowercase();
             rest = &rest[i + 1..];
         }
@@ -154,7 +163,8 @@ pub fn normalize_url(raw: &str, protocol: &str) -> Result<String, ProviderError>
         }
     };
     let host_ok = !host.is_empty()
-        && (host.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)) || host.chars().all(|c| c.is_ascii_hexdigit() || ":.".contains(c)));
+        && (host.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+            || host.chars().all(|c| c.is_ascii_hexdigit() || ":.".contains(c)));
     if !host_ok {
         return bad("The address has no valid host name");
     }
@@ -206,10 +216,13 @@ fn token_urlsafe() -> String {
     const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let hex = crate::random_hex(24).unwrap_or_else(|_| crate::util::random_id(48));
     let bytes: Vec<u8> = (0..24).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap_or(0)).collect();
-    bytes.chunks(3).flat_map(|c| {
+    bytes
+        .chunks(3)
+        .flat_map(|c| {
         let n = (u32::from(c[0]) << 16) | (u32::from(c[1]) << 8) | u32::from(c[2]);
         [18, 12, 6, 0].map(|s| ABC[((n >> s) & 63) as usize] as char)
-    }).collect()
+        })
+        .collect()
 }
 
 /// A provider record from form values over the saved one (store._validate).
@@ -260,7 +273,8 @@ fn validate(data: &Map<String, Value>, prev: Option<&Map<String, Value>>) -> Res
 
 /// The provider as the browser may see it: no key, no header values (store.public_provider).
 pub fn public_provider(p: &Map<String, Value>) -> Value {
-    let mut out: Map<String, Value> = p.iter().filter(|(k, _)| *k != "api_key" && *k != "headers").map(|(k, v)| (k.clone(), v.clone())).collect();
+    let mut out: Map<String, Value> =
+        p.iter().filter(|(k, _)| *k != "api_key" && *k != "headers").map(|(k, v)| (k.clone(), v.clone())).collect();
     let key = p.get("api_key").map(py_str).unwrap_or_default();
     let n = key.chars().count();
     out.insert("has_key".into(), json!(!key.is_empty()));
@@ -310,7 +324,8 @@ pub fn add_provider(cfg: &Config, data: &Map<String, Value>) -> Result<Value, Pr
 pub fn update_provider(cfg: &Config, id: &str, data: &Map<String, Value>) -> Result<Value, ProviderError> {
     let _g = lock().lock().unwrap_or_else(|e| e.into_inner());
     let mut state = load(cfg);
-    let list = state.get_mut("providers").and_then(Value::as_array_mut).ok_or_else(|| ProviderError("That provider no longer exists".into()))?;
+    let list =
+        state.get_mut("providers").and_then(Value::as_array_mut).ok_or_else(|| ProviderError("That provider no longer exists".into()))?;
     let Some(slot) = list.iter_mut().find(|p| p.get("id").and_then(Value::as_str) == Some(id)) else {
         return bad("That provider no longer exists");
     };
@@ -366,7 +381,8 @@ pub fn set_route(cfg: &Config, task: &str, route: &Map<String, Value>) -> Result
         }
     }
     if !fallback.is_empty() {
-        let ok = find(&fallback).is_some_and(|fb| protocol_tasks(&fb.get("protocol").map(py_str).unwrap_or_default()).iter().any(|t| t == task));
+        let ok =
+            find(&fallback).is_some_and(|fb| protocol_tasks(&fb.get("protocol").map(py_str).unwrap_or_default()).iter().any(|t| t == task));
         if !ok {
             return bad("The fallback provider cannot do this task");
         }

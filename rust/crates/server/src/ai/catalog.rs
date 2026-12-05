@@ -268,7 +268,9 @@ pub fn placement_of(cfg: &Config, e: &Value, installed: bool, budget: super::pla
     }
     let ctx = e["llama"]["ctx"].as_u64().unwrap_or(8192);
     let files = paths(cfg, e);
-    let size_of = |role: &str| files.get(role).and_then(Value::as_str).and_then(|p| std::fs::metadata(p).ok()).map_or(0.0, |m| m.len() as f64 / 1_048_576.0);
+    let size_of = |role: &str| {
+        files.get(role).and_then(Value::as_str).and_then(|p| std::fs::metadata(p).ok()).map_or(0.0, |m| m.len() as f64 / 1_048_576.0)
+    };
     let mmproj_mb = size_of("mmproj");
     if installed
         && let Some(info) = files.get("model").and_then(Value::as_str).and_then(|p| gguf_meta::cached_all(Path::new(p)))
@@ -276,7 +278,13 @@ pub fn placement_of(cfg: &Config, e: &Value, installed: bool, budget: super::pla
     {
         return Some((placement::plan(&info, mmproj_mb, ctx, budget), false));
     }
-    let projector_gb = e["files"].as_array().into_iter().flatten().filter(|f| f["role"] == json!("mmproj")).map(|f| f["size_gb"].as_f64().unwrap_or(0.0)).sum::<f64>();
+    let projector_gb = e["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|f| f["role"] == json!("mmproj"))
+        .map(|f| f["size_gb"].as_f64().unwrap_or(0.0))
+        .sum::<f64>();
     let weights = (e["size_gb"].as_f64().unwrap_or(0.0) - projector_gb).max(0.1);
     Some((placement::estimate(weights, py_truthy(&e["moe"]), projector_gb * 1024.0, ctx, budget), true))
 }
@@ -297,7 +305,13 @@ pub fn status(cfg: &Config) -> Value {
             json!(0.0)
         } else {
             let check = py_truthy(&e["check"]);
-            let sizes: Vec<f64> = e["files"].as_array().into_iter().flatten().filter(|s| check || !complete(cfg, s)).map(|s| s["size_gb"].as_f64().unwrap_or(0.0)).collect();
+            let sizes: Vec<f64> = e["files"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|s| check || !complete(cfg, s))
+                .map(|s| s["size_gb"].as_f64().unwrap_or(0.0))
+                .collect();
             // Python's sum() of nothing is the integer 0, and round() keeps it one.
             if sizes.is_empty() { json!(0) } else { json!(py_round(py_sum(sizes.into_iter()), 2)) }
         };
@@ -314,11 +328,7 @@ pub fn status(cfg: &Config) -> Value {
         item.insert("installed".into(), json!(installed));
         item.insert("missing_gb".into(), missing_gb);
         let plan = placement_of(cfg, &e, installed, budget);
-        let fit = if runtime == "llama" || runtime == "sd" {
-            machine::fit(e["size_gb"].as_f64().unwrap_or(0.0), &prof)
-        } else {
-            "gpu"
-        };
+        let fit = if runtime == "llama" || runtime == "sd" { machine::fit(e["size_gb"].as_f64().unwrap_or(0.0), &prof) } else { "gpu" };
         item.insert("fit".into(), json!(fit));
         if let Some((p, estimated)) = &plan {
             let mut v = p.to_json();
@@ -353,15 +363,36 @@ fn install_hint(missing: &[String]) -> String {
         "uv" => "uv (https://docs.astral.sh/uv)".to_owned(),
         other => other.to_owned(),
     };
-    for (pm, cmd, cxx) in [("apt", "sudo apt install", "build-essential"), ("dnf", "sudo dnf install", "gcc-c++"), ("pacman", "sudo pacman -S", "base-devel"), ("zypper", "sudo zypper install", "gcc-c++")] {
+    for (pm, cmd, cxx) in [
+        ("apt", "sudo apt install", "build-essential"),
+        ("dnf", "sudo dnf install", "gcc-c++"),
+        ("pacman", "sudo pacman -S", "base-devel"),
+        ("zypper", "sudo zypper install", "gcc-c++"),
+    ] {
         if tools::which(pm).is_some() || (pm == "apt" && tools::which("apt-get").is_some()) {
-            let wanted: Vec<String> = missing.iter().filter(|m| *m != "uv").map(|m| if m == "c++" { cxx.to_owned() } else { m.clone() }).collect();
+            let wanted: Vec<String> =
+                missing.iter().filter(|m| *m != "uv").map(|m| if m == "c++" { cxx.to_owned() } else { m.clone() }).collect();
             let extra = if missing.iter().any(|m| m == "uv") { " and uv (https://docs.astral.sh/uv)" } else { "" };
             let first = if wanted.is_empty() { "install".to_owned() } else { format!("install them with: {cmd} {}", wanted.join(" ")) };
             return format!("{first}{extra}, then press the button again.");
         }
     }
     format!("install {}, then press the button again.", missing.iter().map(|m| names(m)).collect::<Vec<_>>().join(", "))
+}
+
+/// Marks a downloaded engine program executable. On Windows the extension decides how it runs, so only Unix needs the
+/// bit, and a failure there is not fatal for an archive that already carries the right mode.
+fn make_runnable(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        Ok(())
+    }
 }
 
 /// Starts fetching (or building) whatever is missing for one model (catalog.install).
@@ -375,10 +406,7 @@ pub fn install(cfg: &Config, id: &str) -> Result<Value, InstallError> {
         let dest = root.join(place);
         let url = py_str(&entry["files"][0]["url"]);
         let d2 = dest.clone();
-        return Ok(download::start(id, vec![(url, dest)], Some(Box::new(move || {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&d2, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())
-        }))));
+        return Ok(download::start(id, vec![(url, dest)], Some(Box::new(move || make_runnable(&d2).map_err(|e| e.to_string())))));
     }
     if let Some(script) = entry["build"].as_str().filter(|s| !s.is_empty()) {
         if is_installed(cfg, &entry) {
@@ -386,20 +414,39 @@ pub fn install(cfg: &Config, id: &str) -> Result<Value, InstallError> {
         }
         let missing = tools::missing_needs(&root, &entry);
         if !missing.is_empty() {
-            return Err(InstallError::Needs(format!("{} has to be built on this computer and needs {}: {}", py_str(&entry["name"]), missing.join(", "), install_hint(&missing))));
+            return Err(InstallError::Needs(format!(
+                "{} has to be built on this computer and needs {}: {}",
+                py_str(&entry["name"]),
+                missing.join(", "),
+                install_hint(&missing)
+            )));
         }
         let uv = tools::uv_bin(&root).map_or_else(|| "uv".to_owned(), |p| p.to_string_lossy().into_owned());
         let (cfg2, e2) = (cfg.clone(), entry.clone());
-        return Ok(download::start_command(id, script, &root, vec![("UV".into(), uv)], Some(Box::new(move || {
-            if is_installed(&cfg2, &e2) { Ok(()) } else { Err("The build finished but its result was not found; the log above says why".into()) }
-        }))));
+        return Ok(download::start_command(
+            id,
+            script,
+            &root,
+            vec![("UV".into(), uv)],
+            Some(Box::new(move || {
+                if is_installed(&cfg2, &e2) {
+                    Ok(())
+                } else {
+                    Err("The build finished but its result was not found; the log above says why".into())
+                }
+            })),
+        ));
     }
     let files = entry["files"].as_array().cloned().unwrap_or_default();
     let todo: Vec<(String, PathBuf)> = if py_truthy(&entry["check"]) && is_installed(cfg, &entry) {
         Vec::new()
     } else if py_truthy(&entry["check"]) {
         // Archives are deleted once unpacked, so they are always fetched; plain files only when missing.
-        files.iter().filter(|s| s["role"] == json!("archive") || !complete(cfg, s)).map(|s| (py_str(&s["url"]), models_dir(cfg).join(py_str(&s["path"])))).collect()
+        files
+            .iter()
+            .filter(|s| s["role"] == json!("archive") || !complete(cfg, s))
+            .map(|s| (py_str(&s["url"]), models_dir(cfg).join(py_str(&s["path"]))))
+            .collect()
     } else {
         files.iter().filter(|s| !complete(cfg, s)).map(|s| (py_str(&s["url"]), models_dir(cfg).join(py_str(&s["path"])))).collect()
     };
@@ -450,8 +497,7 @@ pub fn unpack(cfg: &Config, entry: &Value) -> Result<(), String> {
     }
     for name in entry["binaries"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         for program in glob(&target, &format!("**/{name}")) {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755));
+            let _ = make_runnable(&program);
         }
     }
     std::fs::write(target.join(OWN_MARK), py_str(&entry["id"])).map_err(|e| e.to_string())?;
@@ -488,7 +534,11 @@ pub fn remove(cfg: &Config, id: &str) -> Result<u64, InstallError> {
         && folder.starts_with(&engines)
         && folder != engines
     {
-        freed += glob(&folder, "**/*").iter().filter(|p| p.is_file() && !p.is_symlink()).map(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)).sum::<u64>();
+        freed += glob(&folder, "**/*")
+            .iter()
+            .filter(|p| p.is_file() && !p.is_symlink())
+            .map(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+            .sum::<u64>();
         let _ = std::fs::remove_dir_all(&folder);
     }
     let all = all_entries(cfg);

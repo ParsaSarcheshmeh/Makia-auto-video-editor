@@ -14,6 +14,7 @@ import {
   Wand2,
   ScanSearch,
   Share2,
+  Smartphone,
   Lightbulb,
   Brain,
   ClipboardCheck,
@@ -59,6 +60,8 @@ interface HeaderProps {
   canUndo: boolean
   canRedo: boolean
   onDraftsClick: () => void
+  /** Opens the Share tab on the pairing code: one QR, one scan, and a phone is in the studio. */
+  onPairPhone: () => void
   /** The draft the project is saved to, and whether it is up to date. */
   draft: { name: string; state: 'saved' | 'saving' | 'unsaved' | 'error' } | null
 }
@@ -81,6 +84,7 @@ export const Header: React.FC<HeaderProps> = ({
   canUndo,
   canRedo,
   onDraftsClick,
+  onPairPhone,
   draft,
 }) => {
   // The strip of sections scrolls on a narrow window: when the chosen one changes (a click, a link, a finished job) it is brought
@@ -165,6 +169,11 @@ export const Header: React.FC<HeaderProps> = ({
 
         <LookPicker />
         <UpdateCheck />
+
+        <button onClick={onPairPhone} className={QUIET} title="Pair with phone — show a QR code the phone's camera can scan">
+          <Smartphone className="w-3.5 h-3.5 text-signal-300" />
+          <span className="hidden 2xl:inline">Phone</span>
+        </button>
 
         <button onClick={onDraftsClick} className={QUIET} title="Drafts: save your progress under a name and carry on later (Ctrl+S)">
           <Save className="w-3.5 h-3.5 text-ink-300" />

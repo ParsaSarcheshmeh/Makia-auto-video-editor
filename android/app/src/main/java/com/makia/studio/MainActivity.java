@@ -77,13 +77,13 @@ public final class MainActivity extends Activity {
     private LinearLayout content, empty, editor, output;
     private FrameLayout stage;
     private TextView nodeName, nodeDetail, state, clipName, clipMeta, range, progressLabel, resultInfo;
-    private Button export, pick, toggle, muteButton, turnButton, speedButton, stop, save;
+    private Button export, pick, toggle, muteButton, turnButton, speedButton, stop, save, fullButton;
     private VideoView video;
     private MediaPlayer player;
     private TrimTimeline timeline;
     private SeekBar inBar, outBar;
     private ProgressBar meter;
-    private boolean syncing, busy, connected, saving, destroyed;
+    private boolean syncing, busy, connected, saving, destroyed, fullUi;
     private int mode, generation, speedIndex = 1, rotation;
     private volatile int mediaGen;
     private long duration, trimIn, trimOut, uploadedSize = -1L, outputSize = -1L, uploadLimit = MAX_UPLOAD;
@@ -91,6 +91,8 @@ public final class MainActivity extends Activity {
     private boolean mute;
     private Uri mediaUri;
     private String fileName, uploadedPath, outputPath, outputName, address = "", token = "";
+    /** What a scanned QR code carried, until the pairing form has been filled in with it. */
+    private String scannedAddress, scannedToken;
     private StudioApi working;
     private SharedPreferences prefs;
 
@@ -206,6 +208,10 @@ public final class MainActivity extends Activity {
         node.addView(labels);
         nodeDetail = text("Provider   ·   VPS   ·   Home laptop", 14, INK, false);
         add(node, nodeDetail, 5); add(content, node, 17);
+        fullButton = button("Open the full studio ↗", false);
+        fullButton.setOnClickListener(v -> openFullStudio());
+        fullButton.setVisibility(View.GONE);
+        add(content, fullButton, 0);
         node.setContentDescription("Choose a rendering server"); node.setOnClickListener(v -> pair());
         node.setFocusable(true);
 
@@ -306,9 +312,53 @@ public final class MainActivity extends Activity {
         frame.requestApplyInsets();
         applyAppearance();
         animateIn(mast, 0); animateIn(node, 20); animateIn(stage, 45);
+        fromPairLink(getIntent());
+    }
+
+    /**
+     * A QR code from the desktop's Share tab (`makia://pair?o=<https origin>&t=<token>`): fill the pair form in and open
+     * it, so the phone never types the 64-character token. Any other link is ignored, and a bad one says so instead of
+     * leaving the form half filled.
+     */
+    private void fromPairLink(android.content.Intent intent) {
+        android.net.Uri link = intent == null ? null : intent.getData();
+        if (link == null || !"makia".equals(link.getScheme()) || !"pair".equals(link.getHost())) return;
+        String origin = link.getQueryParameter("o");
+        String secret = link.getQueryParameter("t");
+        if (origin == null || secret == null) return;
+        try {
+            scannedAddress = new Endpoint(origin).toString();
+            scannedToken = Endpoint.validateToken(secret);
+        } catch (IllegalArgumentException bad) {
+            toast("That code is not a Studio pairing code.");
+            return;
+        }
+        pair();
+    }
+
+    /** Opens the desktop editor in a WebView, using a one-time session cookie instead of keeping the token in the page. */
+    private void openFullStudio() {
+        if (!connected || !fullUi || busy || saving) return;
+        StudioApi api = new StudioApi(new Endpoint(address), token);
+        toast("Opening the studio…");
+        io.execute(() -> {
+            try {
+                String cookie = api.sessionCookie();
+                ui.post(() -> {
+                    if (destroyed) return;
+                    Intent intent = new Intent(this, WebActivity.class);
+                    intent.putExtra(WebActivity.ORIGIN, address);
+                    intent.putExtra(WebActivity.COOKIE, cookie);
+                    startActivity(intent);
+                });
+            } catch (Exception failure) {
+                ui.post(() -> { if (!destroyed) toast(problem(failure)); });
+            }
+        });
     }
 
     private void updateConnection() {
+        fullButton.setVisibility(connected && fullUi ? View.VISIBLE : View.GONE);
         state.setText(connected ? "●  READY" : "●  NOT PAIRED");
         state.setTextColor(color(connected ? LIME : SOFT));
         nodeDetail.setText(connected ? MODES[mode] + "   ·   " + Uri.parse(address).getAuthority() : "Provider   ·   VPS   ·   Home laptop");
@@ -324,8 +374,9 @@ public final class MainActivity extends Activity {
         Button[] options = new Button[MODES.length]; int[] pick = {mode};
         EditText url = edit("https://studio.example.com", false);
         EditText key = edit("Studio pairing token", true);
-        url.setText(connected ? address : prefs.getString("address_" + mode, ""));
+        url.setText(connected ? address : scannedAddress != null ? scannedAddress : prefs.getString("address_" + mode, ""));
         if (connected) key.setText(token);
+        else if (scannedToken != null) key.setText(scannedToken);
         for (int i = 0; i < MODES.length; i++) {
             int j = i; Button item = button(MODES[i], i == pick[0]); options[i] = item;
             item.setTextSize(12);
@@ -355,11 +406,14 @@ public final class MainActivity extends Activity {
             box.setOnDismissListener(ignored -> api.cancel());
             io.execute(() -> {
                 try {
-                    long max = api.health().optLong("max_upload_bytes", MAX_UPLOAD);
+                    JSONObject offered = api.health();
+                    long max = offered.optLong("max_upload_bytes", MAX_UPLOAD);
+                    fullUi = offered.optBoolean("full_ui", false);
                     ui.post(() -> {
                         if (!box.isShowing() || destroyed) return;
                         if (!address.equals(e.toString()) || !token.equals(t)) resetRemote();
                         mode = proposed; address = e.toString(); token = t;
+                        scannedAddress = null; scannedToken = null;
                         uploadLimit = max > 0 ? Math.min(max, MAX_UPLOAD) : MAX_UPLOAD;
                         connected = true;
                         prefs.edit().putString("address_" + mode, address).apply();

@@ -14,6 +14,21 @@ Use JDK 21, Android SDK 36 with Build Tools 36.0.0, and set `ANDROID_HOME` to th
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The launcher label is **Makia Auto Video Mobile**. This debug preview installs as `com.makia.studio.motionpreview`, separately from the production ID `com.makia.studio`. Never distribute the debug APK as a production release. This app does not use the desktop editor WebView, does not send telemetry, and does not need broad storage permission.
 
+## Pair by scanning the desktop's code
+
+The desktop's **Share → Pair with phone** card draws a QR code of `makia://pair?o=<https origin>&t=<token>` (the
+**Android app** tab). Turn on the three variables the desktop needs first — `VIDEOSTUDIO_REMOTE_PORT`,
+`VIDEOSTUDIO_REMOTE_TOKEN_FILE` and `VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN` — and the card draws the code instead of telling
+you which one is missing.
+
+On the phone, point the camera at the code and open the link: Android hands it to this app (the `makia` scheme is declared
+in `AndroidManifest.xml`), which fills the render-node form with the origin and the token and opens it, ready for
+**Verify pairing**. The token is not logged, is never written to preferences, and is gone when the process ends — the same
+rule as typing it by hand.
+
+If the camera app will not hand a custom scheme over (some do not), type the same two values into the form; the card
+shows the origin, and the token is in the file named by `VIDEOSTUDIO_REMOTE_TOKEN_FILE`.
+
 ## Choose a render node
 
 You need a **Makia Studio server with authenticated remote editing API v1**, not an AI inference provider key or an arbitrary VPS address. Provider, VPS, and Home are three labeled address slots for that same compatible service. The existing Video-Editor owner/admin port is not a compatible public mobile endpoint. Do not expose it.
@@ -50,6 +65,29 @@ document permission is shown in the editor. Use **Clear draft** to remove the
 local edits and release the source grant; the original clip and saved MP4 files
 are not changed. Imported video still needs a compatible host for rendering.
 
+## Full studio on the phone
+
+The native screen above is the quick cut (one clip, trim, mute, speed, rotation). For everything else the desktop
+editor has, turn on the full studio on the server and press **Open the full studio** in the app:
+
+```bash
+HOST=127.0.0.1 PORT=8000 \
+  VIDEOSTUDIO_REMOTE_PORT=8043 \
+  VIDEOSTUDIO_REMOTE_TOKEN_FILE="$HOME/.config/makiaautovideo/mobile.token" \
+  VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN=https://studio.example.net \
+  VIDEOSTUDIO_REMOTE_FULL_UI=1 \
+  ./run.sh --serve
+```
+
+With `VIDEOSTUDIO_REMOTE_FULL_UI=1`, the paired phone opens the same page the desktop shows, in the app (a WebView),
+signed in with a twelve-hour session cookie: every tab (Studio, Auto Edit, Captions, Timeline, Audio, Effects, AI Models,
+Share ...), every tool, the same project store. The cookie is made from the pairing token once (`POST /pair/session`),
+is `HttpOnly; Secure; SameSite=Strict`, never touches the pairing code, and dies when the studio restarts. The token
+itself is still never written to the phone's storage. The native quick editor stays as it is, for a fast trim on the go.
+
+What still differs from a desktop browser is what the phone itself provides: the page's phone layout is used, file
+picks go through Android's document picker, and the camera and microphone are only given to the page after Android's
+own permission prompts. A phone has less memory than a laptop, so very large projects are happier on the desktop.
 ### Production Android release gate
 
 Run `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleRelease`.

@@ -42,7 +42,11 @@ fn llama() -> Value {
         (
             vec![
                 archive(&format!("llama-{flavour}.tar.gz"), &format!("{base}/llama-{LLAMA_TAG}-bin-ubuntu-{flavour}-x64.tar.gz"), sizes.0),
-                archive(&format!("cudart-{flavour}.tar.gz"), &format!("{base}/cudart-llama-{LLAMA_TAG}-bin-ubuntu-{flavour}-x64.tar.gz"), sizes.1),
+                archive(
+                    &format!("cudart-{flavour}.tar.gz"),
+                    &format!("{base}/cudart-llama-{LLAMA_TAG}-bin-ubuntu-{flavour}-x64.tar.gz"),
+                    sizes.1,
+                ),
             ],
             format!("the CUDA build for your NVIDIA card (with the CUDA {} libraries, so nothing else is needed)", &flavour[5..]),
         )
@@ -70,11 +74,17 @@ fn llama() -> Value {
 fn sd() -> Value {
     let gpu = machine::any_gpu();
     let suffix = if gpu { "-vulkan" } else { "" };
-    let url = format!("{GH}/leejet/stable-diffusion.cpp/releases/download/{SD_TAG}/sd-master-{SD_COMMIT}-bin-Linux-Ubuntu-24.04-x86_64{suffix}.zip");
+    let url = format!(
+        "{GH}/leejet/stable-diffusion.cpp/releases/download/{SD_TAG}/sd-master-{SD_COMMIT}-bin-Linux-Ubuntu-24.04-x86_64{suffix}.zip"
+    );
     let size = if gpu { 0.037 } else { 0.026 };
     let note = format!(
         "Paints the AI pictures (Create tab, Auto Edit pictures, BG Replace backgrounds). {}",
-        if gpu { "Vulkan build: runs on your graphics card." } else { "Processor build: no graphics card was found, so pictures are slow." }
+        if gpu {
+            "Vulkan build: runs on your graphics card."
+        } else {
+            "Processor build: no graphics card was found, so pictures are slow."
+        }
     );
     json!({
         "id": "sd-engine", "name": "Picture engine (stable-diffusion.cpp)", "runtime": "tool", "tasks": ["engine"],
@@ -169,9 +179,32 @@ pub fn entries() -> Vec<Value> {
 
 /// A program on PATH (shutil.which).
 pub fn which(name: &str) -> Option<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).map(|d| d.join(name)).find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0))
+    let names: Vec<std::ffi::OsString> = if cfg!(windows) {
+        let mut n = vec![std::ffi::OsString::from(name)];
+        for ext in ["exe", "cmd", "bat"] {
+            n.push(std::ffi::OsString::from(format!("{name}.{ext}")));
+        }
+        n
+    } else {
+        vec![std::ffi::OsString::from(name)]
+    };
+    std::env::split_paths(&path).find_map(|dir| {
+        names.iter().map(|n| dir.join(n)).find(|p| {
+            let runnable = if cfg!(windows) {
+                true
+            } else {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    std::fs::metadata(p).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+                }
+                #[cfg(not(unix))]
+                true
+            };
+            runnable && std::fs::metadata(p).is_ok_and(|m| m.is_file())
+        })
+    })
 }
 
 /// The `uv` program: the installer's copy in tools/, else one on PATH.

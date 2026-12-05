@@ -14,9 +14,21 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage"],
+    "targets": ["deb", "appimage", "nsis", "dmg"],
     "category": "Video",
     "shortDescription": "Local AI video editor",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"]
+    "longDescription": "Your own video studio: subtitles, cleanup, effects and export, all on your computer. The first start downloads what it needs; nothing else to install.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"],
+    "resources": {
+      "runtime/backend/": "backend/",
+      "runtime/frontend/dist/": "frontend/dist/",
+      "runtime/fonts/": "fonts/",
+      "runtime/presets/": "presets/",
+      "runtime/backdrops/": "backdrops/",
+      "runtime/requirements.txt": "requirements.txt",
+      "runtime/requirements-nvidia.txt": "requirements-nvidia.txt",
+      "runtime/LICENSE": "LICENSE",
+      "runtime/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"
+    }
   }
 }

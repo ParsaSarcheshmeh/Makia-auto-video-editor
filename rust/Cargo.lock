@@ -419,8 +419,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
 dependencies = [
  "iana-time-zone",
+ "js-sys",
  "num-traits",
  "serde",
+ "wasm-bindgen",
  "windows-link",
 ]
 
@@ -4663,8 +4665,10 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "bytes",
+ "chrono",
  "fancy-regex",
  "flate2",
+ "getrandom 0.3.4",
  "hmac",
  "http-body",
  "http-body-util",
@@ -4672,6 +4676,7 @@ dependencies = [
  "opencv",
  "pbkdf2",
  "percent-encoding",
+ "png 0.17.16",
  "reqwest",
  "rustfft",
  "serde",
@@ -4692,8 +4697,12 @@ dependencies = [
 name = "videostudio-desktop"
 version = "0.1.0"
 dependencies = [
+ "reqwest",
+ "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
+ "tempfile",
  "tokio",
  "videostudio",
 ]

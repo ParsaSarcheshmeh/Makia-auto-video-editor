@@ -27,6 +27,18 @@ final class StudioApi {
         if (old != null) old.disconnect();
     }
 
+    /** Exchanges the pairing token for the studio's session cookie, used once to open the full editor on the phone. */
+    String sessionCookie() throws Exception {
+        HttpURLConnection c = open("POST", "/pair/session");
+        try {
+            status(c);
+            String value = c.getHeaderField("Set-Cookie");
+            if (value == null || !value.startsWith("vs_remote="))
+                throw new IOException("This server did not open a studio session.");
+            return value;
+        } finally { close(c); }
+    }
+
     JSONObject health() throws Exception {
         JSONObject body = request("GET", "/api/health", null);
         if (!"videostudio-ai".equals(body.optString("service")) ||

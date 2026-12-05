@@ -2,6 +2,29 @@
 
 Use the editor on a local workstation. The workstation owns the video files, model files, working cache and finished exports.
 
+## Desktop app (Windows, Linux, macOS)
+
+The desktop app is the download-and-run path: a native window (`rust/crates/desktop`) that fetches what the studio needs
+on its first start into your user folder, then serves the editor on `http://localhost:8000` inside the app.
+
+- **Windows**: the `.exe` installer (NSIS). No WSL needed.
+- **Linux**: AppImage or `.deb`.
+- **macOS**: `.dmg`, for Apple Silicon and Intel.
+
+The builds come from the *Desktop apps* workflow (`.github/workflows/desktop.yml`), which runs on every `v*` release
+tag and adds its installers to that same GitHub release (or by hand, keeping them as workflow artifacts). What it downloads on first start (all into the app's data folder, about 2 GB with the packages):
+
+| Step | What | Where |
+|---|---|---|
+| Python | `uv` brings a managed CPython 3.12 | `<data>/tools/python` |
+| Packages | `requirements.txt` (+ the CUDA libraries for Whisper on an NVIDIA card) | `<data>/.venv` |
+| ffmpeg | only when the system has none that can draw subtitles | `<data>/engines/ffmpeg` |
+
+Advanced users can take over at any step: `VIDEOSTUDIO_PYTHON` to use your own Python, `VIDEOSTUDIO_ROOT` to use an
+existing studio folder, `VIDEOSTUDIO_SKIP_SETUP=1` to skip the setup entirely, `PORT` for another port. The data folder is
+`%LOCALAPPDATA%\Makia-auto-video-editor` on Windows, `~/Library/Application Support/Makia-auto-video-editor` on macOS and
+`~/.local/share/videostudio` on Linux.
+
 ## Quick install (Linux x86-64)
 
 Once a stable GitHub release is published, install it from a terminal with:
@@ -88,9 +111,10 @@ For developers with a compiled server, ffmpeg, ffprobe and OpenSSL, run
 the dedicated listener, authentication, edit, poll, and media download against
 an ephemeral local TLS proxy.
 
-## Windows 11 x64
+## Windows 11 x64 (WSL 2 alternative)
 
-The Windows distribution path runs the Linux server inside Ubuntu 24.04 on WSL 2 and opens the Windows browser. A native Windows executable is outside this distribution path. From administrator PowerShell:
+The desktop app above is the native Windows path. This section is for running the Linux server inside Ubuntu 24.04 on
+WSL 2 instead, which some people prefer for the Linux tooling. From administrator PowerShell:
 
 ```powershell
 wsl --install -d Ubuntu-24.04
