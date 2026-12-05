@@ -22,7 +22,7 @@ STAGE="$(mktemp -d "$ROOT/dist/.installer.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 echo "Building the web page ..."
-(cd frontend && npm ci && npm run build >"$STAGE/build.log" 2>&1) || { cat "$STAGE/build.log"; echo "The web page did not build."; exit 1; }
+(cd frontend && npm ci && VITE_MAKIA_BUILD_TAG="$VERSION" VITE_MAKIA_PREVIEW_BASE="" npm run build >"$STAGE/build.log" 2>&1) || { cat "$STAGE/build.log"; echo "The web page did not build."; exit 1; }
 
 echo "Building the studio server ..."
 (cd rust && cargo build --locked --release -p videostudio --target-dir target)
@@ -32,7 +32,7 @@ echo "Packing the studio ..."
 # Take source and starter assets from the Git file list so local videos and custom backdrops cannot enter a release.
 git ls-files -z -- backend frontend/src frontend/public frontend/*.json frontend/index.html frontend/vite.config.ts \
     fonts presets backdrops scripts/setup_ai_engines.sh scripts/export_filled_pause.py scripts/studio_tui.py \
-    run.sh setup.sh requirements.txt requirements-nvidia.txt README.md PRODUCTION.md > "$STAGE/files"
+    run.sh setup.sh requirements.txt requirements-nvidia.txt README.md PRODUCTION.md LICENSE THIRD_PARTY_NOTICES.md > "$STAGE/files"
 tar -czf "$STAGE/payload.tar.gz" \
     --exclude=backend/gloss.json --exclude=presets/user_presets.json \
     --owner=0 --group=0 --numeric-owner --null -T "$STAGE/files" \

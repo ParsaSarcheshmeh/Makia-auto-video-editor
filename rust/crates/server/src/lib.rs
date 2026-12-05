@@ -45,6 +45,7 @@ pub mod presets;
 pub mod preview_proxy;
 pub mod progress;
 pub mod quality;
+mod remote;
 pub mod sharing;
 pub mod subtitle_out;
 pub mod tools;
@@ -77,6 +78,9 @@ pub struct AppState {
     pub settings: sharing::Settings,
     /// The QR codes on the Share tab and the phones that scanned them.
     pub pairing: pairing::Pairing,
+    /// The Android app's route in, when `VIDEOSTUDIO_REMOTE_PORT` is set: the origin the phone calls and the token it
+    /// authenticates with. Only the owner (this computer) may ask for it, and only to draw a QR code.
+    pub app_pair: Option<pairing::AppPair>,
     pub presets: presets::Presets,
     pub memory: learn::Memory,
     pub music_cache: music::SearchCache,
@@ -171,6 +175,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/pair/send", native(post(pairing::send)).layer(DefaultBodyLimit::disable()))
         .route("/api/pair/leave", native(post(pairing::leave)))
         .route("/api/pair/forget", native(post(pairing::forget)))
+        .route("/api/pair/app", native(get(pairing::app_code)))
         .route("/pair/{token}", native(get(pairing::scan)))
         .route("/watch/{token}", native(get(sharing::watch)))
         .route("/api/presets", native(get(presets::list).post(presets::save)))
@@ -283,8 +288,19 @@ async fn bind_when_free(
 /// requests, gives open ones a moment, then stops the helper cleanly. Returns when everything is down.
 pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'static) -> std::io::Result<()> {
     let cfg = cfg.prepare()?;
+    let remote_settings = remote::Settings::from_env(cfg.listen)?;
     let mut shutdown = Box::pin(shutdown);
     let Some(listener) = bind_when_free(cfg.listen, &mut shutdown).await? else { return Ok(()) };
+    let app_pair = remote_settings.as_ref().map(|s| pairing::AppPair { origin: s.origin.clone(), token: s.token.clone() });
+    let remote_listener = if let Some(settings) = remote_settings {
+        let addr = settings.listen;
+        let listener = tokio::net::TcpListener::bind(addr).await?;
+        let router = remote::router(settings, &cfg.root, tools::binary(&cfg.root, "ffmpeg"), tools::binary(&cfg.root, "ffprobe"))?;
+        eprintln!("videostudio: mobile editing proxy target on http://{addr} (HTTPS and Bearer authentication required externally)");
+        Some((listener, router))
+    } else {
+        None
+    };
     // TCP_NODELAY: without it a small reply (a thumbnail, the page) waits ~40 ms for the client's delayed ACK.
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
@@ -306,6 +322,7 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
         progress: hub,
         settings: Default::default(),
         pairing: Default::default(),
+        app_pair,
         presets: Default::default(),
         memory: Default::default(),
         music_cache: Default::default(),
@@ -322,6 +339,14 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     }
 
     let (stopping_tx, mut stopping) = tokio::sync::watch::channel(false);
+    let remote_task = remote_listener.map(|(listener, router)| {
+        let mut stopping = stopping.clone();
+        tokio::spawn(async move {
+            axum::serve(listener, router).with_graceful_shutdown(async move {
+                let _ = stopping.wait_for(|s| *s).await;
+            }).await
+        })
+    });
     let app = router(state).into_make_service_with_connect_info::<SocketAddr>();
     let server = axum::serve(listener, app).with_graceful_shutdown(async move {
         let _ = stopping.wait_for(|s| *s).await;
@@ -331,6 +356,9 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     let _ = stopping_tx.send(true);
     // Open streams (a video being watched, a websocket) do not end by themselves: give them two seconds.
     let _ = tokio::time::timeout(Duration::from_secs(2), server).await;
+    if let Some(remote_task) = remote_task {
+        let _ = tokio::time::timeout(Duration::from_secs(2), remote_task).await;
+    }
     sup.shutdown().await;
     Ok(())
 }

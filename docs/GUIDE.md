@@ -1,9 +1,9 @@
-# MakiaAutoVideo — the detailed guide
+# Makia-auto-video-editor — the detailed guide
 
 This is the long version: every tab, every option, the AI models, the API and how the pieces fit. If you only want to
 install it and start cutting, read the [short README](../README.md) instead.
 
-MakiaAutoVideo is a studio-grade web video editor, AI subtitle maker, quality enhancer and smart NVENC compressor that
+Makia-auto-video-editor is a studio-grade web video editor, AI subtitle maker, quality enhancer and smart NVENC compressor that
 runs on your own computer. It works on Linux x86-64. Manual editing and software exports work without a discrete GPU;
 AI features need the model files, with memory and disk requirements that vary by model.
 
@@ -65,7 +65,7 @@ Use Windows 11 x64 with Ubuntu 24.04 on WSL 2 and the matching Ubuntu release bu
 
 ### Interactive terminal console
 
-Run `./run.sh` from source, or select **MakiaAutoVideo** from the Linux applications menu after installing.
+Run `./run.sh` from source, or select **Makia-auto-video-editor** from the Linux applications menu after installing.
 The `videostudio` command opens the same console. On Windows, run
 `.\scripts\start-windows.ps1` from PowerShell in Windows Terminal. Switch views with Tab, 1–3, or a mouse click.
 Enter starts the server, O opens the editing workspace, C changes the next start's CPU profile, and Activity shows
@@ -322,47 +322,63 @@ The video is no longer one file with a trim: it is **clips on a main track in ti
 
 ## Pairing a phone
 
-![Pair with phone, and the phone app](screenshots/pair-with-phone.png)
+![Pair with phone](screenshots/pair-with-phone.png)
 
-The phone is not a remote control for a desktop app: it is the same studio, opened in the phone's browser and already
-signed in. Pairing is one QR code, and the code is the permission — nothing to type on the phone, no address, no PIN.
+Two phones can join, and neither one types a long secret. **Phone** in the header opens the same card in both cases.
 
-1. On the computer, press **Phone** in the header (or open **Share → Pair with phone**).
-2. Point the phone's camera at the code.
-3. The phone opens the studio's phone page, connected.
+### The Android app (Makia Auto Video Mobile)
 
-What the code carries is `http://<this computer on the network>:<port>/pair/<token>`: 128 random bits, good for ten
-minutes, shown only on the computer's own screen, and replaced by the next one. Opening it sets the same cookie the
-family PIN login sets, so from then on the phone is an ordinary guest of the studio — turning sharing off, changing the
-PIN, or pressing **Sign out every phone** locks it out again.
+The app renders on the studio and previews on the phone. It needs three things on the studio side, all off by default:
 
-The installer starts the studio on `127.0.0.1`, reachable only from the computer it runs on. Pressing **Pair with phone**
-opens the home-network side for that run (one small listener per private address, in front of the same gate), so pairing
-works without restarting anything or editing a flag — and nothing is reachable from another device until someone presses
-it.
+```bash
+export VIDEOSTUDIO_REMOTE_PORT=8790                        # the mobile editing listener (loopback, behind your TLS proxy)
+export VIDEOSTUDIO_REMOTE_TOKEN_FILE=~/.config/videostudio/remote.token   # 64 hex chars, file mode 0600
+export VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN=https://studio.example.net        # the HTTPS name the phone calls
+```
+
+With those set, **Pair with phone → Android app** draws a QR code of
+`makia://pair?o=<https origin>&t=<token>`: the phone's camera opens it, the app fills in the server and the token, and
+taps **Verify pairing**. The token is the same one you would otherwise type, so it travels inside the code and nowhere
+else — and the code is only ever drawn for the owner on this computer. Without the three variables the card says which
+one is missing instead of drawing a code that cannot work; [android/README.md](../android/README.md) covers the proxy,
+the certificate and the app itself.
+
+### Any phone's browser
+
+The **Browser** tab is the zero-setup path: the code opens the studio itself, already signed in — no address, no PIN, no
+app store. It carries `http://<this computer on the network>:<port>/pair/<token>`: 128 random bits, good for ten minutes,
+shown only on the computer's own screen, replaced by the next one. Opening it sets the same cookie the family PIN login
+sets, so from then on the phone is an ordinary guest — turning sharing off, changing the PIN, or pressing **Sign out every
+phone** locks it out again.
 
 ![The phone page](screenshots/phone.png)
 
-On the phone:
+On that page a phone can:
 
 - **Send to the studio** — the camera roll or the camera itself; photos and videos land in the editor's `uploads/`, ready
   to place on the timeline. The laptop says *"Pixel 8 sent sunset.mp4"* and offers to open it.
 - **Finished videos** — watch and download what the studio rendered, without a laptop.
 - **Disconnect this phone** — clears the phone's cookies and drops it from the laptop's list.
 
-The phone page is its own small page (`/phone/`, about 14 kB) built with the studio, and it can be added to the home
-screen like an app (a web manifest and icons are included).
+It is its own small page (`/phone/`, about 14 kB) built with the studio, and it can be added to the home screen like an app
+(a web manifest and icons are included).
 
-**If the QR does not connect a phone:**
+The installer starts the studio on `127.0.0.1`, reachable only from the computer it runs on. Pressing **Pair with phone**
+opens the home-network side for that run (one small listener per private address, in front of the same gate), so the
+browser path works without restarting anything or editing a flag — and nothing is reachable from another device until
+someone presses it.
+
+**If a code does not connect:**
 
 - Both devices must be on the same network. The card shows the other addresses this computer has ("On another network?")
   when it is on more than one (Wi-Fi, a cable, a hotspot) — tap one to copy a link that works on that network.
-- The laptop's firewall may block the port: `sudo ufw allow 8000/tcp`.
-- The code lives ten minutes. **New code** replaces it; an old one answers with a polite "this code is no longer good"
-  page instead of a dead end.
+- The laptop's firewall may block the port: `sudo ufw allow 8000/tcp`. The Android app never uses that port: it calls your
+  HTTPS name, so TLS and the proxy must be right instead.
+- A browser code lives ten minutes. **New code** replaces it; an old one answers with a polite "this code is no longer
+  good" page instead of a dead end.
 
-The paired phones are listed in `settings.json` under `phones` (name, address, first and last time seen), so the list
-survives a restart.
+The paired browser phones are listed in `settings.json` under `phones` (name, address, first and last time seen), so the
+list survives a restart.
 
 ---
 
@@ -673,3 +689,9 @@ cargo test --manifest-path rust/Cargo.toml -p videostudio   # the server, includ
 cd frontend && npm run lint && node --test tests/*.test.ts  # the page
 ./.venv/bin/python -m pytest backend -q                     # the Python half
 ```
+
+## License
+
+The original project code here is licensed under the [GNU General Public License, version 3 only](../LICENSE)
+(SPDX: `GPL-3.0-only`). Third-party fonts, data, dependencies and separately downloaded models keep their own terms; see
+[Third-party notices](../THIRD_PARTY_NOTICES.md).

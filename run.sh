@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # -*- coding: utf-8 -*-
-# run.sh — MakiaAutoVideo launcher
+# run.sh — Makia-auto-video-editor launcher
 #   ./run.sh           open the interactive terminal console
 #   ./run.sh --serve   run the server directly (services and scripts)
 #   ./run.sh --open    the same, and open it in the browser once it answers (or just open it when it is already running)
@@ -14,7 +14,7 @@ cd "$SCRIPT_DIR"
 
 if [[ $# -eq 0 || "${1:-}" == "--tui" ]]; then
     if [[ ! -t 0 || ! -t 1 ]]; then
-        echo "Open MakiaAutoVideo in an interactive terminal. For a service or script, use ./run.sh --serve." >&2
+        echo "Open Makia-auto-video-editor in an interactive terminal. For a service or script, use ./run.sh --serve." >&2
         exit 1
     fi
     terminal_python="${VIDEOSTUDIO_PYTHON:-}"
@@ -52,7 +52,7 @@ NV_LIBS="$("$PYTHON_BIN" -c 'import glob, os, site; print(":".join(d for b in si
 [ -n "$NV_LIBS" ] && export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$NV_LIBS"
 
 PORT="${PORT:-8000}"
-HOST="${HOST:-0.0.0.0}"
+HOST="${HOST:-127.0.0.1}"
 export HOST PORT
 
 URL="http://localhost:$PORT"
@@ -75,7 +75,7 @@ if [ "${1:-}" == "--open" ]; then
 fi
 
 echo "============================================================"
-echo "🎬 MakiaAutoVideo — Subtitle Maker & Enhancement Studio"
+echo "🎬 Makia-auto-video-editor — Subtitle Maker & Enhancement Studio"
 echo "============================================================"
 GPU_NAME=""
 if [ "${VIDEOSTUDIO_CPU_INFERENCE:-}" != 1 ]; then

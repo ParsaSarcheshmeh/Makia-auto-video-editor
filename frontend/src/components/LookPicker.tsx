@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { Check, Palette } from 'lucide-react'
-import { LOOKS, applyLook, currentLook } from '../lib/theme'
-import type { Look } from '../lib/theme'
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { Check, Monitor, Moon, Palette, Sun } from 'lucide-react'
+import { LOOKS, applyAppearance, applyLook, currentAppearance, currentLook } from '../lib/theme'
+import type { Appearance, Look } from '../lib/theme'
 
 /**
  * Chooses the studio's colour look. `icon` is the small header button with a list under it; `row` is the same choice
@@ -10,12 +10,16 @@ import type { Look } from '../lib/theme'
 export const LookPicker: React.FC<{ variant?: 'icon' | 'row' }> = ({ variant = 'icon' }) => {
   const [look, setLook] = useState<Look>(currentLook)
   const [open, setOpen] = useState(false)
+  const [appearance, setAppearance] = useState<Appearance>(currentAppearance)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const popoverId = useId()
   const box = useRef<HTMLDivElement>(null)
 
   const choose = (id: Look) => {
     setLook(id)
     applyLook(id)
     setOpen(false)
+    trigger.current?.focus()
   }
 
   useEffect(() => {
@@ -23,7 +27,12 @@ export const LookPicker: React.FC<{ variant?: 'icon' | 'row' }> = ({ variant = '
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !box.current?.contains(document.activeElement)) return
+      e.stopPropagation()
+      setOpen(false)
+      trigger.current?.focus()
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', key)
     return () => {
@@ -56,24 +65,39 @@ export const LookPicker: React.FC<{ variant?: 'icon' | 'row' }> = ({ variant = '
   }
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative" onBlur={(e) => {
+      if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+    }}>
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
+        ref={trigger}
+        aria-controls={open ? popoverId : undefined}
         aria-expanded={open}
-        title="Colour look"
+        title="Appearance and colour look"
+        aria-label="Appearance and colour look"
         className="h-8 w-8 grid place-items-center rounded-md bg-ink-800 hover:bg-ink-750 text-ink-300"
       >
         <Palette className="w-3.5 h-3.5 text-signal-300" />
       </button>
       {open && (
-        <div role="menu" className="glass modal-pop absolute right-0 top-full mt-2 w-60 rounded-xl p-1.5 z-50">
+        <div id={popoverId} role="group" aria-label="Appearance and colour look" className="desktop-look-popover glass modal-pop absolute right-0 top-full mt-2 w-64 rounded-xl p-2 z-50">
+          <fieldset className="desktop-appearance-options">
+            <legend className="eyebrow px-2 pt-1 pb-1.5">Appearance</legend>
+            <div className="desktop-appearance-segments">
+              {([{ id: 'system', label: 'System', Icon: Monitor }, { id: 'light', label: 'Light', Icon: Sun }, { id: 'dark', label: 'Dark', Icon: Moon }] as const).map(({ id, label, Icon }) => (
+                <label key={id}>
+                  <input className="sr-only" type="radio" name={popoverId} value={id} checked={appearance === id}
+                    onChange={() => { setAppearance(id); applyAppearance(id) }} />
+                  <span><Icon size={14} aria-hidden="true" />{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="eyebrow px-2 pt-1 pb-1.5">Colour look</div>
           {LOOKS.map((l) => (
             <button
               key={l.id}
-              role="menuitemradio"
-              aria-checked={look === l.id}
+              aria-pressed={look === l.id}
               onClick={() => choose(l.id)}
               className={`w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left ${look === l.id ? 'bg-signal-950 text-signal-100' : 'hover:bg-ink-800'}`}
             >

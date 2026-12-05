@@ -28,6 +28,15 @@ interface PairingState {
   code_ttl: number
 }
 
+/** `GET /api/pair/app`: the Android app's route in — an HTTPS origin and the token it authenticates with. */
+export interface AppCode {
+  available: boolean
+  origin?: string
+  token?: string
+  payload?: string
+  reason?: string
+}
+
 /** `POST /api/pair/start`: a fresh code and the address that goes in it. */
 export interface PairCode {
   token: string
@@ -70,6 +79,8 @@ export const PairPhone: React.FC<PairPhoneProps> = ({ owner, onOpenInEditor }) =
   const [, setTick] = useState(0)
   const [copied, setCopied] = useState(false)
   const [joined, setJoined] = useState<string | null>(null)
+  const [app, setApp] = useState<AppCode | null>(null)
+  const [target, setTarget] = useState<'app' | 'browser' | null>(null)
   const startedAt = useRef(0)
   const seenOnline = useRef<Set<string>>(new Set())
 
@@ -102,6 +113,9 @@ export const PairPhone: React.FC<PairPhoneProps> = ({ owner, onOpenInEditor }) =
   useEffect(() => {
     if (!owner) return
     void makeCode()
+    getJSON<AppCode>('/api/pair/app')
+      .then(setApp)
+      .catch(() => setApp({ available: false, reason: 'The studio could not say how the app should pair.' }))
     const poll = window.setInterval(() => void loadState(), 4000)
     return () => window.clearInterval(poll)
   }, [owner, makeCode, loadState])
@@ -171,6 +185,7 @@ export const PairPhone: React.FC<PairPhoneProps> = ({ owner, onOpenInEditor }) =
   // and the others are one tap away for a phone that turns out to be on a different one.
   const others = (code?.urls ?? []).filter((base) => !code?.url.startsWith(`${base}/`))
 
+  const showing = target ?? (app?.available ? 'app' : 'browser')
   const last = state?.last_send ?? null
   const phones = state?.phones ?? []
   const online = phones.filter((p) => p.online)
@@ -195,8 +210,8 @@ export const PairPhone: React.FC<PairPhoneProps> = ({ owner, onOpenInEditor }) =
                 )}
               </h2>
               <p className="text-[12px] text-ink-400 mt-0.5">
-                Point the phone's camera at the code. It opens the studio on the phone and connects on its own — nothing to
-                type.
+                Either phone pairs by scanning: Makia Auto Video Mobile opens filled in, or the studio opens in the phone's
+                browser. Nothing to type.
               </p>
             </div>
           </div>
@@ -293,9 +308,50 @@ export const PairPhone: React.FC<PairPhoneProps> = ({ owner, onOpenInEditor }) =
           </div>
         </div>
 
-        {/* The code */}
-        <div className="lg:w-[280px] shrink-0 border-t lg:border-t-0 lg:border-l border-ink-800 bg-ink-950/40 p-5 flex flex-col items-center justify-center gap-3">
-          {code ? (
+        {/* The code, for whichever phone is in their hand */}
+        <div className="lg:w-[300px] shrink-0 border-t lg:border-t-0 lg:border-l border-ink-800 bg-ink-950/40 p-4 flex flex-col items-center gap-3">
+          <div className="grid grid-cols-2 gap-1 w-full p-1 rounded-lg bg-ink-900 ring-1 ring-ink-800">
+            {([['app', 'Android app'], ['browser', 'Browser']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => setTarget(id)}
+                aria-pressed={showing === id}
+                className={`h-7 rounded-md text-[11px] font-semibold transition ${
+                  showing === id ? 'bg-ink-750 text-ink-50 shadow-[inset_0_-2px_0_var(--color-signal-600)]' : 'text-ink-400 hover:text-ink-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {showing === 'app' ? (
+            app?.available && app.payload ? (
+              <>
+                <Qr text={app.payload} size={188} className="shadow-[0_10px_40px_rgba(0,0,0,0.45)]" />
+                <div className="text-center space-y-1">
+                  <p className="text-[10px] text-ink-300 font-mono truncate max-w-[230px]" title={app.origin}>
+                    {app.origin?.replace(/^https?:\/\//, '')}
+                  </p>
+                  <p className="text-[10px] text-ink-500 leading-snug">
+                    Point the phone's camera at the code: Makia Auto Video Mobile opens with the server and token filled in.
+                  </p>
+                </div>
+                <p className="text-[9px] text-ink-600 text-center flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3 text-emerald-400/70" />
+                  The token travels in the code, nowhere else.
+                </p>
+              </>
+            ) : (
+              <div className="text-center space-y-2 py-3 px-1">
+                <Smartphone className="w-5 h-5 mx-auto text-ink-600" />
+                <p className="text-[10px] text-amber-300/90 leading-snug">{app?.reason ?? 'Reading the mobile settings…'}</p>
+                <p className="text-[10px] text-ink-500 leading-snug">
+                  Until then use <b className="text-ink-300">Browser</b>: the studio opens on the phone with nothing to set up.
+                </p>
+              </div>
+            )
+          ) : code ? (
             <>
               <Qr text={code.url} size={188} className="shadow-[0_10px_40px_rgba(0,0,0,0.45)]" />
               <div className="text-center space-y-1">

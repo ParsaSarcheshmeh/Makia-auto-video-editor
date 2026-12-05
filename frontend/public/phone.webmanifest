@@ -1,6 +1,6 @@
 {
-  "name": "MakiaAutoVideo · Phone",
-  "short_name": "MakiaAutoVideo",
+  "name": "Makia-auto-video-editor · Phone",
+  "short_name": "Makia Studio",
   "description": "Send clips from your phone into the studio, and watch what it has finished.",
   "start_url": "/phone/",
   "scope": "/phone/",

@@ -459,7 +459,7 @@ const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-bold leading-tight text-ink-50">
-          Makia<span className="text-signal-300">Auto</span>Video
+          Makia<span className="text-signal-300">-auto</span>-video-editor
         </p>
         <p className="text-[10px] text-ink-500 leading-tight">the studio, on your phone</p>
       </div>

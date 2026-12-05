@@ -55,7 +55,7 @@ export const SetupWelcome: React.FC<Props> = ({ language, onOpenModels }) => {
       <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto glass modal-pop rounded-2xl">
         <div className="flex items-start gap-3 p-4 border-b border-ink-700">
           <div className="flex-1 min-w-0">
-            <h2 className="text-base font-extrabold text-white">Welcome to MakiaAutoVideo</h2>
+            <h2 className="text-base font-extrabold text-white">Welcome to Makia-auto-video-editor</h2>
             <p className="text-[12px] text-ink-400 leading-relaxed mt-0.5">
               Everything runs on this computer. Before the AI features work, a few engines and models have to be downloaded once.
               They were picked for this computer; press the button and keep using the studio meanwhile.

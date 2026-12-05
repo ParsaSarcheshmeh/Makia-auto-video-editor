@@ -43,6 +43,26 @@ const ONLINE_FOR: f64 = 90.0;
 const MAX_PHONES: usize = 20;
 const MAX_OPENS: u8 = 5;
 
+/// What the Android app needs to pair: the HTTPS origin it calls, and the token it authenticates with. Present only when
+/// the separate mobile editing listener is on (`VIDEOSTUDIO_REMOTE_PORT`), never for a plain desktop install.
+#[derive(Clone)]
+pub struct AppPair {
+    pub origin: Option<String>,
+    pub token: String,
+}
+
+/// The URI the app understands, in one line small enough for a QR code:
+/// `makia://pair?o=https%3A%2F%2Fstudio.example.net&t=<64 hex>`.
+pub fn app_payload(origin: &str, token: &str) -> String {
+    const KEEP: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+        .remove(b'-')
+        .remove(b'.')
+        .remove(b'_')
+        .remove(b'~');
+    let origin = percent_encoding::utf8_percent_encode(origin, KEEP);
+    format!("makia://pair?o={origin}&t={token}")
+}
+
 /// The codes waiting to be scanned. Kept in memory: a code is good for minutes, and a restart simply means "make a new
 /// one", which the Share tab does by itself.
 #[derive(Default)]
@@ -287,6 +307,39 @@ pub async fn get_state(State(st): State<Arc<AppState>>, req: Request) -> Respons
         return ApiError::new(StatusCode::FORBIDDEN, "Only the laptop owner can see the phone list").into_response();
     }
     Json(state_json(&st, req.headers())).into_response()
+}
+
+/// GET /api/pair/app  — owner only: the origin and token for the Android app's QR code, or why there is none yet.
+///
+/// The token is the app's own long-lived secret (it is typed by hand today), so it is only ever answered to this computer,
+/// and only to be drawn on screen. Nothing about it is logged.
+pub async fn app_code(State(st): State<Arc<AppState>>, req: Request) -> Response {
+    if is_guest(&req) {
+        return ApiError::new(StatusCode::FORBIDDEN, "Only the laptop owner can pair the app").into_response();
+    }
+    let Some(pair) = st.app_pair.as_ref() else {
+        return Json(json!({
+            "available": false,
+            "reason": "The mobile editing API is off. Start the studio with VIDEOSTUDIO_REMOTE_PORT and \
+                       VIDEOSTUDIO_REMOTE_TOKEN_FILE set (see android/README.md).",
+        }))
+        .into_response();
+    };
+    let Some(origin) = pair.origin.as_ref() else {
+        return Json(json!({
+            "available": false,
+            "reason": "Set VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN to the HTTPS name the phone calls, for example \
+                       https://studio.example.net.",
+        }))
+        .into_response();
+    };
+    Json(json!({
+        "available": true,
+        "origin": origin,
+        "token": pair.token,
+        "payload": app_payload(origin, &pair.token),
+    }))
+    .into_response()
 }
 
 /// GET /pair/{token}  — what the code opens. Sets the cookies, then the phone lands on its own page.

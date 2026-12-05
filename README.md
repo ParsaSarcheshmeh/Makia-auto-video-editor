@@ -1,14 +1,14 @@
-# MakiaAutoVideo
+# Makia-auto-video-editor
 
 **Your own video studio, on your own computer.** Cut a clip, caption it, clean up the sound, grade the picture and export
 it for TikTok, YouTube or a WhatsApp group — without an account, a subscription, or a single frame leaving your machine.
 
 [![Studio checks](https://github.com/ParsaSarcheshmeh/Makia-auto-video-editor/actions/workflows/checks.yml/badge.svg)](https://github.com/ParsaSarcheshmeh/Makia-auto-video-editor/actions/workflows/checks.yml)
 ![Linux x86-64](https://img.shields.io/badge/platform-Linux%20x86--64-2b2b2b)
-![No account](https://img.shields.io/badge/account-not%20needed-2b2b2b)
-![Local AI](https://img.shields.io/badge/AI-runs%20on%20your%20PC-c91864)
+![Android](https://img.shields.io/badge/companion-Makia%20Auto%20Video%20Mobile-c91864)
+![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-2b2b2b)
 
-![The MakiaAutoVideo editor](docs/screenshots/editor.png)
+![The editor](docs/screenshots/editor.png)
 
 ## What you get
 
@@ -50,20 +50,28 @@ macOS and ARM are not supported yet. There is a guide for everything in [docs/GU
 
 ## Pair your phone
 
-Press **Phone** in the header. A QR code appears. Point your phone's camera at it — that is the whole setup.
+Press **Phone** in the header. One card, one QR code, one scan.
 
 ![Pair with phone](docs/screenshots/pair-with-phone.png)
 
-The phone opens the studio already connected: no address to type, no PIN, no app store. Send photos and videos straight
-from the camera roll (or the camera) into the editor's uploads, and watch what the studio rendered while you are away
-from the desk.
+The card offers two phones:
+
+- **Android app** — [Makia Auto Video Mobile](android/README.md) renders the heavy work on the studio and previews on the
+  phone. Scanning the code opens the app with the server and its 64-character token already filled in, instead of typing
+  both. This needs the separate mobile editing listener and the HTTPS name your phone calls (`VIDEOSTUDIO_REMOTE_PORT`,
+  `VIDEOSTUDIO_REMOTE_TOKEN_FILE`, `VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN`); the card says exactly what is missing when it is
+  off. The token travels inside the code and nowhere else.
+- **Browser** — nothing to install. The code opens the studio on the phone, already signed in, and the same card lists the
+  phones that scanned, shows which one is on right now, and signs them all out in one press.
 
 <p align="center">
   <img src="docs/screenshots/phone.png" width="300" alt="The studio on a phone: send clips, watch finished videos">
 </p>
 
-The code is the permission: 128 random bits, good for ten minutes, shown only on your screen. Paired phones are listed in
-that same card, and one press signs all of them out again. [How pairing works →](docs/GUIDE.md#pairing-a-phone)
+From the browser page a phone can send photos and videos straight into the editor's uploads and watch what the studio
+rendered. Pairing codes are 128 random bits, good for ten minutes, shown only on your screen — and pressing **Pair with
+phone** opens the home-network side for that run, so nothing is reachable from another device until you ask.
+[How pairing works →](docs/GUIDE.md#pairing-a-phone)
 
 ## A look inside
 
@@ -79,7 +87,7 @@ that same card, and one press signs all of them out again. [How pairing works �
 
 - **[The detailed guide](docs/GUIDE.md)** — every tab, every option, the AI models, the API, the architecture.
 - **[PRODUCTION.md](PRODUCTION.md)** — Windows and WSL 2, hardware choices, offline installs.
-- **[install.sh](install.sh)** — what the one-line installer does, and its flags.
+- **[android/README.md](android/README.md)** — building Makia Auto Video Mobile, and the remote editing API it calls.
 - **Keyboard**: `Space` play/pause, `S` split, `M` merge, `H` highlight, arrows step one frame.
 
 ## What it needs
@@ -90,3 +98,10 @@ graphics card makes exports and AI much faster; without one, editing and softwar
 
 Your files stay yours: uploads, exports, drafts and AI models live in folders inside the project (`uploads/`, `output/`,
 `drafts/`, `models/`), and nothing is uploaded anywhere unless you choose to send it to a provider you configured.
+
+## License
+
+The original project code in this repository is licensed under the
+[GNU General Public License, version 3 only](LICENSE) (SPDX: `GPL-3.0-only`). Third-party fonts, data, dependencies, and
+separately downloaded models retain their own terms — see [Third-party notices](THIRD_PARTY_NOTICES.md). This notice does
+not change the terms of previously distributed versions.

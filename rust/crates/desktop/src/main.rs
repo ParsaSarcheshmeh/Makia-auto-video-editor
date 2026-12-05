@@ -1,4 +1,4 @@
-//! MakiaAutoVideo as a desktop app (Tauri 2): the studio's page in a native window.
+//! Makia-auto-video-editor as a desktop app (Tauri 2): the studio's page in a native window.
 //!
 //! Two ways it runs, decided at start:
 //! * **Attach**: a studio already answers on the port (the systemd service, or another copy). The window just shows it,
@@ -125,7 +125,7 @@ fn main() {
                 handle.exit(0);
             });
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page))
-                .title("MakiaAutoVideo")
+                .title("Makia-auto-video-editor")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(960.0, 600.0)
                 .maximized(true)

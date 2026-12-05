@@ -104,7 +104,7 @@ const Row: React.FC<{ id: Lane; label: string; icon: React.ReactNode; height: nu
 )
 
 const ToolButton: React.FC<{ active: boolean; onClick: () => void; title: string; children: React.ReactNode }> = ({ active, onClick, title, children }) => (
-  <button onClick={onClick} title={title} aria-pressed={active} className={`p-1.5 rounded ${active ? 'bg-signal-500/30 text-signal-100 ring-1 ring-signal-400/60' : 'text-ink-400 hover:text-white hover:bg-ink-800'}`}>
+  <button onClick={onClick} title={title} aria-pressed={active} className={`timeline-tool p-1.5 rounded ${active ? 'bg-signal-500/30 text-signal-100 ring-1 ring-signal-400/60' : 'text-ink-400 hover:text-white hover:bg-ink-800'}`}>
     {children}
   </button>
 )
@@ -486,6 +486,7 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
   const marks: number[] = []
   for (let s = 0; s <= total + 1e-6; s += step) marks.push(Math.round(s * 1000) / 1000)
   const playheadX = GUTTER + currentTime * pps
+  const zoomPercent = (Math.log(pps / 2) / Math.log(300)) * 100
   const here = (secs: number) => ({ start: clamp(currentTime, 0, Math.max(0, total - 0.5)), end: clamp(currentTime + secs, 0.5, total) })
   const rangeOrHere = (secs: number) => (cleanRange ? cleanRange : here(secs))
 
@@ -568,7 +569,7 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
   const upperRows = Math.min(MAX_TRACK, usedTop + 1)
 
   return (
-    <div className="bg-ink-950 border-t border-ink-750 flex flex-col select-none shrink-0 z-10 relative" style={{ height }}>
+    <div className="studio-timeline bg-ink-950 border-t border-ink-750 flex flex-col select-none shrink-0 z-10 relative" style={{ height }}>
       <div onPointerDown={resize} className="absolute -top-1 inset-x-0 h-2 cursor-ns-resize z-40 group" title="Drag to make the timeline taller or shorter">
         <div className="mx-auto mt-0.5 w-12 h-1 rounded-full bg-ink-700 group-hover:bg-signal-400 transition" />
       </div>
@@ -618,7 +619,11 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
         </button>
         <button onClick={fit} className="p-1.5 rounded hover:bg-ink-800 text-ink-400 hover:text-white" title="Fit the whole timeline in view (\)"><Maximize2 className="w-3.5 h-3.5" /></button>
         <button onClick={() => setPps((p) => clamp(p / 1.4, 2, 600))} className="p-1.5 rounded hover:bg-ink-800 text-ink-400 hover:text-white" title="Zoom out (-, Ctrl + wheel)"><ZoomOut className="w-3.5 h-3.5" /></button>
-        <input type="range" min={0} max={100} value={(Math.log(pps / 2) / Math.log(300)) * 100} onChange={(e) => setPps(2 * Math.pow(300, Number(e.target.value) / 100))} className="w-20 h-1 bg-ink-800 rounded appearance-none cursor-pointer accent-signal-500" aria-label="Timeline zoom" />
+        <input type="range" min={0} max={100} value={zoomPercent}
+          onChange={(e) => setPps(2 * Math.pow(300, Number(e.target.value) / 100))}
+          style={{ '--track-progress': `${zoomPercent}%` } as React.CSSProperties}
+          className="studio-glass-range timeline-zoom w-20 h-1 bg-ink-800 rounded appearance-none cursor-pointer accent-signal-500"
+          aria-label="Timeline zoom" aria-valuetext={`${Math.round(pps)} pixels per second`} dir="ltr" />
         <button onClick={() => setPps((p) => clamp(p * 1.4, 2, 600))} className="p-1.5 rounded hover:bg-ink-800 text-ink-400 hover:text-white" title="Zoom in (+, Ctrl + wheel)"><ZoomIn className="w-3.5 h-3.5" /></button>
       </div>
 
