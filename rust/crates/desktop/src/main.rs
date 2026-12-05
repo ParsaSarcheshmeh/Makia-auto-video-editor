@@ -191,10 +191,13 @@ fn main() {
             // Setup downloads and unpacks files, so it runs off the drawing thread while the window shows its progress.
             let setup_window = window.clone();
             let setup_handle = app.handle().clone();
+            // Tauri knows where the bundle put the studio's files (Resources on macOS, /usr/lib on Linux, beside the
+            // executable on Windows); the guess in resources_dir() is only a fallback.
+            let resources = app.path().resource_dir().unwrap_or_else(|_| resources_dir());
             tauri::async_runtime::spawn_blocking(move || {
                 show_status(&setup_window, "Getting the studio ready…");
                 let show_window = setup_window.clone();
-                let runtime = match bootstrap::ensure(&resources_dir(), move |text| show_status(&show_window, text)) {
+                let runtime = match bootstrap::ensure(&resources, move |text| show_status(&show_window, text)) {
                     Ok(runtime) => runtime,
                     Err(error) => {
                         show_status(&setup_window, &format!("Setup failed: {error}"));

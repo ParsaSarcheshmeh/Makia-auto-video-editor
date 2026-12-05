@@ -168,11 +168,23 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
         if src.is_dir() {
             std::fs::create_dir_all(&dst).map_err(|e| format!("{}: {e}", dst.display()))?;
             copy_tree(&src, &dst)?;
-        } else if !dst.exists() || std::fs::metadata(&dst).map(|m| m.len()).unwrap_or(0) != entry.metadata().map(|m| m.len()).unwrap_or(1) {
+        } else if needs_copy(&src, &dst) {
             std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         }
     }
     Ok(())
+}
+
+/// True when the copy is missing, a different size, or older than the file the app carries (an update replaced it).
+fn needs_copy(src: &Path, dst: &Path) -> bool {
+    let (Ok(a), Ok(b)) = (std::fs::metadata(src), std::fs::metadata(dst)) else { return true };
+    if a.len() != b.len() {
+        return true;
+    }
+    match (a.modified(), b.modified()) {
+        (Ok(newer), Ok(older)) => newer > older,
+        _ => false,
+    }
 }
 
 /// Downloads `source` to `dest` and checks its SHA-256. Returns how many bytes were fetched.
@@ -185,23 +197,28 @@ fn fetch(source: &Source, dest: &Path) -> Result<u64, String> {
     };
     say(&format!("downloading {}", source.url));
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
-    let bytes = runtime.block_on(async {
+    let mut file = std::fs::File::create(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    // Streamed a piece at a time: a 200 MB ffmpeg archive is hashed and written as it arrives, never held in memory.
+    let (got, size) = runtime.block_on(async {
         let client = reqwest::Client::builder().connect_timeout(std::time::Duration::from_secs(30)).build().map_err(|e| e.to_string())?;
-        let response = client.get(source.url).send().await.map_err(|e| e.to_string())?;
+        let mut response = client.get(source.url).send().await.map_err(|e| e.to_string())?;
         if !response.status().is_success() {
             return Err(format!("{} answered {}", source.url, response.status()));
         }
-        response.bytes().await.map_err(|e| e.to_string())
+        let mut hasher = Sha256::new();
+        let mut size = 0u64;
+        while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+            hasher.update(&chunk);
+            file.write_all(&chunk).map_err(|e| format!("{}: {e}", dest.display()))?;
+            size += chunk.len() as u64;
+        }
+        Ok::<_, String>((hasher.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>(), size))
     })?;
-    let mut hasher = Sha256::new();
-    hasher.update(&bytes);
-    let got = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
     if got != expected.to_ascii_lowercase() {
+        let _ = std::fs::remove_file(dest);
         return Err(format!("{} is damaged (checksum {got}, expected {expected}); try again", source.url));
     }
-    let mut file = std::fs::File::create(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
-    file.write_all(&bytes).map_err(|e| format!("{}: {e}", dest.display()))?;
-    Ok(bytes.len() as u64)
+    Ok(size)
 }
 
 /// The SHA-256 GitHub itself reports for a release asset, so an unpinned "latest" build is still checked.
