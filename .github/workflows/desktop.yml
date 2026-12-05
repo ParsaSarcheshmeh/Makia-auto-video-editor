@@ -79,8 +79,11 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
+          # Tauri downloads linuxdeploy-*.AppImage into the appimage bundle folder while it builds ours, so the AppImage
+          # pattern has to skip those or the release ends up publishing the bundler's own tools.
           find rust/target -type f \
-            \( -name '*.deb' -o -name '*.AppImage' -o -name '*-setup.exe' -o -name '*.msi' -o -name '*.dmg' \) \
+            \( -name '*.deb' -o -name '*-setup.exe' -o -name '*.msi' -o -name '*.dmg' \
+               -o \( -name '*.AppImage' ! -name 'linuxdeploy*' \) \) \
             -exec cp {} dist/ \;
           ls -la dist
 
