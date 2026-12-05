@@ -11,8 +11,8 @@ on its first start into your user folder, then serves the editor on `http://loca
 - **Linux**: AppImage or `.deb`.
 - **macOS**: `.dmg`, for Apple Silicon and Intel.
 
-The builds come from the *Desktop apps* workflow (`.github/workflows/desktop.yml`) and are attached to a draft release
-on a `desktop-v*` tag. What it downloads on first start (all into the app's data folder, about 2 GB with the packages):
+The builds come from the *Desktop apps* workflow (`.github/workflows/desktop.yml`), which runs on every `v*` release
+tag and adds its installers to that same GitHub release (or by hand, keeping them as workflow artifacts). What it downloads on first start (all into the app's data folder, about 2 GB with the packages):
 
 | Step | What | Where |
 |---|---|---|

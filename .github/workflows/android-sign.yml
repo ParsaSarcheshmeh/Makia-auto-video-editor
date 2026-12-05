@@ -1,5 +1,15 @@
 name: Sign Makia Android APK
 
+# Builds and signs Makia Auto Video Mobile with the production keystore.
+#
+# Two ways in:
+# * by hand (workflow_dispatch) on main, giving the exact version and versionCode;
+# * automatically on a v* release tag, where the signed APK is added to the same GitHub release as the Linux and
+#   desktop builds (the versions come from android/app/build.gradle).
+#
+# Signing uses the android-production environment, which holds the keystore secrets. If that environment has required
+# reviewers, a release waits for the approval before the APK is signed and published.
+
 on:
   workflow_dispatch:
     inputs:
@@ -11,9 +21,11 @@ on:
         description: Exact Android versionCode (for example 6)
         required: true
         type: string
+  push:
+    tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: makia-android-production
@@ -21,7 +33,10 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'ParsaSarcheshmeh/Makia-auto-video-editor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: >-
+      github.repository == 'ParsaSarcheshmeh/Makia-auto-video-editor' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -29,6 +44,7 @@ jobs:
       actions: read
     steps:
       - name: Require green desktop CI on this exact main commit
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -58,11 +74,16 @@ jobs:
           retention-days: 2
 
   sign:
-    if: github.repository == 'ParsaSarcheshmeh/Makia-auto-video-editor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: >-
+      github.repository == 'ParsaSarcheshmeh/Makia-auto-video-editor' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: android-production
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -81,14 +102,24 @@ jobs:
         env:
           MAKIA_ANDROID_KEYSTORE_B64: ${{ secrets.MAKIA_ANDROID_KEYSTORE_B64 }}
           MAKIA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MAKIA_ANDROID_KEYSTORE_PASSWORD }}
-          EXPECTED_VERSION: ${{ inputs.version }}
-          EXPECTED_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_CODE: ${{ inputs.version_code }}
         shell: bash
         run: |
           set -euo pipefail
+          # A tag has no inputs: take the versions the APK was built with.
+          expected_version="${INPUT_VERSION:-}"
+          expected_code="${INPUT_CODE:-}"
+          if [ -z "$expected_version" ]; then
+            expected_version="$(grep -m1 "versionName" android/app/build.gradle | sed "s/.*versionName '\(.*\)'.*/\1/")"
+          fi
+          if [ -z "$expected_code" ]; then
+            expected_code="$(grep -m1 "versionCode" android/app/build.gradle | sed 's/[^0-9]*//g')"
+          fi
+          [ -n "$expected_version" ] && [ -n "$expected_code" ] || { echo "No Android version to check against."; exit 1; }
           mkdir signed
           name=Makia-Auto-Video-Mobile.apk
-          bash android/tests/sign-production-apk.sh unsigned/app-release-unsigned.apk "signed/$name" "$EXPECTED_VERSION" "$EXPECTED_CODE"
+          bash android/tests/sign-production-apk.sh unsigned/app-release-unsigned.apk "signed/$name" "$expected_version" "$expected_code"
           (cd signed && sha256sum "$name" > "$name.sha256")
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -96,3 +127,15 @@ jobs:
           path: signed/
           if-no-files-found: error
           retention-days: 2
+      - name: Add the APK to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
+            sleep 20
+          done
+          gh release upload "$GITHUB_REF_NAME" signed/* --clobber

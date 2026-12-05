@@ -1,13 +1,15 @@
 name: Desktop apps
 
 # Builds the download-and-run desktop app for Windows, Linux and macOS: a small native window that fetches what the
-# studio needs on first start (see rust/crates/desktop/src/bootstrap.rs). Runs on demand and on desktop-v* tags; a tag
-# also publishes the installers to a draft GitHub release.
+# studio needs on first start (see rust/crates/desktop/src/bootstrap.rs).
+#
+# On a v* release tag the installers are added to the same GitHub release the Linux installer publishes, so one release
+# carries the whole editor. Run it by hand (workflow_dispatch) to only build and keep the bundles as artifacts.
 
 on:
   workflow_dispatch:
   push:
-    tags: ['desktop-v*']
+    tags: ['v*']
 
 permissions:
   contents: write
@@ -56,21 +58,42 @@ jobs:
           workspaces: rust -> target
 
       - name: Stage the studio files
+        shell: bash
         run: bash scripts/prepare_desktop_runtime.sh
 
       - name: Install the Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
 
       - name: Build the desktop app
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: rust/crates/desktop
+        shell: bash
+        run: cargo tauri build ${{ matrix.args }}
+
+      - name: Collect the installers
+        shell: bash
+        run: |
+          mkdir -p dist
+          find rust/target -type f \
+            \( -name '*.deb' -o -name '*.AppImage' -o -name '*-setup.exe' -o -name '*.msi' -o -name '*.dmg' \) \
+            -exec cp {} dist/ \;
+          ls -la dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          projectPath: rust/crates/desktop
-          tauriScript: cargo tauri
-          args: ${{ matrix.args }}
-          tagName: desktop-v__VERSION__
-          releaseName: 'Desktop app v__VERSION__'
-          releaseBody: 'The editor as a download-and-run app for Windows, Linux and macOS. On first start it downloads what the studio needs.'
-          releaseDraft: true
-          prerelease: false
+          name: desktop-${{ matrix.platform }}-${{ strategy.job-index }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Add the installers to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The Linux release job creates the release; it can take a few minutes to appear.
+          for _ in $(seq 1 60); do
+            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
+            sleep 20
+          done
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
