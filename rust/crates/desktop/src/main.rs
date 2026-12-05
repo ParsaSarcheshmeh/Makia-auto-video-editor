@@ -8,7 +8,8 @@
 //! 3. **Embedded**: nothing answers. The studio server (the `videostudio` crate, which also starts its Python helper)
 //!    runs inside this app, and closing the window stops it cleanly, the Python helper and its engines included.
 //!
-//! The page is the same one a browser gets, loaded from `http://localhost:<port>`. What a browser does by itself and a
+//! The page is the same one a browser gets, loaded from `http://127.0.0.1:<port>` (the port is 8000 unless `PORT` says
+//! otherwise; `localhost` is the same address and is accepted too). What a browser does by itself and a
 //! webview does not is set up here: downloads (exports) are saved to ~/Downloads, HTML drag and drop reaches the page
 //! (the timeline needs it), and any link leaving the studio, or asking for a new window, opens in the normal browser.
 
@@ -128,7 +129,9 @@ fn main() {
     let port = port();
     let local = SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port);
     let attached = tauri::async_runtime::block_on(videostudio::healthy(local));
-    let page: Url = format!("http://localhost:{port}/").parse().expect("a valid address");
+    // 127.0.0.1 rather than the name: the studio listens on IPv4 loopback, and on a system where `localhost` resolves
+    // to ::1 first the window would open on nothing. For the person it is the usual localhost:8000.
+    let page: Url = format!("http://127.0.0.1:{port}/").parse().expect("a valid address");
 
     let app = tauri::Builder::default()
         .manage(Mutex::new(None::<Embedded>))
