@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import QRCode from 'qrcode'
 import {
   Wifi,
   WifiOff,
@@ -20,6 +19,8 @@ import {
 import { getJSON, postJSON } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { LinkFormatter } from './LinkFormatter'
+import { PairPhone } from './PairPhone'
+import { Qr } from './Qr'
 import { copyPlain } from '../../lib/links'
 import type { LinkRow } from '../../lib/links'
 
@@ -77,16 +78,6 @@ const FilePreview: React.FC<{ file: OutputFile }> = ({ file }) => {
       </span>
     </button>
   )
-}
-
-const Qr: React.FC<{ text: string }> = ({ text }) => {
-  const [src, setSrc] = useState<string>('')
-  useEffect(() => {
-    QRCode.toDataURL(text, { margin: 1, width: 220, color: { dark: '#0c0d12', light: '#ffffff' } })
-      .then(setSrc)
-      .catch(() => setSrc(''))
-  }, [text])
-  return src ? <img src={src} alt={`QR code for ${text}`} className="w-36 h-36 rounded-lg bg-white p-1" /> : null
 }
 
 /**
@@ -173,6 +164,11 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
   return (
     <div className="panel-in flex-1 overflow-y-auto p-4 md:p-6">
       <div className="max-w-5xl mx-auto grid gap-4 lg:grid-cols-[1fr_1fr] [&>*]:min-w-0">
+        {/* One code, one scan: a phone in the studio */}
+        <div className="lg:col-span-2 [&>*]:min-w-0">
+          <PairPhone owner={owner} onOpenInEditor={onOpenInEditor} />
+        </div>
+
         {/* Home network */}
         <div className="rounded-2xl border border-ink-800 bg-ink-925 p-4 space-y-3">
           <div className="flex items-center gap-2">
@@ -203,7 +199,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
 
           {status?.lan_enabled && (
             <div className="flex flex-col sm:flex-row gap-3 items-center">
-              <Qr text={status.urls[0] || status.mdns_url} />
+              <Qr text={status.urls[0] || status.mdns_url} size={144} />
               <div className="flex-1 min-w-0 space-y-1.5 w-full">
                 <p className="text-[11px] text-ink-400">Scan the code with a phone camera, or type:</p>
                 {[...status.urls, status.mdns_url].map((u) => (

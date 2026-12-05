@@ -35,7 +35,8 @@ use crate::{AppState, is_owner};
 
 pub const COOKIE: &str = "vs_family";
 /// Paths a guest may open without the PIN cookie (as in sharing.py).
-const PUBLIC_PREFIXES: &[&str] = &["/watch/", "/api/share/file/", "/api/share/login", "/api/health", "/health", "/login"];
+const PUBLIC_PREFIXES: &[&str] =
+    &["/watch/", "/api/share/file/", "/api/share/login", "/api/health", "/health", "/login", "/pair/"];
 const PIN_ROUNDS: u32 = 200_000;
 
 /// Set on every request by `gate`: true for a device on the home network.
@@ -51,7 +52,7 @@ pub struct Settings {
     login_tries: Mutex<HashMap<String, Vec<Instant>>>,
 }
 
-fn path_of(st: &AppState) -> PathBuf {
+pub(crate) fn path_of(st: &AppState) -> PathBuf {
     st.cfg.root.join("settings.json")
 }
 
@@ -224,22 +225,37 @@ pub fn lan_addresses() -> Vec<String> {
     }
     if found.is_empty() {
         // No `ip` tool: the address the system would use to reach the home router.
-        if let Ok(s) = std::net::UdpSocket::bind("0.0.0.0:0")
-            && s.connect("192.168.0.1:9").is_ok()
-            && let Ok(a) = s.local_addr()
-        {
-            found.push(a.ip().to_string());
+        if let Some(ip) = default_route_ip() {
+            found.push(ip);
         }
+    }
+    // The network this computer is really on comes first. A laptop carries several private addresses at once (Wi-Fi, a
+    // phone hotspot, a Docker bridge, a VPN's tun): the phone scanning a code is on the Wi-Fi, and only the address of
+    // the default route is guaranteed to be that one — a hotspot's 10.42.42.1 or docker0's 172.17.0.1 leads nowhere.
+    if let Some(preferred) = default_route_ip()
+        && let Some(at) = found.iter().position(|ip| *ip == preferred)
+    {
+        let ip = found.remove(at);
+        found.insert(0, ip);
     }
     found
 }
 
-fn hostname() -> String {
+/// The address packets to the internet leave from: a UDP `connect` sends nothing, it only asks the kernel which route
+/// (and so which card and which address) it would use.
+pub fn default_route_ip() -> Option<String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("1.1.1.1:9").ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    (ip.is_ipv4() && !ip.is_loopback()).then(|| ip.to_string())
+}
+
+pub(crate) fn hostname() -> String {
     std::fs::read_to_string("/proc/sys/kernel/hostname").map(|s| s.trim().to_owned()).unwrap_or_else(|_| "localhost".into())
 }
 
 /// The port the person used (from the Host header, as `request.url.port`), else the one this server listens on.
-fn request_port(st: &AppState, headers: &HeaderMap) -> u16 {
+pub(crate) fn request_port(st: &AppState, headers: &HeaderMap) -> u16 {
     headers
         .get(header::HOST)
         .and_then(|h| h.to_str().ok())

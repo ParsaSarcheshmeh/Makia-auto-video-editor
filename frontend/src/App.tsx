@@ -3050,6 +3050,7 @@ export function App() {
         canUndo={history.canUndo}
         canRedo={history.canRedo}
         onDraftsClick={() => setDraftsOpen(true)}
+        onPairPhone={() => setActiveTab('share')}
         draft={draft ? { name: draft.name, state: draftState } : null}
       />
 

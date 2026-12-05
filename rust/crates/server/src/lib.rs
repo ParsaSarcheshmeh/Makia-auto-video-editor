@@ -40,6 +40,7 @@ pub mod media;
 pub mod model;
 pub mod music;
 pub mod npy;
+pub mod pairing;
 pub mod presets;
 pub mod preview_proxy;
 pub mod progress;
@@ -74,6 +75,8 @@ pub struct AppState {
     pub making: media::Making,
     pub progress: Arc<progress::Hub>,
     pub settings: sharing::Settings,
+    /// The QR codes on the Share tab and the phones that scanned them.
+    pub pairing: pairing::Pairing,
     pub presets: presets::Presets,
     pub memory: learn::Memory,
     pub music_cache: music::SearchCache,
@@ -162,6 +165,13 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/share/list", native(get(sharing::get_list)))
         .route("/api/share/{token}", native(delete(sharing::delete)))
         .route("/api/share/file/{token}", native(get(sharing::file).head(sharing::file)))
+        .route("/api/pair/start", native(post(pairing::start)))
+        .route("/api/pair/state", native(get(pairing::get_state)))
+        .route("/api/pair/hello", native(get(pairing::hello)))
+        .route("/api/pair/send", native(post(pairing::send)).layer(DefaultBodyLimit::disable()))
+        .route("/api/pair/leave", native(post(pairing::leave)))
+        .route("/api/pair/forget", native(post(pairing::forget)))
+        .route("/pair/{token}", native(get(pairing::scan)))
         .route("/watch/{token}", native(get(sharing::watch)))
         .route("/api/presets", native(get(presets::list).post(presets::save)))
         .route("/api/presets/{preset_id}", native(get(presets::get).delete(presets::delete)))
@@ -295,6 +305,7 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
         making: Default::default(),
         progress: hub,
         settings: Default::default(),
+        pairing: Default::default(),
         presets: Default::default(),
         memory: Default::default(),
         music_cache: Default::default(),

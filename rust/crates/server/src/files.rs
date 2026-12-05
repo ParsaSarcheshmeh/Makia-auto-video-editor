@@ -75,44 +75,52 @@ fn saved(path: &Path) -> Value {
     })
 }
 
-pub async fn upload(State(st): State<Arc<AppState>>, mut form: Multipart) -> Response {
-    let missing = || ApiError::invalid(vec![problem("missing", json!(["body", "file"]), "Field required", Value::Null)]);
-    let run = async {
-        let mut field = loop {
-            match form.next_field().await {
-                Ok(Some(f)) if f.name() == Some("file") => break f,
-                Ok(Some(_)) => continue,
-                Ok(None) => return Err(missing()),
-                Err(e) => return Err(err(StatusCode::BAD_REQUEST, format!("The upload was cut off: {e}"))),
-            }
-        };
-        let filename = field.file_name().unwrap_or("video.mp4").to_owned();
-        let filename = if filename.is_empty() { "video.mp4".to_owned() } else { filename };
-        let content_type = field.content_type().unwrap_or("").to_owned();
-        let (prefix, ext) = kind_of(&filename, &content_type)
-            .ok_or_else(|| err(StatusCode::BAD_REQUEST, "Upload a supported video, image or audio format"))?;
-        let dest = st.cfg.uploads.join(format!("{prefix}_{}{ext}", util::random_id(8)));
-        let mut file = tokio::fs::File::create(&dest).await.map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-        let mut total: u64 = 0;
-        let result: Result<(), ApiError> = async {
-            while let Some(chunk) = field.chunk().await.map_err(|e| err(StatusCode::BAD_REQUEST, format!("The upload was cut off: {e}")))? {
-                total += chunk.len() as u64;
-                if total > MAX_UPLOAD {
-                    return Err(err(StatusCode::PAYLOAD_TOO_LARGE, "File size exceeds maximum allowed limit (10 GB)"));
-                }
-                file.write_all(&chunk).await.map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-            }
-            file.flush().await.map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
-        }
-        .await;
-        drop(file);
-        if let Err(e) = result {
-            let _ = tokio::fs::remove_file(&dest).await;
-            return Err(e);
-        }
-        Ok(Json(saved(&dest)).into_response())
-    };
+pub async fn upload(State(st): State<Arc<AppState>>, form: Multipart) -> Response {
+    let run = async { Ok::<_, ApiError>(Json(take(&st, form).await?).into_response()) };
     run.await.unwrap_or_else(IntoResponse::into_response)
+}
+
+/// Writes the first `file` field of `form` into `uploads/` under a fresh name and answers as `saved` does. Shared with
+/// the phone's "send to studio" (`pairing::send`), which adds the phone to the answer.
+pub async fn take(st: &AppState, mut form: Multipart) -> Result<Value, ApiError> {
+    let missing = || ApiError::invalid(vec![problem("missing", json!(["body", "file"]), "Field required", Value::Null)]);
+    let mut field = loop {
+        match form.next_field().await {
+            Ok(Some(f)) if f.name() == Some("file") => break f,
+            Ok(Some(_)) => continue,
+            Ok(None) => return Err(missing()),
+            Err(e) => return Err(err(StatusCode::BAD_REQUEST, format!("The upload was cut off: {e}"))),
+        }
+    };
+    let filename = field.file_name().unwrap_or("video.mp4").to_owned();
+    let filename = if filename.is_empty() { "video.mp4".to_owned() } else { filename };
+    let content_type = field.content_type().unwrap_or("").to_owned();
+    let (prefix, ext) = kind_of(&filename, &content_type)
+        .ok_or_else(|| err(StatusCode::BAD_REQUEST, "Upload a supported video, image or audio format"))?;
+    let dest = st.cfg.uploads.join(format!("{prefix}_{}{ext}", util::random_id(8)));
+    let mut file = tokio::fs::File::create(&dest).await.map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let mut total: u64 = 0;
+    let result: Result<(), ApiError> = async {
+        while let Some(chunk) = field.chunk().await.map_err(|e| err(StatusCode::BAD_REQUEST, format!("The upload was cut off: {e}")))? {
+            total += chunk.len() as u64;
+            if total > MAX_UPLOAD {
+                return Err(err(StatusCode::PAYLOAD_TOO_LARGE, "File size exceeds maximum allowed limit (10 GB)"));
+            }
+            file.write_all(&chunk).await.map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        }
+        file.flush().await.map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+    }
+    .await;
+    drop(file);
+    if let Err(e) = result {
+        let _ = tokio::fs::remove_file(&dest).await;
+        return Err(e);
+    }
+    // The name the phone or the browser sent is kept beside the stored one: the stored name is fresh and random, but the
+    // person recognises their own file ("beach.mp4"), so the Share tab shows theirs and keeps this one for the path.
+    let mut out = saved(&dest);
+    out["original_name"] = json!(filename);
+    Ok(out)
 }
 
 pub async fn load_local(State(st): State<Arc<AppState>>, req: Request) -> Response {
@@ -137,6 +145,11 @@ fn newest_first(dir: &Path) -> Vec<(std::path::PathBuf, std::fs::Metadata)> {
 
 fn ext_in(path: &Path, list: &[&str]) -> bool {
     path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).is_some_and(|e| list.contains(&e.as_str()))
+}
+
+/// How many finished videos (and pictures, sounds) are in `output/` — the phone page's "in your studio" line.
+pub fn output_count(st: &AppState) -> usize {
+    newest_first(&st.cfg.output).into_iter().filter(|(p, m)| m.is_file() && ext_in(p, media::MEDIA_EXTENSIONS)).count()
 }
 
 pub async fn outputs(State(st): State<Arc<AppState>>) -> Response {

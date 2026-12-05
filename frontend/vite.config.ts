@@ -8,6 +8,15 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: {
+    // Two pages: the studio, and the phone app the pairing code opens (`/phone/`).
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        phone: 'phone/index.html',
+      },
+    },
+  },
   server: {
     port: 5173,
     host: true,
