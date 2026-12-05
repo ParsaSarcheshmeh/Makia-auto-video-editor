@@ -16,6 +16,9 @@ frontend/node_modules/
 rust/target/
 target/
 
+# The desktop app's staged runtime (scripts/prepare_desktop_runtime.sh makes it before a bundle build)
+rust/crates/desktop/runtime/
+
 # Runtime data and caches (per-machine, not source)
 /engines/
 /logs/

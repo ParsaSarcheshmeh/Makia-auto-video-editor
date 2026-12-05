@@ -1,15 +1,26 @@
-//! Dedicated, opt-in HTTPS-proxied Android editing API. Never expose the desktop owner port.
+//! Dedicated, opt-in HTTPS-proxied Android API. Never expose the desktop owner port.
+//!
+//! Two doors, chosen by `VIDEOSTUDIO_REMOTE_FULL_UI`:
+//! * **Off (the default):** the small editing API the native app uses (upload one clip, trim it, render, fetch it).
+//! * **On:** that same API under a Bearer token, and the whole studio page for a phone that turned its token into a
+//!   session cookie once. The cookie is set by `/pair/session`, which the app opens with the token after `#` so the
+//!   token never reaches a server log; it lasts twelve hours and dies with this process. The studio page is the same
+//!   Router the desktop serves, so every feature (and the phone layout the page already has) is there, with the
+//!   desktop's own permission checks deciding what the phone may do.
 use std::collections::HashMap;
 use std::io::{self, Read};
 use std::net::{Ipv4Addr, SocketAddr};
+#[cfg(unix)]
 use std::os::fd::AsRawFd;
+#[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use axum::extract::{DefaultBodyLimit, Multipart, Path as RoutePath, Query, Request, State};
+use axum::body::Body;
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Multipart, Path as RoutePath, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -20,7 +31,7 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::Semaphore;
-use tower::ServiceExt;
+use tower::{ServiceExt, service_fn};
 use tower_http::services::ServeFile;
 
 const MAX_UPLOAD: u64 = 1024 * 1024 * 1024;
@@ -44,6 +55,8 @@ pub(crate) struct Settings {
     /// The name the phone types today, so the desktop can put it in a QR code instead
     /// (`VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN`, an HTTPS origin with no path).
     pub(crate) origin: Option<String>,
+    /// `VIDEOSTUDIO_REMOTE_FULL_UI`: also serve the whole studio page on this listener, behind a session cookie.
+    pub(crate) full_ui: bool,
 }
 
 impl Settings {
@@ -81,7 +94,11 @@ impl Settings {
         if token.len() != 64 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(invalid("remote token must be 64 hexadecimal characters generated from 32 random bytes"));
         }
-        Ok(Some(Self { listen: SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port), token: token.to_owned(), origin }))
+        let full_ui = matches!(
+            std::env::var("VIDEOSTUDIO_REMOTE_FULL_UI").unwrap_or_default().trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        );
+        Ok(Some(Self { listen: SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port), token: token.to_owned(), origin, full_ui }))
     }
 }
 
@@ -98,6 +115,54 @@ fn public_origin(text: &str) -> Option<String> {
     valid.then(|| trimmed.to_owned())
 }
 
+/// The cookie a phone keeps after turning its Bearer token into a studio session. Only this process knows it.
+const SESSION_COOKIE: &str = "vs_remote";
+/// How long one session lives: a phone that has not opened the studio in half a day pairs again.
+const SESSION_SECONDS: u64 = 12 * 60 * 60;
+/// Sessions kept at once; the oldest is dropped when a new phone pairs.
+const MAX_SESSIONS: usize = 16;
+
+/// Which door a request came through, set by `gate`: the native app's token, or a phone's studio session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Who {
+    Token,
+    Session,
+}
+
+/// In-memory session ids, each with its expiry. Restarting the studio ends every session (the phone pairs again).
+#[derive(Default)]
+struct Sessions {
+    open: Mutex<HashMap<String, Instant>>,
+}
+
+impl Sessions {
+    fn add(&self) -> String {
+        self.add_for(Duration::from_secs(SESSION_SECONDS))
+    }
+
+    fn add_for(&self, ttl: Duration) -> String {
+        let id = crate::random_hex(32).expect("the kernel gives random bytes");
+        let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        open.retain(|_, exp| *exp > now);
+        if open.len() >= MAX_SESSIONS
+            && let Some(oldest) = open.iter().min_by_key(|(_, exp)| **exp).map(|(id, _)| id.clone())
+        {
+            open.remove(&oldest);
+        }
+        open.insert(id.clone(), now + ttl);
+        id
+    }
+
+    /// Is this id a live session? Expired ones are dropped as they are met.
+    fn valid(&self, id: &str) -> bool {
+        let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        open.retain(|_, exp| *exp > now);
+        open.get(id).is_some_and(|exp| *exp > now)
+    }
+}
+
 struct Remote {
     token: String,
     uploads: PathBuf,
@@ -109,6 +174,8 @@ struct Remote {
     rendering: Arc<Semaphore>,
     reserved: Arc<Mutex<u64>>,
     jobs: Mutex<HashMap<String, (Instant, Value)>>,
+    full_ui: bool,
+    sessions: Sessions,
 }
 
 struct Reservation {
@@ -144,6 +211,8 @@ impl Remote {
         if used.saturating_add(pending) > WORKSPACE_QUOTA {
             return Err(full());
         }
+        #[cfg(unix)]
+        {
         let dir = std::fs::File::open(&self.uploads).map_err(|_| storage_error())?;
         let mut stats = std::mem::MaybeUninit::<libc::statvfs>::uninit();
         // SAFETY: the descriptor is live and fstatvfs initializes stats on success.
@@ -156,6 +225,7 @@ impl Remote {
         if free < (pending.saturating_add(MIN_DISK_FREE)) as u128 {
             return Err(full());
         }
+        }
         *already = pending;
         Ok(Reservation { already: self.reserved.clone(), bytes })
     }
@@ -163,19 +233,47 @@ impl Remote {
 
 fn private_dir(parent: &Path, name: &str) -> io::Result<PathBuf> {
     let dir = parent.join(name);
-    match std::fs::DirBuilder::new().mode(0o700).create(&dir) {
+    #[cfg(unix)]
+    let made = std::fs::DirBuilder::new().mode(0o700).create(&dir);
+    #[cfg(not(unix))]
+    let made = std::fs::create_dir(&dir);
+    match made {
         Ok(()) => (),
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => (),
         Err(e) => return Err(e),
     }
     let meta = std::fs::symlink_metadata(&dir)?;
-    if !meta.file_type().is_dir() || meta.permissions().mode() & 0o077 != 0 {
+    #[cfg(unix)]
+    let wrong = !meta.file_type().is_dir() || meta.permissions().mode() & 0o077 != 0;
+    #[cfg(not(unix))]
+    let wrong = !meta.file_type().is_dir() || meta.file_type().is_symlink();
+    if wrong {
         return Err(io::Error::new(io::ErrorKind::PermissionDenied, "remote storage must be a private directory, not a symlink"));
     }
     Ok(dir)
 }
 
-pub(crate) fn router(settings: Settings, root: &Path, ffmpeg: PathBuf, ffprobe: PathBuf) -> io::Result<Router> {
+/// The small, token-authenticated API the native app uses. Its routes are kept separate from the studio page on
+/// purpose: the native app sends `/api/edit/export` a single cut, while the studio's route of the same name takes a
+/// whole project. With full UI on, a dispatcher decides which one a request reaches by how it authenticated.
+fn native_router(shared: Arc<Remote>, with_session: bool) -> Router {
+    let mut routes = Router::new()
+        .route("/api/health", get(health))
+        .route("/api/upload", post(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD as usize + 65_536)))
+        .route("/api/media/info", post(info))
+        .route("/api/media/stream", get(download).head(download))
+        .route("/api/edit/export", post(export))
+        .route("/api/tasks/{id}", get(status));
+    if with_session {
+        // The one-time exchange: a Bearer token in, a twelve-hour cookie out. The app puts the token in a URL fragment
+        // so the browser never sends it to this server as part of the address; it reads the fragment in JavaScript and
+        // sends it as an Authorization header on this call.
+        routes = routes.route("/pair/session", post(session));
+    }
+    routes.layer(DefaultBodyLimit::max(8192)).layer(middleware::from_fn_with_state(shared.clone(), gate)).with_state(shared)
+}
+
+pub(crate) fn router(settings: Settings, root: &Path, ffmpeg: PathBuf, ffprobe: PathBuf, studio: Option<Router>) -> io::Result<Router> {
     let base = private_dir(&root.canonicalize()?, "remote-edit")?;
     let shared = Arc::new(Remote {
         token: settings.token,
@@ -188,17 +286,43 @@ pub(crate) fn router(settings: Settings, root: &Path, ffmpeg: PathBuf, ffprobe: 
         rendering: Arc::new(Semaphore::new(1)),
         reserved: Arc::new(Mutex::new(0)),
         jobs: Mutex::new(HashMap::new()),
+        full_ui: settings.full_ui,
+        sessions: Sessions::default(),
     });
-    Ok(Router::new()
-        .route("/api/health", get(health))
-        .route("/api/upload", post(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD as usize + 65_536)))
-        .route("/api/media/info", post(info))
-        .route("/api/media/stream", get(download).head(download))
-        .route("/api/edit/export", post(export))
-        .route("/api/tasks/{id}", get(status))
-        .layer(DefaultBodyLimit::max(8192))
-        .layer(middleware::from_fn_with_state(shared.clone(), gate))
-        .with_state(shared))
+    let Some(studio) = studio else { return Ok(native_router(shared, false)) };
+
+    // Full UI: two doors in one listener. A Bearer token reaches the small app API; a session cookie reaches the whole
+    // studio Router. The studio's own sharing gate then sees a loopback peer and grants the same owner features the
+    // desktop has, so the phone gets every tab and every tool rather than a trimmed-down copy.
+    let native = Arc::new(native_router(shared.clone(), true));
+    let studio = Arc::new(studio);
+    let gate_state = shared.clone();
+    Ok(Router::new().fallback_service(service_fn(move |req: Request<Body>| {
+        let native = native.clone();
+        let studio = studio.clone();
+        let st = gate_state.clone();
+        async move {
+            // The studio's routes ask for the peer address. The TLS proxy is on this machine, so from the studio's
+            // point of view every phone arrives from loopback; give the Router the same ConnectInfo the desktop server
+            // would have added before handing a request on.
+            let mut req = req;
+            req.extensions_mut().insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 0))));
+            let mut answer = if !secure(&req) {
+                fail(StatusCode::FORBIDDEN, "Remote editing requires a same-host HTTPS proxy").into_response()
+            } else if token_ok(&req, &st.token) {
+                native.as_ref().clone().oneshot(req).await.unwrap_or_else(|never| match never {})
+            } else if session_ok(&req, &st) {
+                studio.as_ref().clone().oneshot(req).await.unwrap_or_else(|never| match never {})
+            } else {
+                let mut r = fail(StatusCode::UNAUTHORIZED, "A valid remote editing token or session is required").into_response();
+                r.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer realm=\"MakiaAutoVideo\""));
+                r
+            };
+            answer.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+            answer.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+            Ok::<_, std::convert::Infallible>(answer)
+        }
+    })))
 }
 
 fn singleton(headers: &HeaderMap, name: header::HeaderName) -> Option<&HeaderValue> {
@@ -207,29 +331,75 @@ fn singleton(headers: &HeaderMap, name: header::HeaderName) -> Option<&HeaderVal
     values.next().is_none().then_some(value)
 }
 
-async fn gate(State(st): State<Shared>, req: Request, next: Next) -> Response {
-    // The socket binds IPv4 loopback. The local TLS proxy must overwrite (not append) this header.
-    let secure = singleton(req.headers(), header::HeaderName::from_static("x-forwarded-proto")).is_some_and(|v| v.as_bytes() == b"https");
-    let authorized = singleton(req.headers(), header::AUTHORIZATION)
+/// The socket binds IPv4 loopback. A same-host TLS proxy must overwrite (not append) this header.
+fn secure(req: &Request) -> bool {
+    singleton(req.headers(), header::HeaderName::from_static("x-forwarded-proto")).is_some_and(|v| v.as_bytes() == b"https")
+}
+
+fn token_ok(req: &Request, token: &str) -> bool {
+    singleton(req.headers(), header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.split_once(' '))
-        .is_some_and(|(scheme, token)| scheme.eq_ignore_ascii_case("Bearer") && crate::same_secret(token.as_bytes(), st.token.as_bytes()));
-    let mut response = if !secure {
+        .is_some_and(|(scheme, given)| scheme.eq_ignore_ascii_case("Bearer") && crate::same_secret(given.as_bytes(), token.as_bytes()))
+}
+
+/// Reads one cookie by name; a browser sends several in one header.
+fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|line| line.split(';'))
+        .filter_map(|piece| piece.trim().split_once('='))
+        .find(|(key, _)| *key == name)
+        .map(|(_, value)| value)
+}
+
+fn session_ok(req: &Request, st: &Remote) -> bool {
+    cookie(req.headers(), SESSION_COOKIE).is_some_and(|id| st.sessions.valid(id))
+}
+
+/// POST /pair/session — exchange the app's Bearer token for a browser cookie. Requires the token and HTTPS; the token
+/// is never written to a log, the page or a file, and the cookie is HttpOnly + Secure + SameSite=Strict.
+async fn session(State(st): State<Shared>, req: Request) -> Response {
+    if req.extensions().get::<Who>().copied() == Some(Who::Token) {
+        let id = st.sessions.add();
+        let mut answer = Json(json!({"ok": true, "full_ui": true})).into_response();
+        let value = format!("{SESSION_COOKIE}={id}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age={SESSION_SECONDS}");
+        if let Ok(v) = HeaderValue::from_str(&value) {
+            answer.headers_mut().insert(header::SET_COOKIE, v);
+        }
+        answer
+    } else {
+        fail(StatusCode::FORBIDDEN, "Exchange the pairing token for a session first").into_response()
+    }
+}
+
+/// A token is full permission to the small app API; a session is permission to the whole studio page. Both must come
+/// through HTTPS, and no answer is cached on a shared proxy.
+async fn gate(State(st): State<Shared>, mut req: Request, next: Next) -> Response {
+    let mut response = if !secure(&req) {
         fail(StatusCode::FORBIDDEN, "Remote editing requires a same-host HTTPS proxy").into_response()
-    } else if !authorized {
+    } else if token_ok(&req, &st.token) {
+        req.extensions_mut().insert(Who::Token);
+        next.run(req).await
+    } else if session_ok(&req, &st) {
+        req.extensions_mut().insert(Who::Session);
+        next.run(req).await
+    } else {
         let mut r = fail(StatusCode::UNAUTHORIZED, "A valid remote editing token is required").into_response();
         r.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer realm=\"MakiaAutoVideo\""));
         r
-    } else {
-        next.run(req).await
     };
     response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     response
 }
 
-async fn health() -> Json<Value> {
-    Json(json!({"status":"ok", "service":"videostudio-ai", "remote_editing":true, "remote_api_version":1, "max_upload_bytes":MAX_UPLOAD}))
+async fn health(State(st): State<Shared>) -> Json<Value> {
+    Json(
+        json!({"status":"ok", "service":"videostudio-ai", "remote_editing":true, "remote_api_version":1, "max_upload_bytes":MAX_UPLOAD, "full_ui":st.full_ui}),
+    )
 }
 
 #[derive(Copy, Clone)]
@@ -574,4 +744,76 @@ async fn render(st: &Remote, id: &str, input: &Path, kind: Format, temp: &Path, 
     })
     .await
     .unwrap_or(false)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::routing::get;
+
+    /// A router with a fake "whole studio" page, so the routing decision can be checked without a Python helper.
+    fn app(full_ui: bool) -> (Router, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let token = "a".repeat(64);
+        let settings = Settings { listen: SocketAddr::from(([127, 0, 0, 1], 8043)), token: token.clone(), origin: None, full_ui };
+        let page = Router::new().route("/studio/only", get(|| async { "the whole studio" }));
+        let router = router(settings, dir.path(), PathBuf::from("ffmpeg"), PathBuf::from("ffprobe"), full_ui.then_some(page)).unwrap();
+        (router, token)
+    }
+
+    fn request(path: &str) -> Request<Body> {
+        Request::builder().uri(path).header("x-forwarded-proto", "https").body(Body::empty()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn plain_http_is_refused() {
+        let (app, _) = app(true);
+        let mut req = request("/api/health");
+        req.headers_mut().insert("x-forwarded-proto", HeaderValue::from_static("http"));
+        assert_eq!(app.oneshot(req).await.unwrap().status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn the_token_reaches_only_the_small_api() {
+        let (app, token) = app(true);
+        let mut req = request("/api/health");
+        req.headers_mut().insert(header::AUTHORIZATION, HeaderValue::from_str(&format!("Bearer {token}")).unwrap());
+        let answer = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(answer.into_body(), 4096).await.unwrap();
+        assert!(String::from_utf8_lossy(&body).contains("remote_api_version"));
+
+        let mut req = request("/studio/only");
+        req.headers_mut().insert(header::AUTHORIZATION, HeaderValue::from_str(&format!("Bearer {token}")).unwrap());
+        // The token's router has no studio route at all: the page is simply not there, not merely locked.
+        assert_eq!(app.oneshot(req).await.unwrap().status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn exchanging_the_token_gives_a_cookie_that_opens_the_studio() {
+        let (app, token) = app(true);
+        let mut req = request("/pair/session");
+        *req.method_mut() = axum::http::Method::POST;
+        req.headers_mut().insert(header::AUTHORIZATION, HeaderValue::from_str(&format!("Bearer {token}")).unwrap());
+        let answer = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK);
+        let set = answer.headers().get(header::SET_COOKIE).unwrap().to_str().unwrap().to_owned();
+        assert!(set.contains("HttpOnly") && set.contains("Secure") && set.contains("SameSite=Strict"));
+
+        let id = set.split(';').next().unwrap().split_once('=').unwrap().1.to_owned();
+        let mut req = request("/studio/only");
+        req.headers_mut().insert(header::COOKIE, HeaderValue::from_str(&format!("{SESSION_COOKIE}={id}")).unwrap());
+        let answer = app.oneshot(req).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(answer.into_body(), 4096).await.unwrap();
+        assert_eq!(&body[..], &b"the whole studio"[..]);
+    }
+
+    #[tokio::test]
+    async fn without_full_ui_there_is_no_session_and_no_studio() {
+        let (app, token) = app(false);
+        let mut req = request("/pair/session");
+        *req.method_mut() = axum::http::Method::POST;
+        req.headers_mut().insert(header::AUTHORIZATION, HeaderValue::from_str(&format!("Bearer {token}")).unwrap());
+        assert_eq!(app.oneshot(req).await.unwrap().status(), StatusCode::NOT_FOUND);
+    }
 }

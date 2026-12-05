@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/
 
 The quick installer downloads the Linux x86-64 release and verifies its SHA-256 before running the per-user installer; no `sudo` is needed. It installs the editor and starts it at <http://localhost:8000>. AI models are downloaded separately from **AI Models**. For options, pass them through, for example `curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Video-Editor/main/install.sh | bash -s -- --no-start`.
 
-The command needs a public GitHub release and supports Linux x86-64. Windows users should follow the WSL 2 guide below; macOS and ARM are not supported by this release.
+The command needs a public GitHub release and supports Linux x86-64. The desktop app (see the README) covers Windows, Linux and macOS. Windows users can also follow the WSL 2 guide below.
 
 ### From source
 

@@ -48,9 +48,10 @@ fn set_state(key: &str, state: Option<&'static str>) {
 
 /// sha1 of `"<path>|<mtime ns>|<size>"`, first 16 hex characters (api._proxy_key).
 fn proxy_key(path: &Path) -> std::io::Result<String> {
-    use std::os::unix::fs::MetadataExt;
     let m = std::fs::metadata(path)?;
-    let ns = i128::from(m.mtime()) * 1_000_000_000 + i128::from(m.mtime_nsec());
+    // The nanosecond stamp keeps the key stable across reloads but changes when the file changes. Unix gives the exact
+    // Python value; on Windows and macOS the modified() timestamp is the same instant at a slightly lower resolution.
+    let ns = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
     let digest = Sha1::digest(format!("{}|{ns}|{}", path.display(), m.len()).as_bytes());
     Ok(digest.iter().map(|b| format!("{b:02x}")).collect::<String>()[..16].to_owned())
 }
@@ -76,7 +77,13 @@ async fn browser_playable(cfg: &Config, path: &Path) -> bool {
 /// Average seconds between keyframes of the first video stream; 99 when it cannot be told.
 async fn keyframe_gap(cfg: &Config, path: &Path) -> f64 {
     let p = path.to_string_lossy().into_owned();
-    let out = tools::run_unlimited(&cfg.root, "ffprobe", &["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=flags", "-of", "csv=p=0", &p], Duration::from_secs(60)).await;
+    let out = tools::run_unlimited(
+        &cfg.root,
+        "ffprobe",
+        &["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=flags", "-of", "csv=p=0", &p],
+        Duration::from_secs(60),
+    )
+    .await;
     if out.stderr.contains("took longer than") {
         return 99.0;
     }
@@ -97,8 +104,38 @@ async fn build(cfg: Config, src: PathBuf, key: String, out: PathBuf) {
         std::fs::create_dir_all(out.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
         let (s, t) = (src.to_string_lossy().into_owned(), tmp.to_string_lossy().into_owned());
         let args = [
-            "-v", "error", "-y", "-i", &s, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale='if(gt(iw,ih),960,-2)':'if(gt(iw,ih),-2,960)'", "-c:v", "libx264", "-preset",
-            "ultrafast", "-crf", "27", "-g", "8", "-keyint_min", "8", "-sc_threshold", "0", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", &t,
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            &s,
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-vf",
+            "scale='if(gt(iw,ih),960,-2)':'if(gt(iw,ih),-2,960)'",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "27",
+            "-g",
+            "8",
+            "-keyint_min",
+            "8",
+            "-sc_threshold",
+            "0",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            &t,
         ];
         let res = tools::run_unlimited(&cfg.root, "ffmpeg", &args, Duration::from_secs(3600)).await;
         if !res.ok || !tmp.is_file() {

@@ -116,6 +116,13 @@ fn meminfo() -> (i64, i64) {
 
 /// Free space of the disk holding `dir`, in GB to one decimal (0.0 when unknown).
 pub fn disk_free_gb(dir: &Path) -> f64 {
+    #[cfg(not(unix))]
+    {
+        let _ = dir;
+        return 0.0;
+    }
+    #[cfg(unix)]
+    {
     use std::os::unix::ffi::OsStrExt;
     let Ok(c) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else { return 0.0 };
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
@@ -124,6 +131,7 @@ pub fn disk_free_gb(dir: &Path) -> f64 {
         return 0.0;
     }
     crate::util::py_round((st.f_bavail as f64 * st.f_frsize as f64) / 1e9, 1)
+    }
 }
 
 type Cached = Option<(Instant, Map<String, Value>)>;

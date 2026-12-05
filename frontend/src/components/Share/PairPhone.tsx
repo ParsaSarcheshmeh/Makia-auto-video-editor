@@ -34,6 +34,7 @@ export interface AppCode {
   origin?: string
   token?: string
   payload?: string
+  full_ui?: boolean
   reason?: string
 }
 
@@ -335,6 +336,7 @@ export const PairPhone: React.FC<PairPhoneProps> = ({ owner, onOpenInEditor }) =
                   </p>
                   <p className="text-[10px] text-ink-500 leading-snug">
                     Point the phone's camera at the code: Makia Auto Video Mobile opens with the server and token filled in.
+                    {app.full_ui ? ' The full editor is enabled on this server too.' : ' Turn on VIDEOSTUDIO_REMOTE_FULL_UI=1 to offer every studio feature on the phone.'}
                   </p>
                 </div>
                 <p className="text-[9px] text-ink-600 text-center flex items-center gap-1">

@@ -5,6 +5,11 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 
+[features]
+default = ["opencv"]
+# Linux keeps OpenCV's exact distance transform. Other platforms use the pure-Rust mask renderer.
+opencv = ["dep:opencv"]
+
 [lib]
 path = "src/lib.rs"
 
@@ -20,7 +25,7 @@ http-body-util = "0.1"
 hmac = "0.12"
 libc = "0.2"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
-opencv = { version = "0.101", default-features = false, features = ["imgproc", "imgcodecs", "clang-runtime"] }
+opencv = { version = "0.101", default-features = false, features = ["imgproc", "imgcodecs", "clang-runtime"], optional = true }
 percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "http2", "system-proxy"] }
 serde = { version = "1", features = ["derive"] }
@@ -37,6 +42,9 @@ flate2 = "1.1.10"
 xz2 = "0.1.7"
 zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2"] }
 fancy-regex = "0.19.2"
+getrandom = "0.3"
+chrono = "0.4"
+png = "0.17"
 
 [dev-dependencies]
 tempfile = "3"

@@ -49,16 +49,14 @@ const MAX_OPENS: u8 = 5;
 pub struct AppPair {
     pub origin: Option<String>,
     pub token: String,
+    /// True when the phone can also open the whole studio, not just the small native cut editor.
+    pub full_ui: bool,
 }
 
 /// The URI the app understands, in one line small enough for a QR code:
 /// `makia://pair?o=https%3A%2F%2Fstudio.example.net&t=<64 hex>`.
 pub fn app_payload(origin: &str, token: &str) -> String {
-    const KEEP: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
-        .remove(b'-')
-        .remove(b'.')
-        .remove(b'_')
-        .remove(b'~');
+    const KEEP: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
     let origin = percent_encoding::utf8_percent_encode(origin, KEEP);
     format!("makia://pair?o={origin}&t={token}")
 }
@@ -337,6 +335,7 @@ pub async fn app_code(State(st): State<Arc<AppState>>, req: Request) -> Response
         "available": true,
         "origin": origin,
         "token": pair.token,
+        "full_ui": pair.full_ui,
         "payload": app_payload(origin, &pair.token),
     }))
     .into_response()
@@ -535,10 +534,7 @@ mod tests {
     fn the_phone_is_named_by_its_user_agent() {
         assert_eq!(device_name("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148 Safari"), "iPhone");
         assert_eq!(device_name("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)"), "iPad");
-        assert_eq!(
-            device_name("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"),
-            "Pixel 8"
-        );
+        assert_eq!(device_name("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"), "Pixel 8");
         assert_eq!(device_name("Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36"), "SM-G991B");
         assert_eq!(device_name("Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 Chrome/120 Mobile"), "Android phone");
         assert_eq!(device_name("Mozilla/5.0 (Android 14; Mobile; rv:121.0) Gecko/121.0 Firefox/121.0"), "Android phone");

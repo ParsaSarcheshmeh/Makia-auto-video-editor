@@ -27,7 +27,12 @@ it for TikTok, YouTube or a WhatsApp group — without an account, a subscriptio
 
 ## Install
 
-On **Linux x86-64**, one command (no `sudo`):
+The easy way is the **desktop app** for Windows (`.exe` installer), Linux (AppImage or `.deb`) and macOS (`.dmg`): a
+small native window that, on its first start, downloads the Python, the studio's packages and ffmpeg it needs into your
+user folder, then opens the editor. Nothing else to install, no terminal. Advanced users can point it at their own
+Python (`VIDEOSTUDIO_PYTHON`) or skip the setup (`VIDEOSTUDIO_SKIP_SETUP=1`) and run the server themselves.
+
+On **Linux x86-64** there is also the one-command install (no `sudo`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Makia-auto-video-editor/main/install.sh | bash
@@ -36,7 +41,8 @@ curl -fsSL https://raw.githubusercontent.com/ParsaSarcheshmeh/Makia-auto-video-e
 It verifies the download, installs the studio for your user and opens it at <http://localhost:8000>. Drop a clip in with
 **Upload** and start cutting. AI models are optional and installed separately from the **AI Models** tab.
 
-On **Windows**, use Windows 11 with Ubuntu 24.04 on WSL 2 — see [PRODUCTION.md](PRODUCTION.md).
+On **Windows** you can also use Windows 11 with Ubuntu 24.04 on WSL 2 — see [PRODUCTION.md](PRODUCTION.md).
+The desktop app is built by the *Desktop apps* workflow (`.github/workflows/desktop.yml`).
 
 **From source** (Python 3.12, Node 22.12+, stable Rust, FFmpeg, OpenCV headers):
 
@@ -46,7 +52,8 @@ cd Makia-auto-video-editor
 ./setup.sh && ./run.sh
 ```
 
-macOS and ARM are not supported yet. There is a guide for everything in [docs/GUIDE.md](docs/GUIDE.md).
+The Linux installer is x86-64 only; the desktop app builds for x64 and Apple Silicon macOS. There is a guide for
+everything in [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Pair your phone
 
@@ -60,7 +67,8 @@ The card offers two phones:
   phone. Scanning the code opens the app with the server and its 64-character token already filled in, instead of typing
   both. This needs the separate mobile editing listener and the HTTPS name your phone calls (`VIDEOSTUDIO_REMOTE_PORT`,
   `VIDEOSTUDIO_REMOTE_TOKEN_FILE`, `VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN`); the card says exactly what is missing when it is
-  off. The token travels inside the code and nowhere else.
+  off. The token travels inside the code and nowhere else. With `VIDEOSTUDIO_REMOTE_FULL_UI=1` the app also has
+  **Open the full studio**: the whole editor, every tab, on the phone (the session cookie lasts twelve hours).
 - **Browser** — nothing to install. The code opens the studio on the phone, already signed in, and the same card lists the
   phones that scanned, shows which one is on right now, and signs them all out in one press.
 

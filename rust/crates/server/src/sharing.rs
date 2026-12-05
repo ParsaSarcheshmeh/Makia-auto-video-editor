@@ -35,8 +35,7 @@ use crate::{AppState, is_owner};
 
 pub const COOKIE: &str = "vs_family";
 /// Paths a guest may open without the PIN cookie (as in sharing.py).
-const PUBLIC_PREFIXES: &[&str] =
-    &["/watch/", "/api/share/file/", "/api/share/login", "/api/health", "/health", "/login", "/pair/"];
+const PUBLIC_PREFIXES: &[&str] = &["/watch/", "/api/share/file/", "/api/share/login", "/api/health", "/health", "/login", "/pair/"];
 const PIN_ROUNDS: u32 = 200_000;
 
 /// Set on every request by `gate`: true for a device on the home network.
@@ -105,8 +104,7 @@ impl Settings {
         let tmp = path.with_extension("tmp");
         let text = serde_json::to_string_pretty(&data).unwrap_or_else(|_| "{}".into());
         let saved = std::fs::write(&tmp, text).and_then(|_| {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+            std::fs::set_permissions(&tmp, crate::util::private_permissions())?;
             std::fs::rename(&tmp, path)
         });
         if let Err(e) = saved {
@@ -251,7 +249,23 @@ pub fn default_route_ip() -> Option<String> {
 }
 
 pub(crate) fn hostname() -> String {
-    std::fs::read_to_string("/proc/sys/kernel/hostname").map(|s| s.trim().to_owned()).unwrap_or_else(|_| "localhost".into())
+    // Windows and macOS have no /proc; their own APIs give the same short name.
+    let name = std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .or_else(|_| {
+            #[cfg(windows)]
+            {
+                std::env::var("COMPUTERNAME")
+            }
+            #[cfg(not(windows))]
+            {
+                std::process::Command::new("hostname").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            }
+        })
+        .unwrap_or_default();
+    let name = name.trim();
+    // A device name on mDNS must be one label: drop anything after the first dot.
+    let short = name.split('.').next().unwrap_or_default();
+    if short.is_empty() { "localhost".into() } else { short.to_owned() }
 }
 
 /// The port the person used (from the Host header, as `request.url.port`), else the one this server listens on.

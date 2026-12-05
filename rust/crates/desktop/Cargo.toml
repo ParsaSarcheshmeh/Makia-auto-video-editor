@@ -14,5 +14,18 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-tokio = { version = "1", features = ["sync", "time", "net", "signal"] }
+tokio = { version = "1", features = ["sync", "time", "net", "signal", "rt"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+sha2 = "0.10"
+serde_json = "1"
+
+# Linux keeps OpenCV's exact mask renderer; Windows and macOS build the server without it (a pure-Rust version is used
+# there instead), because OpenCV is a system library those platforms do not ship.
+[target.'cfg(target_os = "linux")'.dependencies]
 videostudio = { path = "../server" }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+videostudio = { path = "../server", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"

@@ -65,6 +65,29 @@ document permission is shown in the editor. Use **Clear draft** to remove the
 local edits and release the source grant; the original clip and saved MP4 files
 are not changed. Imported video still needs a compatible host for rendering.
 
+## Full studio on the phone
+
+The native screen above is the quick cut (one clip, trim, mute, speed, rotation). For everything else the desktop
+editor has, turn on the full studio on the server and press **Open the full studio** in the app:
+
+```bash
+HOST=127.0.0.1 PORT=8000 \
+  VIDEOSTUDIO_REMOTE_PORT=8043 \
+  VIDEOSTUDIO_REMOTE_TOKEN_FILE="$HOME/.config/makiaautovideo/mobile.token" \
+  VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN=https://studio.example.net \
+  VIDEOSTUDIO_REMOTE_FULL_UI=1 \
+  ./run.sh --serve
+```
+
+With `VIDEOSTUDIO_REMOTE_FULL_UI=1`, the paired phone opens the same page the desktop shows, in the app (a WebView),
+signed in with a twelve-hour session cookie: every tab (Studio, Auto Edit, Captions, Timeline, Audio, Effects, AI Models,
+Share ...), every tool, the same project store. The cookie is made from the pairing token once (`POST /pair/session`),
+is `HttpOnly; Secure; SameSite=Strict`, never touches the pairing code, and dies when the studio restarts. The token
+itself is still never written to the phone's storage. The native quick editor stays as it is, for a fast trim on the go.
+
+What still differs from a desktop browser is what the phone itself provides: the page's phone layout is used, file
+picks go through Android's document picker, and the camera and microphone are only given to the page after Android's
+own permission prompts. A phone has less memory than a laptop, so very large projects are happier on the desktop.
 ### Production Android release gate
 
 Run `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleRelease`.

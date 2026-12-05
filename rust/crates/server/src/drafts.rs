@@ -110,13 +110,10 @@ fn clean_name(raw: Option<&Value>, fallback: &str) -> String {
 /// Python's `time.strftime("Draft %d %b %H:%M", time.localtime(now))` in the C locale ("Draft 16 Oct 18:24").
 fn default_name(now: f64) -> String {
     const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let t = now as libc::time_t;
-    // SAFETY: localtime_r only reads `t` and writes the struct we own.
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    if unsafe { libc::localtime_r(&t, &mut tm) }.is_null() {
-        return "Draft".into();
-    }
-    format!("Draft {:02} {} {:02}:{:02}", tm.tm_mday, MONTHS[tm.tm_mon.clamp(0, 11) as usize], tm.tm_hour, tm.tm_min)
+    use chrono::{Datelike, Timelike};
+    let local =
+        chrono::DateTime::from_timestamp(now as i64, 0).map(|utc| utc.with_timezone(&chrono::Local)).unwrap_or_else(chrono::Local::now);
+    format!("Draft {:02} {} {:02}:{:02}", local.day(), MONTHS[(local.month0() as usize).min(11)], local.hour(), local.minute())
 }
 
 fn owner_only(req: &Request) -> Result<(), ApiError> {

@@ -77,13 +77,13 @@ public final class MainActivity extends Activity {
     private LinearLayout content, empty, editor, output;
     private FrameLayout stage;
     private TextView nodeName, nodeDetail, state, clipName, clipMeta, range, progressLabel, resultInfo;
-    private Button export, pick, toggle, muteButton, turnButton, speedButton, stop, save;
+    private Button export, pick, toggle, muteButton, turnButton, speedButton, stop, save, fullButton;
     private VideoView video;
     private MediaPlayer player;
     private TrimTimeline timeline;
     private SeekBar inBar, outBar;
     private ProgressBar meter;
-    private boolean syncing, busy, connected, saving, destroyed;
+    private boolean syncing, busy, connected, saving, destroyed, fullUi;
     private int mode, generation, speedIndex = 1, rotation;
     private volatile int mediaGen;
     private long duration, trimIn, trimOut, uploadedSize = -1L, outputSize = -1L, uploadLimit = MAX_UPLOAD;
@@ -208,6 +208,10 @@ public final class MainActivity extends Activity {
         node.addView(labels);
         nodeDetail = text("Provider   ·   VPS   ·   Home laptop", 14, INK, false);
         add(node, nodeDetail, 5); add(content, node, 17);
+        fullButton = button("Open the full studio ↗", false);
+        fullButton.setOnClickListener(v -> openFullStudio());
+        fullButton.setVisibility(View.GONE);
+        add(content, fullButton, 0);
         node.setContentDescription("Choose a rendering server"); node.setOnClickListener(v -> pair());
         node.setFocusable(true);
 
@@ -332,7 +336,29 @@ public final class MainActivity extends Activity {
         pair();
     }
 
+    /** Opens the desktop editor in a WebView, using a one-time session cookie instead of keeping the token in the page. */
+    private void openFullStudio() {
+        if (!connected || !fullUi || busy || saving) return;
+        StudioApi api = new StudioApi(new Endpoint(address), token);
+        toast("Opening the studio…");
+        io.execute(() -> {
+            try {
+                String cookie = api.sessionCookie();
+                ui.post(() -> {
+                    if (destroyed) return;
+                    Intent intent = new Intent(this, WebActivity.class);
+                    intent.putExtra(WebActivity.ORIGIN, address);
+                    intent.putExtra(WebActivity.COOKIE, cookie);
+                    startActivity(intent);
+                });
+            } catch (Exception failure) {
+                ui.post(() -> { if (!destroyed) toast(problem(failure)); });
+            }
+        });
+    }
+
     private void updateConnection() {
+        fullButton.setVisibility(connected && fullUi ? View.VISIBLE : View.GONE);
         state.setText(connected ? "●  READY" : "●  NOT PAIRED");
         state.setTextColor(color(connected ? LIME : SOFT));
         nodeDetail.setText(connected ? MODES[mode] + "   ·   " + Uri.parse(address).getAuthority() : "Provider   ·   VPS   ·   Home laptop");
@@ -380,7 +406,9 @@ public final class MainActivity extends Activity {
             box.setOnDismissListener(ignored -> api.cancel());
             io.execute(() -> {
                 try {
-                    long max = api.health().optLong("max_upload_bytes", MAX_UPLOAD);
+                    JSONObject offered = api.health();
+                    long max = offered.optLong("max_upload_bytes", MAX_UPLOAD);
+                    fullUi = offered.optBoolean("full_ui", false);
                     ui.post(() -> {
                         if (!box.isShowing() || destroyed) return;
                         if (!address.equals(e.toString()) || !token.equals(t)) resetRemote();

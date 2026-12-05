@@ -1,10 +1,12 @@
 //! Makia-auto-video-editor as a desktop app (Tauri 2): the studio's page in a native window.
 //!
-//! Two ways it runs, decided at start:
-//! * **Attach**: a studio already answers on the port (the systemd service, or another copy). The window just shows it,
-//!   and closing the window leaves that studio running for its other users (the family on the Wi-Fi, MakiaChat).
-//! * **Embedded**: nothing answers. The studio server (the `videostudio` crate, which also starts its Python helper) runs
-//!   inside this app, and closing the window stops it cleanly, the Python helper and its engines included.
+//! Three things happen, in this order:
+//! 1. **Setup** (`bootstrap.rs`): on the first start this app downloads what the studio needs into the person's data
+//!    folder (a Python, the studio's packages, ffmpeg), showing each step in the window. Later starts skip it.
+//! 2. **Attach**: a studio already answers on the port (the Linux service, or another copy). The window just shows it,
+//!    and closing the window leaves that studio running for its other users.
+//! 3. **Embedded**: nothing answers. The studio server (the `videostudio` crate, which also starts its Python helper)
+//!    runs inside this app, and closing the window stops it cleanly, the Python helper and its engines included.
 //!
 //! The page is the same one a browser gets, loaded from `http://localhost:<port>`. What a browser does by itself and a
 //! webview does not is set up here: downloads (exports) are saved to ~/Downloads, HTML drag and drop reaches the page
@@ -12,13 +14,15 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bootstrap;
+
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::webview::{DownloadEvent, NewWindowResponse};
-use tauri::{RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::oneshot;
 
 /// The embedded server, kept so it can be stopped when the app quits.
@@ -29,6 +33,22 @@ struct Embedded {
 
 fn port() -> u16 {
     std::env::var("PORT").ok().and_then(|p| p.trim().parse().ok()).unwrap_or(8000)
+}
+
+/// Where the files packed with the app live (Tauri's resource folder).
+fn resources_dir() -> PathBuf {
+    let dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)).unwrap_or_default();
+    // macOS puts resources next to MacOS/ inside Contents/, Windows and Linux keep them beside the executable.
+    if cfg!(target_os = "macos") { dir.join("../Resources") } else { dir }
+}
+
+/// Writes a short status line into the window while setup runs, so a first start is never a silent wait.
+fn show_status(window: &WebviewWindow, text: &str) {
+    let text = text.replace('\\', "\\\\").replace('\'', "\\'").replace('\n', " ");
+    let script = format!(
+        "document.body.style.cssText='margin:0;height:100vh;display:grid;place-items:center;background:#101113;color:#f5f5f5;font-family:system-ui,sans-serif';document.body.innerHTML='<div style=\"text-align:center;max-width:34em;padding:0 2em\"><div style=\"font-size:22px;font-weight:600;margin-bottom:10px\">Makia-auto-video-editor</div><div style=\"color:#a1a1aa;font-size:14px;line-height:1.5\">{text}</div></div>';"
+    );
+    let _ = window.eval(&script);
 }
 
 /// Starts the studio server inside this process and waits (up to 10 s) until it takes connections.
@@ -50,7 +70,8 @@ fn start_embedded(addr: SocketAddr) -> Result<Embedded, String> {
 
 /// ~/Downloads/<name>, with " (2)", " (3)"... added when that name is taken, so an export never replaces another file.
 fn download_target(suggested: &Path, url: &Url) -> PathBuf {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+    let home =
+        std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
     let dir = std::env::var_os("XDG_DOWNLOAD_DIR").map(PathBuf::from).unwrap_or_else(|| home.join("Downloads"));
     let _ = std::fs::create_dir_all(&dir);
     let name = suggested
@@ -72,7 +93,13 @@ fn download_target(suggested: &Path, url: &Url) -> PathBuf {
 
 /// Opens a link in the person's own browser.
 fn open_outside(url: &Url) {
-    let _ = std::process::Command::new("xdg-open").arg(url.as_str()).spawn();
+    #[cfg(target_os = "macos")]
+    let opener = ("open", url.as_str());
+    #[cfg(windows)]
+    let opener = ("explorer", url.as_str());
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let opener = ("xdg-open", url.as_str());
+    let _ = std::process::Command::new(opener.0).arg(opener.1).spawn();
 }
 
 fn is_studio(url: &Url, port: u16) -> bool {
@@ -83,11 +110,16 @@ fn is_studio(url: &Url, port: u16) -> bool {
 /// soon as the page draws: the driver's explicit sync and WebKit's buffers disagree. Turning explicit sync off for this
 /// process fixes it (tried on an RTX 5070 laptop under KDE Plasma); a value already set by the person wins.
 fn nvidia_wayland_workaround() {
-    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
-    let nvidia = Path::new("/proc/driver/nvidia/version").exists();
-    if wayland && nvidia && std::env::var_os("__NV_DISABLE_EXPLICIT_SYNC").is_none() {
-        // SAFETY: called first thing in main, before any other thread exists.
-        unsafe { std::env::set_var("__NV_DISABLE_EXPLICIT_SYNC", "1") };
+    #[cfg(not(target_os = "linux"))]
+    return;
+    #[cfg(target_os = "linux")]
+    {
+        let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+        let nvidia = Path::new("/proc/driver/nvidia/version").exists();
+        if wayland && nvidia && std::env::var_os("__NV_DISABLE_EXPLICIT_SYNC").is_none() {
+            // SAFETY: called first thing in main, before any other thread exists.
+            unsafe { std::env::set_var("__NV_DISABLE_EXPLICIT_SYNC", "1") };
+        }
     }
 }
 
@@ -96,35 +128,30 @@ fn main() {
     let port = port();
     let local = SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port);
     let attached = tauri::async_runtime::block_on(videostudio::healthy(local));
-    let embedded = if attached {
-        None
-    } else {
-        match start_embedded(local) {
-            Ok(e) => Some(e),
-            Err(e) => {
-                eprintln!("VideoStudio: {e}");
-                std::process::exit(1);
-            }
-        }
-    };
-    let embedded = Mutex::new(embedded);
     let page: Url = format!("http://localhost:{port}/").parse().expect("a valid address");
 
     let app = tauri::Builder::default()
+        .manage(Mutex::new(None::<Embedded>))
         .setup(move |app| {
             // Ctrl+C or SIGTERM (log-out, `kill`) closes the app the normal way, so an embedded studio is stopped too
             // instead of leaving its Python running on the port.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                use tokio::signal::unix::{SignalKind, signal};
-                let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt())) else { return };
-                tokio::select! {
-                    _ = term.recv() => {}
-                    _ = int.recv() => {}
+                #[cfg(unix)]
+                {
+                    use tokio::signal::unix::{SignalKind, signal};
+                    let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt())) else { return };
+                    tokio::select! {
+                        _ = term.recv() => {}
+                        _ = int.recv() => {}
+                    }
                 }
+                #[cfg(not(unix))]
+                let _ = tokio::signal::ctrl_c().await;
                 handle.exit(0);
             });
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page))
+
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External("about:blank".parse().expect("a valid address")))
                 .title("Makia-auto-video-editor")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(960.0, 600.0)
@@ -160,14 +187,42 @@ fn main() {
                     true
                 })
                 .build()?;
+
+            // Setup downloads and unpacks files, so it runs off the drawing thread while the window shows its progress.
+            let setup_window = window.clone();
+            let setup_handle = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                show_status(&setup_window, "Getting the studio ready…");
+                let show_window = setup_window.clone();
+                let runtime = match bootstrap::ensure(&resources_dir(), move |text| show_status(&show_window, text)) {
+                    Ok(runtime) => runtime,
+                    Err(error) => {
+                        show_status(&setup_window, &format!("Setup failed: {error}"));
+                        return;
+                    }
+                };
+                bootstrap::apply(&runtime);
+                if attached {
+                    let _ = setup_window.navigate(page.clone());
+                    return;
+                }
+                // The server is started on the async runtime this thread can reach, then the window shows it.
+                match tauri::async_runtime::block_on(async { start_embedded(local) }) {
+                    Ok(embedded) => {
+                        *setup_handle.state::<Mutex<Option<Embedded>>>().lock().unwrap_or_else(|e| e.into_inner()) = Some(embedded);
+                        let _ = setup_window.navigate(page);
+                    }
+                    Err(error) => show_status(&setup_window, &format!("The studio could not start: {error}")),
+                }
+            });
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("the window can be created");
 
-    app.run(move |_app, event| {
+    app.run(move |app, event| {
         if let RunEvent::Exit = event {
-            let taken = embedded.lock().unwrap_or_else(|e| e.into_inner()).take();
+            let taken = app.state::<Mutex<Option<Embedded>>>().lock().unwrap_or_else(|e| e.into_inner()).take();
             if let Some(Embedded { stop, done }) = taken {
                 let _ = stop.send(());
                 // The Python helper gets up to 15 s to stop its engines (worker::STOP_GRACE); wait a little longer than that.
@@ -176,7 +231,6 @@ fn main() {
         }
     });
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

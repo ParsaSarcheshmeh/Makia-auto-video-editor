@@ -70,7 +70,10 @@ fn public(job: &Job) -> Value {
 
 fn host_ok(url: &str) -> bool {
     url.starts_with("https://")
-        && reqwest::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_ascii_lowercase)).is_some_and(|h| ALLOWED_HOSTS.iter().any(|a| h == *a || h.ends_with(&format!(".{a}"))))
+        && reqwest::Url::parse(url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+            .is_some_and(|h| ALLOWED_HOSTS.iter().any(|a| h == *a || h.ends_with(&format!(".{a}"))))
 }
 
 /// The running (or last) job of this id, if there is one.
@@ -86,7 +89,19 @@ fn new_job(id: &str, files: Vec<String>, state: &'static str, build: Option<Buil
     let mut map = jobs().lock().unwrap_or_else(|e| e.into_inner());
     let seq = map.get(id).map_or_else(|| SEQ.fetch_add(1, Ordering::Relaxed), |old| old.0.lock().unwrap_or_else(|e| e.into_inner()).seq);
     let job = Arc::new((
-        Mutex::new(Job { seq, id: id.into(), state, files, total: 0, done: 0, base: 0, speed: 0.0, error: String::new(), tick: (Instant::now(), 0), build }),
+        Mutex::new(Job {
+            seq,
+            id: id.into(),
+            state,
+            files,
+            total: 0,
+            done: 0,
+            base: 0,
+            speed: 0.0,
+            error: String::new(),
+            tick: (Instant::now(), 0),
+            build,
+        }),
         AtomicBool::new(false),
     ));
     map.insert(id.to_owned(), job.clone());
@@ -124,11 +139,19 @@ enum Stop {
 async fn run(job: Shared, files: Vec<(String, PathBuf)>, after: Option<After>) {
     set(&job, |j| j.state = "running");
     let result: Result<(), Stop> = async {
-        let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(30)).read_timeout(Duration::from_secs(60)).build().map_err(|e| Stop::Failed(e.to_string()))?;
+        let client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(30))
+            .read_timeout(Duration::from_secs(60))
+            .build()
+            .map_err(|e| Stop::Failed(e.to_string()))?;
         let mut sizes = Vec::new();
         for (url, dest) in &files {
             let whole = dest.exists() && !part_of(dest).exists();
-            sizes.push(if whole { std::fs::metadata(dest).map(|m| m.len()).unwrap_or(0) } else { remote_size(&client, url).await.map_err(Stop::Failed)? });
+            sizes.push(if whole {
+                std::fs::metadata(dest).map(|m| m.len()).unwrap_or(0)
+            } else {
+                remote_size(&client, url).await.map_err(Stop::Failed)?
+            });
         }
         set(&job, |j| j.total = sizes.iter().sum());
         for ((url, dest), size) in files.iter().zip(sizes) {
@@ -216,7 +239,14 @@ async fn fetch_one(client: &reqwest::Client, url: &str, dest: &Path, job: &Share
                 have = 0;
                 set(job, |j| j.done = j.base);
             }
-            let mut file = tokio::fs::OpenOptions::new().create(true).write(true).append(have > 0).truncate(have == 0).open(&part).await.map_err(|e| fail(&e))?;
+            let mut file = tokio::fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .append(have > 0)
+                .truncate(have == 0)
+                .open(&part)
+                .await
+                .map_err(|e| fail(&e))?;
             while let Some(chunk) = resp.chunk().await.map_err(|e| fail(&e))? {
                 if job.1.load(Ordering::Relaxed) {
                     return Err(Stop::Cancelled);
@@ -310,21 +340,22 @@ pub fn start_command(id: &str, script: &str, cwd: &Path, env: Vec<(String, Strin
 
 async fn run_script(job: &Shared, script: &str, cwd: &Path, env: Vec<(String, String)>) -> Result<(), Stop> {
     use tokio::io::AsyncBufReadExt;
-    let mut child = tokio::process::Command::new("bash")
-        .arg("-c")
-        .arg(script)
-        .current_dir(cwd)
-        .envs(env)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .process_group(0)
-        .spawn()
-        .map_err(|e| Stop::Failed(e.to_string()))?;
+    let mut command = tokio::process::Command::new("bash");
+    command.arg("-c").arg(script).current_dir(cwd).envs(env).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped());
+    // A build runs as its own process group so stopping it also stops what it started.
+    #[cfg(unix)]
+    command.process_group(0);
+    let mut child = command.spawn().map_err(|e| Stop::Failed(e.to_string()))?;
     let pid = child.id().unwrap_or(0) as i32;
     let mut lines = tokio::io::BufReader::new(child.stdout.take().expect("stdout is piped")).lines();
     let stop_group = || {
+        #[cfg(unix)]
+        {
         // SAFETY: signalling the process group this job started.
         unsafe { libc::killpg(pid, libc::SIGTERM) };
+        }
+        #[cfg(not(unix))]
+        let _ = pid;
     };
     loop {
         let line = tokio::select! {

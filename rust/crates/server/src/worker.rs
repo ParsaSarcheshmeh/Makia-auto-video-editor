@@ -67,8 +67,17 @@ const R_PROGRESS: u8 = 20;
 const R_READY: u8 = 21;
 
 /// Headers that belong to one connection and must not be passed on (RFC 9110 §7.6.1).
-const HOP: &[&str] =
-    &["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade"];
+const HOP: &[&str] = &[
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "proxy-connection",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+];
 /// Headers that claim another client address; the helper is told the real one instead.
 const FORGED: &[&str] = &["x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "forwarded"];
 
@@ -197,7 +206,8 @@ impl Worker {
     /// Passes `req` (from `peer`) to the helper and returns its answer, streamed.
     pub async fn forward(&self, req: Request, peer: SocketAddr) -> Response {
         if !self.inner.enabled {
-            return ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "This part of the studio needs its Python helper, which is not running").into_response();
+            return ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "This part of the studio needs its Python helper, which is not running")
+                .into_response();
         }
         let path_raw = req.uri().path().to_owned();
         if path_raw.starts_with("/internal/") || req.headers().contains_key(header::UPGRADE) {
@@ -365,26 +375,31 @@ impl http_body::Body for Answer {
 }
 
 fn spawn(python: &PathBuf, root: &PathBuf, env: &[(String, String)]) -> std::io::Result<Child> {
-    Command::new(python)
-        .arg("backend/worker.py")
+    let mut cmd = Command::new(python);
+    cmd.arg("backend/worker.py")
         .current_dir(root)
         .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
         .env("PYTHONUNBUFFERED", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .process_group(0)
-        .kill_on_drop(true)
-        .spawn()
+        .kill_on_drop(true);
+    // Its own process group lets one signal reach the helper and every engine it started (Unix only).
+    #[cfg(unix)]
+    cmd.process_group(0);
+    cmd.spawn()
 }
 
 /// One SIGINT to the helper's process group: the helper and the engines it started in its own group, each exactly
 /// once, as a Ctrl+C in a terminal would. Engines it starts in a session of their own (llama-server) are stopped by
 /// the helper itself while it shuts down.
 fn interrupt(child: &Child) {
+    #[cfg(unix)]
     if let Some(pid) = child.id() {
         // SAFETY: kill(2) on the process group we created for this child (`process_group(0)` makes its pgid = its pid).
         unsafe { libc::kill(-(pid as libc::pid_t), libc::SIGINT) };
     }
+    #[cfg(not(unix))]
+    let _ = child;
 }
 
 /// Writes queued frames to the helper's stdin, in order.
@@ -430,11 +445,7 @@ async fn read_frames(mut stdout: ChildStdout, worker: Worker, hub: Arc<Hub>, rea
                 let status = v["status"].as_u64().unwrap_or(500) as u16;
                 let headers = v["headers"]
                     .as_array()
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(|p| Some((p.get(0)?.as_str()?.to_owned(), p.get(1)?.as_str()?.to_owned())))
-                            .collect()
-                    })
+                    .map(|a| a.iter().filter_map(|p| Some((p.get(0)?.as_str()?.to_owned(), p.get(1)?.as_str()?.to_owned()))).collect())
                     .unwrap_or_default();
                 Event::Head(status, headers)
             }

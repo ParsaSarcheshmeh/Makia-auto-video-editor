@@ -16,8 +16,19 @@ pub fn now() -> f64 {
 /// A file's modification time as Python's `stat().st_mtime` computes it (seconds + nanoseconds × 1e-9, so the float
 /// is the same to the last bit and sorting or comparing with Python's values agrees).
 pub fn mtime(meta: &std::fs::Metadata) -> f64 {
-    use std::os::unix::fs::MetadataExt;
-    meta.mtime() as f64 + meta.mtime_nsec() as f64 * 1e-9
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        meta.mtime() as f64 + meta.mtime_nsec() as f64 * 1e-9
+    }
+    #[cfg(not(unix))]
+    {
+        meta.modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0)
+    }
 }
 
 /// `n` random lowercase hex characters (Python's `uuid.uuid4().hex[:n]`).
@@ -25,6 +36,20 @@ pub fn random_id(n: usize) -> String {
     let mut s = crate::random_hex(n.div_ceil(2)).unwrap_or_else(|_| format!("{:0n$x}", now().to_bits()));
     s.truncate(n);
     s
+}
+
+/// Permissions for a settings file: only this user may read it. Windows uses its own ACLs, so there the default is
+/// already private to the account.
+pub fn private_permissions() -> std::fs::Permissions {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::Permissions::from_mode(0o600)
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::Permissions::from_readonly(false)
+    }
 }
 
 /// Writes `text` to `path` through a temporary file renamed over it, so a crash while saving never leaves half a file.

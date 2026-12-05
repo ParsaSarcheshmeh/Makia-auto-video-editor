@@ -141,6 +141,21 @@ public class MainActivityTest {
         }
     }
 
+    @Test @Config(sdk = 35)
+    public void fullStudioWindowRefusesCleartextAndMissingSession() {
+        Intent cleartext = new Intent();
+        cleartext.putExtra(WebActivity.ORIGIN, "http://192.168.1.10:8000");
+        cleartext.putExtra(WebActivity.COOKIE, "vs_remote=not-a-real-session");
+        try (var controller = Robolectric.buildActivity(WebActivity.class, cleartext).setup()) {
+            assertTrue(controller.get().isFinishing());
+        }
+        Intent missing = new Intent();
+        missing.putExtra(WebActivity.ORIGIN, "https://studio.example.com");
+        try (var controller = Robolectric.buildActivity(WebActivity.class, missing).setup()) {
+            assertTrue(controller.get().isFinishing());
+        }
+    }
+
     private static void choose(View button, int item) {
         button.performClick();
         shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(item);

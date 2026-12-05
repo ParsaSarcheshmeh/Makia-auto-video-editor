@@ -53,7 +53,11 @@ async fn main() {
 }
 
 async fn print_ass(cfg: &Config, file: &str) {
-    let text = if file == "-" { std::io::read_to_string(std::io::stdin()).unwrap_or_default() } else { std::fs::read_to_string(file).unwrap_or_default() };
+    let text = if file == "-" {
+        std::io::read_to_string(std::io::stdin()).unwrap_or_default()
+    } else {
+        std::fs::read_to_string(file).unwrap_or_default()
+    };
     let job: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     let captions = job.get("captions").and_then(|c| c.as_array()).cloned().unwrap_or_default();
     let preset = job.get("preset").and_then(|p| p.as_object()).cloned().unwrap_or_default();
@@ -63,6 +67,7 @@ async fn print_ass(cfg: &Config, file: &str) {
 }
 
 /// Resolves on Ctrl+C (SIGINT, also what the systemd unit sends) or SIGTERM.
+#[cfg(unix)]
 async fn stop_signal() {
     use tokio::signal::unix::{SignalKind, signal};
     let mut term = signal(SignalKind::terminate()).expect("a SIGTERM handler can be installed");
@@ -71,4 +76,10 @@ async fn stop_signal() {
         _ = term.recv() => {}
         _ = int.recv() => {}
     }
+}
+
+/// Windows has no POSIX signals: Ctrl+C is the one shutdown the console delivers.
+#[cfg(not(unix))]
+async fn stop_signal() {
+    tokio::signal::ctrl_c().await.expect("a Ctrl+C handler can be installed");
 }
