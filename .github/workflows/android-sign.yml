@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'ParsaSarcheshmeh/Video-Editor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'ParsaSarcheshmeh/Makia-auto-video-editor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -58,7 +58,7 @@ jobs:
           retention-days: 2
 
   sign:
-    if: github.repository == 'ParsaSarcheshmeh/Video-Editor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'ParsaSarcheshmeh/Makia-auto-video-editor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
