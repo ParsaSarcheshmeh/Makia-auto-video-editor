@@ -104,7 +104,7 @@ impl Settings {
         let tmp = path.with_extension("tmp");
         let text = serde_json::to_string_pretty(&data).unwrap_or_else(|_| "{}".into());
         let saved = std::fs::write(&tmp, text).and_then(|_| {
-            std::fs::set_permissions(&tmp, crate::util::private_permissions())?;
+            crate::util::make_private(&tmp)?;
             std::fs::rename(&tmp, path)
         });
         if let Err(e) = saved {

@@ -38,17 +38,18 @@ pub fn random_id(n: usize) -> String {
     s
 }
 
-/// Permissions for a settings file: only this user may read it. Windows uses its own ACLs, so there the default is
-/// already private to the account.
-pub fn private_permissions() -> std::fs::Permissions {
+/// Restricts a settings file to this user. Unix needs the 0600 mode for that; Windows files inherit the account's own
+/// ACLs, so there is no mode to set and `std::fs::Permissions` cannot be built there at all.
+pub fn make_private(path: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::Permissions::from_mode(0o600)
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
     }
     #[cfg(not(unix))]
     {
-        std::fs::Permissions::from_readonly(false)
+        let _ = path;
+        Ok(())
     }
 }
 

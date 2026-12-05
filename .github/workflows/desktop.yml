@@ -4,10 +4,16 @@ name: Desktop apps
 # studio needs on first start (see rust/crates/desktop/src/bootstrap.rs).
 #
 # On a v* release tag the installers are added to the same GitHub release the Linux installer publishes, so one release
-# carries the whole editor. Run it by hand (workflow_dispatch) to only build and keep the bundles as artifacts.
+# carries the whole editor. Run it by hand (workflow_dispatch) to only build and keep the bundles as artifacts, or give
+# release_tag to add them to an existing release.
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional GitHub release to add the installers to (for example v0.2.0)
+        required: false
+        type: string
   push:
     tags: ['v*']
 
@@ -85,15 +91,16 @@ jobs:
           if-no-files-found: error
 
       - name: Add the installers to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
           # The Linux release job creates the release; it can take a few minutes to appear.
           for _ in $(seq 1 60); do
-            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
+            gh release view "$RELEASE_TAG" >/dev/null 2>&1 && break
             sleep 20
           done
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release upload "$RELEASE_TAG" dist/* --clobber

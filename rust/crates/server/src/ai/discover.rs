@@ -550,6 +550,7 @@ mod tests {
         assert_eq!(with, ["minicpmV4-7.gguf"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_studios_own_folder_and_duplicates_are_skipped() {
         let dir = tempfile::tempdir().unwrap();

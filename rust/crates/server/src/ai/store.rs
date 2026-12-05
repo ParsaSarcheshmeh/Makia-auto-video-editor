@@ -107,7 +107,7 @@ fn save(cfg: &Config, data: &Map<String, Value>) -> std::io::Result<()> {
     f.write_all(&crate::util::pretty(&Value::Object(data.clone())))?;
     drop(f);
     std::fs::rename(&tmp, &path)?;
-    std::fs::set_permissions(&path, crate::util::private_permissions())
+    crate::util::make_private(&path)
 }
 
 /// Python's `urlparse` pieces the checks need: (scheme, netloc, path), with Python's scheme rule.

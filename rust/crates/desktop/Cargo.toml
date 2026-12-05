@@ -19,12 +19,9 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "j
 sha2 = "0.10"
 serde_json = "1"
 
-# Linux keeps OpenCV's exact mask renderer; Windows and macOS build the server without it (a pure-Rust version is used
-# there instead), because OpenCV is a system library those platforms do not ship.
-[target.'cfg(target_os = "linux")'.dependencies]
-videostudio = { path = "../server" }
-
-[target.'cfg(not(target_os = "linux"))'.dependencies]
+# The bundled app is download-and-run, so it never links a system library the user may not have. OpenCV stays a
+# feature of the server built on the machine that runs it; here every platform uses the pure-Rust mask renderer, which
+# the server's parity test keeps equal to OpenCV's.
 videostudio = { path = "../server", default-features = false }
 
 [dev-dependencies]

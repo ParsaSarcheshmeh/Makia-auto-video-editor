@@ -667,9 +667,13 @@ mod tests {
         assert_eq!(resolve_media_path(&c, Some("")).unwrap_err().0, StatusCode::BAD_REQUEST);
         assert_eq!(resolve_media_path(&c, None).unwrap_err().0, StatusCode::BAD_REQUEST);
 
-        // A symbolic link inside an allowed folder is judged by where it points.
-        std::os::unix::fs::symlink(dir.path().join("outside.mp4"), c.output.join("link.mp4")).unwrap();
-        assert_eq!(ok(&c.output.join("link.mp4")), Err(StatusCode::FORBIDDEN));
+        // A symbolic link inside an allowed folder is judged by where it points. Windows needs a privilege for
+        // symlinks, so the rule is checked where they can always be made.
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.path().join("outside.mp4"), c.output.join("link.mp4")).unwrap();
+            assert_eq!(ok(&c.output.join("link.mp4")), Err(StatusCode::FORBIDDEN));
+        }
     }
 
     #[test]

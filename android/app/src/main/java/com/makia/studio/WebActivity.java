@@ -1,11 +1,14 @@
 package com.makia.studio;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.Manifest;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.PermissionRequest;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
@@ -90,7 +93,17 @@ public final class WebActivity extends Activity {
             }
         });
         setContentView(web);
+        // Android 13 and newer deliver the back gesture to this callback, not to onBackPressed.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+        }
         web.loadUrl(origin + "/");
+    }
+
+    /** Back leaves the studio one page at a time, and closes it from its first page. */
+    private void goBack() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else finish();
     }
 
     /** Lets the editor open Android's document picker and use the camera/microphone only after system permission. */
@@ -135,9 +148,10 @@ public final class WebActivity extends Activity {
         callback.onReceiveValue(selected);
     }
 
+    // Below Android 13 this is the only back entry point; the check wants the dispatcher, which is used above.
+    @SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        goBack();
     }
 
     @Override protected void onDestroy() {

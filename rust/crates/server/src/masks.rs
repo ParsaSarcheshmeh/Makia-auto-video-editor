@@ -274,6 +274,8 @@ pub async fn route(axum::extract::Query(q): axum::extract::Query<std::collection
 
 #[cfg(test)]
 mod tests {
+    // The only test here compares against OpenCV, so without that feature the module is empty.
+    #[cfg(feature = "opencv")]
     use super::*;
 
     /// The pure renderer (Windows and macOS) must draw what OpenCV draws on Linux, so a mask looks the same wherever the

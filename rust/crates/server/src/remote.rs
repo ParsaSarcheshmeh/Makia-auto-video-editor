@@ -85,7 +85,11 @@ impl Settings {
         }
         let file = std::fs::File::open(file).map_err(|_| invalid("cannot read remote token file"))?;
         let info = file.metadata()?;
-        if !info.is_file() || info.permissions().mode() & 0o077 != 0 {
+        #[cfg(unix)]
+        let too_open = !info.is_file() || info.permissions().mode() & 0o077 != 0;
+        #[cfg(not(unix))]
+        let too_open = !info.is_file();
+        if too_open {
             return Err(invalid("remote token file must be a private regular file (0600 or 0400)"));
         }
         let mut token = String::new();
