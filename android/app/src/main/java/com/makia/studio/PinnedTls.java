@@ -1,6 +1,7 @@
 package com.makia.studio;
 
 import android.net.http.SslCertificate;
+import android.os.Build;
 
 import java.security.MessageDigest;
 import java.security.cert.CertificateException;
@@ -45,9 +46,13 @@ final class PinnedTls {
     }
 
     static boolean matches(SslCertificate certificate, String pin) {
-        if (certificate == null) return false;
-        try { return matches(certificate.getX509Certificate(), pin); }
-        catch (RuntimeException ignored) { return false; }
+        // SslCertificate exposes the X509Certificate only from API 29. Older phones fail closed for the WebView;
+        // the native API is unaffected because its trust manager receives an X509Certificate directly.
+        if (certificate != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try { return matches(certificate.getX509Certificate(), pin); }
+            catch (RuntimeException ignored) { return false; }
+        }
+        return false;
     }
 
     static String hash(byte[] encoded) {
