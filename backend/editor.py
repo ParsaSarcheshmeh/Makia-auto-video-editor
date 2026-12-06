@@ -598,6 +598,7 @@ def _layer_segments(
     if opacity < 0.999:
         chain.append(f"colorchannelmixer=aa={opacity:.3f}")
     still = _is_still(layer)
+    push_scale = None
     if still:
         # The copies sit on the video's own frame times (k / fps), from the frame at or just before `show_from` to one past
         # `show_to`: a fade then has exactly the strength it should have on each frame of the video, not that of a moment earlier.
@@ -611,13 +612,18 @@ def _layer_segments(
             # 0 at the start of the move, 1 at its end; a pull-out runs the same move backwards.
             along = f"clip((t-{a:.3f})/{max(0.05, b - a):.3f},0,1)"
             grow = f"(1+{abs(push):.4f}*{along if push > 0 else f'(1-{along})'})"
-            chain.append(f"scale=w='round({pixels}*{grow})':h=-1:eval=frame:flags=bilinear")
+            # Held back until after the fades: this scale changes the picture's width every frame (that is the move), and
+            # `fade` refuses a stream whose size changes under it ("Frame size or format changed without filter graph
+            # reinitialization"), which takes the whole export down with it.
+            push_scale = f"scale=w='round({pixels}*{grow})':h=-1:eval=frame:flags=bilinear"
     fade_in = _clamp(layer.get("fade_in", 0), 0, 5)
     fade_out = _clamp(layer.get("fade_out", 0), 0, 5)
     if fade_in > 0.01:
         chain.append(f"fade=t=in:st={show_from:.3f}:d={fade_in:.3f}:alpha=1")
     if fade_out > 0.01:
         chain.append(f"fade=t=out:st={max(show_from, show_to - fade_out):.3f}:d={fade_out:.3f}:alpha=1")
+    if push_scale:
+        chain.append(push_scale)
     label = f"vo{index}"
     eof = ":eof_action=pass" if layer.get("kind") == "video" or still else ""
     return [

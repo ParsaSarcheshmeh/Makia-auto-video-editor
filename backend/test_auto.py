@@ -566,6 +566,10 @@ def test_still_pictures_get_a_slow_move() -> None:
     assert "eval=frame" in filters[0] and "0.0600" in filters[0] and "(t-2.000)/4.000" in filters[0]
     still, _ = editor._layer_segments(1, {"path": "p.png", "kind": "image", "start": 2, "end": 6, "scale": 50}, "v", 1000, _timing(editor), 30.0)
     assert "eval=frame" not in still[0]
+    # the move resizes the picture on every frame, and `fade` stops the whole export on a stream whose size changes under
+    # it ("Frame size or format changed without filter graph reinitialization"): the fades have to run before the scale.
+    faded, _ = editor._layer_segments(1, {"path": "p.png", "kind": "image", "start": 2, "end": 6, "scale": 50, "push": 0.06, "fade_in": 0.4, "fade_out": 0.4}, "v", 1000, _timing(editor), 30.0)
+    assert faded[0].index("fade=t=in") < faded[0].index("fade=t=out") < faded[0].index("eval=frame")
 
 
 def _timing(editor: Any) -> Any:
