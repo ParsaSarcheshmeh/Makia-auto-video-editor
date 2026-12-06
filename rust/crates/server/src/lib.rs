@@ -46,6 +46,9 @@ pub mod preview_proxy;
 pub mod progress;
 pub mod quality;
 mod remote;
+mod remote_compression;
+mod remote_control;
+mod remote_model;
 pub mod sharing;
 pub mod subtitle_out;
 pub mod tools;
@@ -292,6 +295,13 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     let Some(listener) = bind_when_free(cfg.listen, &mut shutdown).await? else { return Ok(()) };
     let app_pair =
         remote_settings.as_ref().map(|s| pairing::AppPair { origin: s.origin.clone(), token: s.token.clone(), full_ui: s.full_ui });
+    // The phone listener is bound here, but its Router waits for the helper: the control room answers from it.
+    let remote_socket = if let Some(settings) = remote_settings {
+        let addr = settings.listen;
+        Some((tokio::net::TcpListener::bind(addr).await?, settings))
+    } else {
+        None
+    };
     // TCP_NODELAY: without it a small reply (a thumbnail, the page) waits ~40 ms for the client's delayed ACK.
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
@@ -331,13 +341,20 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
 
     // The studio page is built once and shared with the phone listener when full UI is on. That gives a paired phone the
     // very same Router the desktop uses: every tab, every API, the same permission gate.
+    let remote_worker = state.worker.clone();
     let studio = router(state);
-    let remote_listener = if let Some(settings) = remote_settings {
+    let remote_listener = if let Some((listener, settings)) = remote_socket {
         let addr = settings.listen;
-        let listener = tokio::net::TcpListener::bind(addr).await?;
         let page = settings.full_ui.then(|| studio.clone());
         let full = settings.full_ui;
-        let router = remote::router(settings, &cfg.root, tools::binary(&cfg.root, "ffmpeg"), tools::binary(&cfg.root, "ffprobe"), page)?;
+        let router = remote::router(
+            settings,
+            &cfg,
+            remote_worker,
+            tools::binary(&cfg.root, "ffmpeg"),
+            tools::binary(&cfg.root, "ffprobe"),
+            page,
+        )?;
         eprintln!(
             "videostudio: mobile editing proxy target on http://{addr} (HTTPS and Bearer authentication required externally{})",
             if full { "; full studio UI on, session cookie required" } else { "" }

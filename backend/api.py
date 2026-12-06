@@ -1459,6 +1459,30 @@ def _internal_ok(request: Request) -> bool:
     return bool(_FRONT_KEY) and host in ("127.0.0.1", "::1") and hmac.compare_digest(key.encode(), _FRONT_KEY.encode())
 
 
+@app.post("/internal/mobile/assistant-ready")
+def internal_mobile_assistant_ready(request: Request, body: Dict[str, Any]):
+    if not _internal_ok(request):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    from ai.mobile_control import ready
+    return {"ready": ready(body.get("model_id"))}
+
+
+@app.post("/internal/mobile/assistant-chat")
+def internal_mobile_assistant_chat(request: Request, body: Dict[str, Any]):
+    if not _internal_ok(request):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    from ai.mobile_control import answer, Busy, NotReady
+    try:
+        return answer(body)
+    except Busy:
+        raise HTTPException(status_code=429, detail="Mobile assistant is busy") from None
+    except NotReady:
+        raise HTTPException(status_code=503, detail="Local assistant model is not ready") from None
+    except Exception:
+        # Do not leak prompts, runtime URLs, local paths or engine diagnostics to a client.
+        raise HTTPException(status_code=502, detail="Local assistant could not answer") from None
+
+
 @app.get("/internal/ai/runtime")
 def internal_ai_runtime(request: Request):
     """What the engines this process runs are doing, for the AI overview the front door serves."""

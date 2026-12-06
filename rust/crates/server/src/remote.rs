@@ -34,6 +34,9 @@ use tokio::sync::Semaphore;
 use tower::{ServiceExt, service_fn};
 use tower_http::services::ServeFile;
 
+use crate::remote_compression::CompressionPreset;
+use crate::remote_control::{ChatRequest, Control};
+
 const MAX_UPLOAD: u64 = 1024 * 1024 * 1024;
 const MAX_OUTPUT: u64 = 1024 * 1024 * 1024;
 const WORKSPACE_QUOTA: u64 = 8 * 1024 * 1024 * 1024;
@@ -57,6 +60,10 @@ pub(crate) struct Settings {
     pub(crate) origin: Option<String>,
     /// `VIDEOSTUDIO_REMOTE_FULL_UI`: also serve the whole studio page on this listener, behind a session cookie.
     pub(crate) full_ui: bool,
+    /// `VIDEOSTUDIO_REMOTE_CONTROL`: the model-gated control room and assistant for the phone.
+    control: bool,
+    /// `VIDEOSTUDIO_REMOTE_MODEL_INSTALL`: lets the phone ask the host to download the pinned assistant model.
+    model_install: bool,
 }
 
 impl Settings {
@@ -102,7 +109,19 @@ impl Settings {
             std::env::var("VIDEOSTUDIO_REMOTE_FULL_UI").unwrap_or_default().trim().to_ascii_lowercase().as_str(),
             "1" | "true" | "yes" | "on"
         );
-        Ok(Some(Self { listen: SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port), token: token.to_owned(), origin, full_ui }))
+        let control = std::env::var("VIDEOSTUDIO_REMOTE_CONTROL").is_ok_and(|v| v == "1");
+        let model_install = std::env::var("VIDEOSTUDIO_REMOTE_MODEL_INSTALL").is_ok_and(|v| v == "1");
+        if model_install && !control {
+            return Err(invalid("model installation requires VIDEOSTUDIO_REMOTE_CONTROL=1"));
+        }
+        Ok(Some(Self {
+            listen: SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port),
+            token: token.to_owned(),
+            origin,
+            full_ui,
+            control,
+            model_install,
+        }))
     }
 }
 
@@ -169,6 +188,7 @@ impl Sessions {
 
 struct Remote {
     token: String,
+    control: Option<Control>,
     uploads: PathBuf,
     outputs: PathBuf,
     ffmpeg: PathBuf,
@@ -263,6 +283,9 @@ fn private_dir(parent: &Path, name: &str) -> io::Result<PathBuf> {
 fn native_router(shared: Arc<Remote>, with_session: bool) -> Router {
     let mut routes = Router::new()
         .route("/api/health", get(health))
+        .route("/api/mobile/v1/models", get(models))
+        .route("/api/mobile/v1/models/{id}/install", post(install_model))
+        .route("/api/mobile/v1/chat", post(assistant_chat))
         .route("/api/upload", post(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD as usize + 65_536)))
         .route("/api/media/info", post(info))
         .route("/api/media/stream", get(download).head(download))
@@ -277,10 +300,19 @@ fn native_router(shared: Arc<Remote>, with_session: bool) -> Router {
     routes.layer(DefaultBodyLimit::max(8192)).layer(middleware::from_fn_with_state(shared.clone(), gate)).with_state(shared)
 }
 
-pub(crate) fn router(settings: Settings, root: &Path, ffmpeg: PathBuf, ffprobe: PathBuf, studio: Option<Router>) -> io::Result<Router> {
-    let base = private_dir(&root.canonicalize()?, "remote-edit")?;
+pub(crate) fn router(
+    settings: Settings,
+    cfg: &crate::config::Config,
+    worker: crate::worker::Worker,
+    ffmpeg: PathBuf,
+    ffprobe: PathBuf,
+    studio: Option<Router>,
+) -> io::Result<Router> {
+    let base = private_dir(&cfg.root.canonicalize()?, "remote-edit")?;
+    let control = settings.control.then(|| Control::new(cfg.clone(), worker, settings.model_install));
     let shared = Arc::new(Remote {
         token: settings.token,
+        control,
         uploads: private_dir(&base, "uploads")?,
         outputs: private_dir(&base, "outputs")?,
         ffmpeg,
@@ -382,14 +414,29 @@ async fn session(State(st): State<Shared>, req: Request) -> Response {
 /// A token is full permission to the small app API; a session is permission to the whole studio page. Both must come
 /// through HTTPS, and no answer is cached on a shared proxy.
 async fn gate(State(st): State<Shared>, mut req: Request, next: Next) -> Response {
+    let who = if token_ok(&req, &st.token) {
+        Some(Who::Token)
+    } else if session_ok(&req, &st) {
+        Some(Who::Session)
+    } else {
+        None
+    };
     let mut response = if !secure(&req) {
         fail(StatusCode::FORBIDDEN, "Remote editing requires a same-host HTTPS proxy").into_response()
-    } else if token_ok(&req, &st.token) {
-        req.extensions_mut().insert(Who::Token);
-        next.run(req).await
-    } else if session_ok(&req, &st) {
-        req.extensions_mut().insert(Who::Session);
-        next.run(req).await
+    } else if let Some(who) = who {
+        req.extensions_mut().insert(who);
+        // The control room holds uploads and exports back until its assistant model and local helper are ready,
+        // so a phone is told what is missing instead of starting work the host cannot finish.
+        let controlled = st.control.is_some()
+            && req.method() == axum::http::Method::POST
+            && matches!(req.uri().path(), "/api/upload" | "/api/edit/export");
+        match (&st.control, controlled) {
+            (Some(control), true) => match control.require_ready().await {
+                Ok(()) => next.run(req).await,
+                Err(error) => error.into_response(),
+            },
+            _ => next.run(req).await,
+        }
     } else {
         let mut r = fail(StatusCode::UNAUTHORIZED, "A valid remote editing token is required").into_response();
         r.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer realm=\"MakiaAutoVideo\""));
@@ -401,9 +448,36 @@ async fn gate(State(st): State<Shared>, mut req: Request, next: Next) -> Respons
 }
 
 async fn health(State(st): State<Shared>) -> Json<Value> {
-    Json(
-        json!({"status":"ok", "service":"videostudio-ai", "remote_editing":true, "remote_api_version":1, "max_upload_bytes":MAX_UPLOAD, "full_ui":st.full_ui}),
-    )
+    let mut result = json!({
+        "status":"ok", "service":"videostudio-ai", "remote_editing":true, "remote_api_version":1,
+        "max_upload_bytes":MAX_UPLOAD, "full_ui": st.full_ui
+    });
+    if let Some(control) = &st.control {
+        result["control_api_version"] = json!(1);
+        result["capabilities"] = json!(control.capabilities());
+        let (ready, detail) = control.readiness().await;
+        result["assistant_ready"] = json!(ready);
+        result["assistant_detail"] = json!(detail);
+    }
+    Json(result)
+}
+
+fn control(st: &Remote) -> Answer<&Control> {
+    st.control.as_ref().ok_or_else(|| fail(StatusCode::NOT_FOUND, "Mobile controls are disabled"))
+}
+
+async fn models(State(st): State<Shared>) -> Answer<Json<Value>> {
+    Ok(Json(control(&st)?.models()))
+}
+
+async fn install_model(State(st): State<Shared>, RoutePath(id): RoutePath<String>) -> Answer<Json<Value>> {
+    Ok(Json(control(&st)?.install(&id).await?))
+}
+
+async fn assistant_chat(State(st): State<Shared>, payload: Result<Json<ChatRequest>, axum::extract::rejection::JsonRejection>) -> Answer<Json<Value>> {
+    let control = control(&st)?;
+    let Json(payload) = payload.map_err(|_| fail(StatusCode::UNPROCESSABLE_ENTITY, "Invalid message or clip edit state"))?;
+    Ok(Json(control.chat(payload).await?))
 }
 
 #[derive(Copy, Clone)]
@@ -598,6 +672,8 @@ struct Edit {
     speed: f64,
     #[serde(default)]
     rotate: u16,
+    #[serde(default)]
+    compression: Option<CompressionPreset>,
 }
 
 fn publish(st: &Remote, id: &str, data: Value) {
@@ -676,7 +752,8 @@ async fn render(st: &Remote, id: &str, input: &Path, kind: Format, temp: &Path, 
         270 => "transpose=cclock,",
         _ => "",
     };
-    let vf = format!("{rotate}pad=ceil(iw/2)*2:ceil(ih/2)*2,setpts=PTS/{}", edit.speed);
+    let scale = edit.compression.map_or(String::new(), |preset| format!("{},", preset.video_filter()));
+    let vf = format!("{rotate}pad=ceil(iw/2)*2:ceil(ih/2)*2,{scale}setpts=PTS/{}", edit.speed);
     let mut cmd = Command::new(&st.ffmpeg);
     cmd.args([
         "-nostdin",
@@ -712,10 +789,16 @@ async fn render(st: &Remote, id: &str, input: &Path, kind: Format, temp: &Path, 
         "-pix_fmt",
         "yuv420p",
     ]);
+    if let Some(preset) = edit.compression {
+        cmd.args(["-crf", preset.crf()]);
+    }
     if edit.mute || !meta.has_audio {
         cmd.arg("-an");
     } else {
         cmd.args(["-map", "0:a:0", "-af", &format!("atempo={},apad", edit.speed), "-c:a", "aac"]);
+        if let Some(preset) = edit.compression {
+            cmd.args(["-b:a", preset.audio_bitrate()]);
+        }
     }
     let Ok(mut child) = cmd
         .args(["-f", "mp4", "-movflags", "+faststart", "-fs", &MAX_OUTPUT.to_string(), "-n"])
@@ -758,9 +841,21 @@ mod tests {
     fn app(full_ui: bool) -> (Router, String) {
         let dir = tempfile::tempdir().unwrap();
         let token = "a".repeat(64);
-        let settings = Settings { listen: SocketAddr::from(([127, 0, 0, 1], 8043)), token: token.clone(), origin: None, full_ui };
+        let settings = Settings {
+            listen: SocketAddr::from(([127, 0, 0, 1], 8043)),
+            token: token.clone(),
+            origin: None,
+            full_ui,
+            control: false,
+            model_install: false,
+        };
+        let cfg = crate::config::Config::at(dir.path().to_path_buf(), settings.listen, None);
+        // No helper process: the control room is off here, so nothing in these tests reaches the worker.
+        let (worker, _supervisor) =
+            crate::worker::start(None, cfg.root.clone(), cfg.listen, Vec::new(), String::new(), Default::default());
         let page = Router::new().route("/studio/only", get(|| async { "the whole studio" }));
-        let router = router(settings, dir.path(), PathBuf::from("ffmpeg"), PathBuf::from("ffprobe"), full_ui.then_some(page)).unwrap();
+        let router =
+            router(settings, &cfg, worker, PathBuf::from("ffmpeg"), PathBuf::from("ffprobe"), full_ui.then_some(page)).unwrap();
         (router, token)
     }
 
