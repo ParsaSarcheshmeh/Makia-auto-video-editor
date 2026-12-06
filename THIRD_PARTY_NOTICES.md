@@ -5,12 +5,12 @@
 The fonts named below are licensed under the SIL Open Font License 1.1.
 Their copyright notices and full license terms are in the linked files.
 
-- Desktop font assets: [Anton](fonts/licenses/OFL-Anton.txt),
-  [Bebas Neue](fonts/licenses/OFL-Bebas-Neue.txt), [Lalezar](fonts/licenses/OFL-Lalezar.txt),
-  [Markazi Text](fonts/licenses/OFL-Markazi-Text.txt), [Montserrat](fonts/licenses/OFL-Montserrat.txt),
-  and [Vazirmatn](fonts/licenses/OFL-Vazirmatn.txt).
-- Fonts included by the web build through Fontsource: [Figtree](fonts/licenses/OFL-Figtree.txt),
-  [Geist Mono](fonts/licenses/OFL-Geist-Mono.txt), and [Vazirmatn](fonts/licenses/OFL-Vazirmatn.txt).
+- Desktop font assets: [Anton](fonts/OFL-Anton.txt),
+  [Bebas Neue](fonts/OFL-Bebas-Neue.txt), [Lalezar](fonts/OFL-Lalezar.txt),
+  [Markazi Text](fonts/OFL-Markazi-Text.txt), [Montserrat](fonts/OFL-Montserrat.txt),
+  and [Vazirmatn](fonts/OFL-Vazirmatn.txt).
+- Fonts included by the web build through Fontsource: [Figtree](fonts/OFL-Figtree.txt),
+  [Geist Mono](fonts/OFL-Geist-Mono.txt), and [Vazirmatn](fonts/OFL-Vazirmatn.txt).
 
 ## Persian word-frequency data
 
