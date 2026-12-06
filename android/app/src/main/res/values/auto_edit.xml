@@ -1,0 +1,9 @@
+<resources>
+    <string name="auto_close">Close</string>
+    <string name="auto_language_auto">Detect automatically</string>
+    <string name="auto_language_english">English</string>
+    <string name="auto_language_persian">Persian</string>
+    <string name="auto_percent">%1$d%%</string>
+    <string name="auto_setting_named">%1$s · %2$s</string>
+    <string name="auto_discarded">Studio job discarded. The source was not deleted.</string>
+</resources>

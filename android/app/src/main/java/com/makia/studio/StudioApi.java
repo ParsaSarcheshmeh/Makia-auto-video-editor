@@ -47,21 +47,23 @@ final class StudioApi {
         return body;
     }
 
-    record Control(boolean assistant, boolean models, boolean install, boolean ready, boolean compression) {
+    record Control(boolean assistant, boolean models, boolean install, boolean ready, boolean compression, boolean autoEdit, boolean autoReady) {
         static Control from(JSONObject body) {
             if (!(body.opt("control_api_version") instanceof Number version) || version.doubleValue() != 1)
-                return new Control(false, false, false, false, false);
+                return new Control(false, false, false, false, false, false, false);
             org.json.JSONArray capabilities = body.optJSONArray("capabilities");
-            boolean assistant = false, models = false, install = false, compression = false;
+            boolean assistant = false, models = false, install = false, compression = false, autoEdit = false;
             if (capabilities != null) for (int i = 0; i < Math.min(32, capabilities.length()); i++) {
                 String capability = capabilities.optString(i);
                 assistant |= "assistant".equals(capability);
                 models |= "model_catalog".equals(capability);
                 install |= "model_install".equals(capability);
                 compression |= "compression_presets".equals(capability);
+                autoEdit |= "auto_edit".equals(capability);
             }
             return new Control(assistant, models, install && models,
-                    assistant && Boolean.TRUE.equals(body.opt("assistant_ready")), compression);
+                    assistant && Boolean.TRUE.equals(body.opt("assistant_ready")), compression, autoEdit,
+                    autoEdit && Boolean.TRUE.equals(body.opt("auto_edit_ready")));
         }
     }
 
@@ -130,6 +132,83 @@ final class StudioApi {
     private static boolean validModelId(String id) { return id.matches("[a-z0-9][a-z0-9_-]{0,47}"); }
     private static String bounded(String input, int cap) { return input.length() > cap ? input.substring(0, cap) : input; }
 
+    record AutoOptions(String language, boolean captions, boolean tighten, boolean enhance, boolean chapters, boolean images, boolean music) {
+        JSONObject json() throws Exception {
+            if (!"auto".equals(language) && !"en".equals(language) && !"fa".equals(language))
+                throw new IOException("Unsupported Auto Edit language.");
+            return new JSONObject().put("language", language).put("captions", captions).put("tighten", tighten)
+                    .put("enhance", enhance).put("chapters", chapters).put("images", images).put("music", music);
+        }
+    }
+
+    record AutoJob(String id, String status, String stage, String message, int progress,
+                   boolean canRetry, boolean canReview, boolean canExport, boolean canDiscard, String output) {
+        boolean processing() { return "queued".equals(status) || "running".equals(status) || "exporting".equals(status); }
+        boolean terminal() { return "completed".equals(status) || "cancelled".equals(status) || "failed".equals(status); }
+        boolean reviewing() { return "review_ready".equals(status) || "completed".equals(status); }
+        static AutoJob parse(JSONObject value, String expected) throws IOException {
+            String raw = value.optString("job_id"), state = value.optString("status");
+            String id = checkedIdentifier(raw);
+            if ((expected != null && !expected.equals(id)) ||
+                !state.matches("prepared|queued|running|cancelled|failed|review_ready|exporting|completed"))
+                throw new IOException("The server returned an invalid Auto Edit job.");
+            int progress = value.optInt("progress", -1);
+            if (progress < -1 || progress > 100) progress = -1;
+            String output = value.optString("output_asset", "");
+            if (!output.isEmpty()) output = checkedIdentifier(output);
+            return new AutoJob(id, state, bounded(value.optString("stage"), 80), bounded(value.optString("message"), 240), progress,
+                    value.optBoolean("can_retry"), value.optBoolean("can_review"), value.optBoolean("can_export"), value.optBoolean("can_discard"), output);
+        }
+    }
+
+    AutoJob prepareAuto(String path, AutoOptions options) throws Exception {
+        return prepareAuto(path, options.json());
+    }
+
+    AutoJob prepareAuto(String path, JSONObject options) throws Exception {
+        JSONObject message = new JSONObject().put("video_path", mediaHandle(path)).put("options", options);
+        return AutoJob.parse(request("POST", "/api/mobile/v1/auto/prepare", message), null);
+    }
+
+    JSONObject autoOptions() throws Exception { return request("GET", "/api/mobile/v1/auto/options", null); }
+
+    AutoJob autoState(String id) throws Exception {
+        String safe = checkedIdentifier(id);
+        return AutoJob.parse(request("GET", autoRoute(safe), null), safe);
+    }
+
+    AutoJob autoAction(String id, String action) throws Exception {
+        if (!"start".equals(action) && !"retry".equals(action) && !"cancel".equals(action) && !"export".equals(action))
+            throw new IOException("Unsupported Auto Edit action.");
+        String safe = checkedIdentifier(id);
+        return AutoJob.parse(request("POST", autoRoute(safe) + "/" + action, new JSONObject()), safe);
+    }
+
+    void discardAuto(String id) throws Exception {
+        HttpURLConnection request = open("DELETE", autoRoute(id));
+        try {
+            status(request);
+            if (request.getResponseCode() != 204) throw new IOException("Studio did not confirm the discard.");
+        } finally { close(request); }
+    }
+
+    JSONObject autoReview(String id) throws Exception {
+        return request("GET", autoRoute(id) + "/review", null);
+    }
+
+    long autoAsset(String id, String asset, OutputStream out, long expected, long cap, Progress progress) throws Exception {
+        if (!"preview".equals(asset) && !"output".equals(asset)) throw new IOException("Invalid Studio Auto Edit asset.");
+        return downloadRoute(autoRoute(id) + "/assets/" + asset, out, expected, cap, progress);
+    }
+
+    private static String autoRoute(String id) throws IOException { return "/api/mobile/v1/auto/" + checkedIdentifier(id); }
+
+    static String checkedIdentifier(String id) throws IOException {
+        if (id == null || !id.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,63}"))
+            throw new IOException("The server returned an invalid Auto Edit reference.");
+        return id;
+    }
+
     JSONObject upload(InputStream input, String extension, long size, long limit, Progress progress)
             throws Exception {
         extension = extension.toLowerCase(Locale.ROOT);
@@ -179,7 +258,11 @@ final class StudioApi {
 
     long download(String path, OutputStream out, long expected, long cap, Progress progress) throws Exception {
         mediaHandle(path);
-        HttpURLConnection c = open("GET", "/api/media/stream?path=" + Endpoint.encode(path));
+        return downloadRoute("/api/media/stream?path=" + Endpoint.encode(path), out, expected, cap, progress);
+    }
+
+    private long downloadRoute(String route, OutputStream out, long expected, long cap, Progress progress) throws Exception {
+        HttpURLConnection c = open("GET", route);
         try {
             status(c);
             long len = c.getContentLengthLong();
@@ -187,7 +270,9 @@ final class StudioApi {
             if (len >= 0 && expected >= 0 && len != expected)
                 throw new IOException("The downloaded file size does not match this render.");
             try (InputStream in = c.getInputStream()) {
-                return copy(in, out, Math.min(cap, expected > 0 ? expected : MAX_DOWNLOAD), progress);
+                long copied = copy(in, out, Math.min(cap, expected > 0 ? expected : MAX_DOWNLOAD), progress);
+                if (len >= 0 && len != copied) throw new IOException("The downloaded file is incomplete.");
+                return copied;
             }
         } finally { close(c); }
     }
@@ -220,7 +305,7 @@ final class StudioApi {
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         c.setRequestProperty("Authorization", "Bearer " + token);
-        c.setRequestProperty("Accept", path.startsWith("/api/media/stream") ? "video/mp4, application/octet-stream" : "application/json");
+        c.setRequestProperty("Accept", (path.startsWith("/api/media/stream") || path.startsWith("/api/mobile/v1/auto/") && path.contains("/assets/")) ? "video/mp4, application/octet-stream" : "application/json");
         return c;
     }
 
@@ -244,7 +329,12 @@ final class StudioApi {
         if (code == 413) throw new IOException("The clip exceeds the server or proxy upload limit.");
         if (code == 429 || code == 503) throw new IOException("The server is busy. Try again shortly.");
         if (code >= 300 && code < 400) throw new IOException("Redirect blocked. Use the final Studio HTTPS address.");
-        throw new IOException("Studio returned HTTP " + code + ".");
+        throw new StatusFailure(code);
+    }
+
+    static final class StatusFailure extends IOException {
+        final int code;
+        StatusFailure(int code) { super("Studio returned HTTP " + code + "."); this.code = code; }
     }
 
     private long copy(InputStream from, OutputStream to, long limit, Progress progress) throws IOException {

@@ -45,6 +45,7 @@ import android.widget.VideoView;
 
 import org.json.JSONObject;
 import java.io.IOException;
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Locale;
@@ -59,12 +60,15 @@ public final class MainActivity extends Activity {
     private StudioAppearance.Colors colors;
     private FrameLayout frame;
     private MotionArtwork artwork;
-    private Button appearanceButton, clearDraftButton, roomButton, qualityButton;
+    private Button appearanceButton, clearDraftButton, roomButton, qualityButton, autoButton;
     private int qualityIndex;
     private static final String[] QUALITIES = {"Original size", "Balanced", "Compact"};
     private static final String[] COMPRESSION = {"", "balanced", "compact"};
     private StudioApi.Control remoteControl;
     private ControlRoom controlRoom;
+    private AutoEditPanel autoPanel;
+    private AutoSave autoSave;
+    private record AutoSave(String origin, String job, String asset) {}
     private final ExecutorService controlIo = Executors.newSingleThreadExecutor();
     private final ExecutorService phoneIo = Executors.newSingleThreadExecutor();
     private TextView engineGate;
@@ -76,7 +80,7 @@ public final class MainActivity extends Activity {
     private boolean draftUnavailable, reopenedDraft;
     private final Runnable draftWrite = this::persistDraft;
 
-    private static final int PICK = 10, SAVE = 11, LOCAL_SAVE = 12;
+    private static final int PICK = 10, SAVE = 11, LOCAL_SAVE = 12, AUTO_SAVE = 13;
     private static final long MAX_UPLOAD = 1024L * 1024 * 1024;
     private static final long MIN_SPAN = 50;
     private static final float[] SPEEDS = {.5f, 1f, 1.5f, 2f};
@@ -154,6 +158,7 @@ public final class MainActivity extends Activity {
         build();
         if (mediaUri != null) loadPreview(true);
         updateConnection(); refreshDraftState();
+        controlIo.execute(this::pruneAutoPreviews);
     }
 
     @Override public void onSaveInstanceState(Bundle b) {
@@ -237,6 +242,9 @@ public final class MainActivity extends Activity {
         engineGate.setOnClickListener(v -> openControlRoom());
         engineGate.setFocusable(true); engineGate.setMinimumHeight(dp(32));
         add(content, engineGate, 5);
+        autoButton = button("Auto Edit on Studio", false);
+        autoButton.setOnClickListener(v -> openAutoEdit(true));
+        add(content, autoButton, 5);
 
         stage = new FrameLayout(this);
         stage.setBackground(shape(0xFF100F15, colors.stroke(), 20));
@@ -383,7 +391,44 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void openAutoEdit(boolean check) {
+        if (autoPanel != null) autoPanel.close();
+        if (controlRoom != null) controlRoom.close();
+        autoPanel = new AutoEditPanel(this); autoPanel.show(check);
+    }
+
+    record AutoSource(Uri uri, String name, long size, long limit, long duration) {
+        boolean canUpload() { return size <= limit && duration <= 600_000; }
+    }
+
+    AutoSource autoSource() {
+        return mediaUri == null ? null :
+                new AutoSource(mediaUri, fileName, uploadedSize, Math.min(uploadLimit, 512L * 1024 * 1024), duration);
+    }
+    String pairedOrigin() { return address; }
+
+    void chooseAutoSave(String job, String asset) {
+        if (!connected || !hostSelected() || busy || saving) return;
+        try { StudioApi.checkedIdentifier(job); StudioApi.checkedIdentifier(asset); }
+        catch (IOException invalid) { return; }
+        autoSave = new AutoSave(address, job, asset);
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("video/mp4").putExtra(Intent.EXTRA_TITLE, "Makia-Auto-Edit.mp4");
+        try { startActivityForResult(i, AUTO_SAVE); }
+        catch (android.content.ActivityNotFoundException unsupported) {
+            autoSave = null; toast("Android has no file picker for MP4 output.");
+        }
+    }
+
+    private void pruneAutoPreviews() {
+        File[] files = getCacheDir().listFiles((directory, name) -> name.matches("studio-auto-preview-[0-9]+\\.mp4"));
+        if (files == null) return;
+        long stale = System.currentTimeMillis() - 15 * 60_000L;
+        for (File file : files) if (file.lastModified() > 0 && file.lastModified() < stale) file.delete();
+    }
+
     void openControlRoom() {
+        if (autoPanel != null) autoPanel.close();
         if (controlRoom != null) controlRoom.close();
         controlRoom = new ControlRoom(this); controlRoom.show();
     }
@@ -398,7 +443,7 @@ public final class MainActivity extends Activity {
     Uri activeClip() { return mediaUri; }
     ExecutorService phoneExecutor() { return phoneIo; }
     StudioApi.Control hostControl() { return remoteControl; }
-    StudioApi.Control controlOffline() { return new StudioApi.Control(false, false, false, false, false); }
+    StudioApi.Control controlOffline() { return new StudioApi.Control(false, false, false, false, false, false, false); }
     StudioApi controlClient() { return new StudioApi(new Endpoint(address), token); }
     ExecutorService controlExecutor() { return controlIo; }
     void updateReadiness(StudioApi.Control state) { remoteControl = state; refreshControls(); }
@@ -524,7 +569,7 @@ public final class MainActivity extends Activity {
         e.setPadding(dp(12), dp(9), dp(12), dp(9)); e.setBackground(shape(colors.panel(), colors.stroke(), 10)); return e;
     }
 
-    private void pick() {
+    void pick() {
         if (busy || saving) return;
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION); startActivityForResult(i, PICK);
@@ -532,6 +577,18 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == AUTO_SAVE) {
+            AutoSave previous = autoSave; autoSave = null;
+            if (previous != null && result == RESULT_OK && data != null && data.getData() != null &&
+                    connected && hostSelected() && address.equals(previous.origin())) {
+                Uri target = LocalDraft.source(data.getData().toString());
+                if (target != null) {
+                    openAutoEdit(false);
+                    autoPanel.save(previous.job(), previous.asset(), target);
+                }
+            }
+            return;
+        }
         if (request == LOCAL_SAVE) {
             PendingLocal pending = pendingLocal; pendingLocal = null;
             if (result == RESULT_OK && pending != null && data != null && data.getData() != null)
@@ -913,7 +970,7 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private long safeDiskBudget(ParcelFileDescriptor pfd) {
+    long safeDiskBudget(ParcelFileDescriptor pfd) {
         final long reserve = 32L * 1024 * 1024;
         try {
             if (!OsConstants.S_ISREG(Os.fstat(pfd.getFileDescriptor()).st_mode)) return StudioApi.MAX_DOWNLOAD;
@@ -1056,6 +1113,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         if (controlRoom != null) controlRoom.close();
+        if (autoPanel != null) autoPanel.close();
         if (player != null) {
             resume = video.getCurrentPosition();
             if (video.isPlaying()) { video.pause(); updatePlay(); }
@@ -1092,7 +1150,7 @@ public final class MainActivity extends Activity {
     private static String timecode(long ms) { return time(ms) + String.format(Locale.ROOT, ".%02d", ms % 1000 / 10); }
     private static int percent(long done, long total) { return total > 0 ? (int) Math.min(100L, done * 100L / total) : -1; }
     private static String bytes(long size) { return size > 0 ? String.format(Locale.ROOT, "%.1f MB", size / 1048576d) : "0 MB"; }
-    private static String sourceExtension(String name, String mime) {
+    static String sourceExtension(String name, String mime) {
         if (name != null && name.lastIndexOf('.') >= 0) {
             String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
             if (ext.matches("mp4|mov|mkv|webm|m4v")) return ext;
