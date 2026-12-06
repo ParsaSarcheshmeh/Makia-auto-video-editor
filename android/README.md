@@ -12,7 +12,7 @@ Use JDK 21, Android SDK 36 with Build Tools 36.0.0, and set `ANDROID_HOME` to th
 # Optional local HTTPS transport test: JSON_JAR=/path/to/json.jar ./tests/check-transport.sh
 ```
 
-The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The launcher label is **Makia Auto Video Mobile**. This debug preview installs as `com.makia.studio.motionpreview`, separately from the production ID `com.makia.studio`. Never distribute the debug APK as a production release. This app does not use the desktop editor WebView, does not send telemetry, and does not need broad storage permission.
+A build is split by CPU type, so one APK carries only the native libraries a phone can run: the debug output is `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`, the same for `armeabi-v7a`, `x86` and `x86_64`, plus `app-universal-debug.apk` that runs on any of them. `./gradlew :app:installDebug` picks the right one for a connected phone by itself. The launcher label is **Makia Auto Video Mobile**. This debug preview installs as `com.makia.studio.motionpreview`, separately from the production ID `com.makia.studio`. Never distribute the debug APK as a production release. This app does not use the desktop editor WebView, does not send telemetry, and does not need broad storage permission.
 
 ## Pair by scanning the desktop's code
 
@@ -107,9 +107,20 @@ own permission prompts. A phone has less memory than a laptop, so very large pro
 
 Run `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleRelease`.
 The repository intentionally stores no signing key or passwords. The release
-variant uses the production package and is non-debuggable, but the Gradle
-output `app/build/outputs/apk/release/app-release-unsigned.apk` **cannot** be
-installed or released until the Android release owner signs it.
+variant uses the production package and is non-debuggable, but without a key
+Gradle writes unsigned split APKs
+(`app/build/outputs/apk/release/app-<abi>-release-unsigned.apk` and
+`app-universal-release-unsigned.apk`), and Android refuses to install those with
+"problem parsing the package" until the Android release owner signs them.
+
+To build an installable release APK on your own machine, copy
+`keystore.properties.example` to the git-ignored `keystore.properties`, create
+the key it names once with the `keytool` line in that file, and run
+`assembleRelease` again: Gradle then signs every split, so
+`app/build/outputs/apk/release/app-arm64-v8a-release.apk` installs on a modern
+phone straight away. A phone only accepts an update signed by the same key, so
+keep that keystore and its passwords and reuse them for every later build; the
+debug keystore is never used for a release.
 
 For a direct-download APK, align the unsigned output with the Android SDK
 Build-Tools 36.0.0 `zipalign -P 16 -f 4`, then use `apksigner sign --ks` with

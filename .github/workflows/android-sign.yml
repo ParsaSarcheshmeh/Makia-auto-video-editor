@@ -73,7 +73,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: makia-android-unsigned
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          path: android/app/build/outputs/apk/release/app-*-release-unsigned.apk
           if-no-files-found: error
           retention-days: 2
 
@@ -122,9 +122,18 @@ jobs:
           fi
           [ -n "$expected_version" ] && [ -n "$expected_code" ] || { echo "No Android version to check against."; exit 1; }
           mkdir signed
-          name=Makia-Auto-Video-Mobile.apk
-          bash android/tests/sign-production-apk.sh unsigned/app-release-unsigned.apk "signed/$name" "$expected_version" "$expected_code"
-          (cd signed && sha256sum "$name" > "$name.sha256")
+          shopt -s nullglob
+          candidates=(unsigned/app-*-release-unsigned.apk)
+          [ "${#candidates[@]}" -ge 1 ] || { echo "No unsigned split APK was built."; exit 1; }
+          for apk in "${candidates[@]}"; do
+            abi="${apk##*/}"; abi="${abi#app-}"; abi="${abi%-release-unsigned.apk}"
+            # The universal APK keeps the published name; every CPU split gets its own suffix, so a phone can take
+            # the smaller file that matches it.
+            if [ "$abi" = universal ]; then name=Makia-Auto-Video-Mobile.apk
+            else name="Makia-Auto-Video-Mobile-$abi.apk"; fi
+            bash android/tests/sign-production-apk.sh "$apk" "signed/$name" "$expected_version" "$expected_code"
+            (cd signed && sha256sum "$name" > "$name.sha256")
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: makia-android-signed-candidate
