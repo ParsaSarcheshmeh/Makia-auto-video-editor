@@ -16,8 +16,8 @@ android {
         applicationId 'com.makia.studio'
         minSdk 26
         targetSdk 36
-        versionCode 10
-        versionName '0.3.1'
+        versionCode 11
+        versionName '0.4.0'
     }
     // One APK per CPU type, plus a universal one that runs anywhere. A phone only needs its own: the universal APK
     // carries every onnxruntime build (~73 MB), arm64 alone is about a quarter of that.
@@ -58,6 +58,7 @@ android.testOptions.unitTests.includeAndroidResources = true
 
 dependencies {
     implementation "com.microsoft.onnxruntime:onnxruntime-android:1.22.0"
+    implementation "com.journeyapps:zxing-android-embedded:4.3.0"
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.17'
 }

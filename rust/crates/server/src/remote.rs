@@ -36,6 +36,7 @@ use tower_http::services::ServeFile;
 
 use crate::remote_compression::CompressionPreset;
 use crate::remote_control::{ChatRequest, Control};
+use crate::AppState;
 
 #[path = "remote_auto.rs"]
 mod auto;
@@ -132,6 +133,34 @@ impl Settings {
             auto_edit,
         }))
     }
+
+    /// Settings for the desktop's local, self-signed HTTPS listener. It is token-gated and exposes Auto Edit by
+    /// default because this is the explicit "Pair with phone" path, not an internet-facing deployment.
+    pub(crate) fn lan(port: u16, token: String) -> Self {
+        Self {
+            listen: SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), port),
+            token,
+            origin: None,
+            full_ui: true,
+            control: true,
+            model_install: false,
+            auto_edit: true,
+        }
+    }
+}
+
+/// Builds the native mobile router from the running server state. Keeping this here makes the direct TLS listener and
+/// the reverse-proxied deployment use exactly the same authentication, quotas, and feature gates.
+pub(crate) fn router_for(st: &Arc<AppState>, settings: Settings) -> io::Result<Router> {
+    let page = settings.full_ui.then(|| crate::router(st.clone()));
+    router(
+        settings,
+        &st.cfg,
+        st.worker.clone(),
+        crate::tools::binary(&st.cfg.root, "ffmpeg"),
+        crate::tools::binary(&st.cfg.root, "ffprobe"),
+        page,
+    )
 }
 
 /// `https://studio.example.net`: what the phone is told to call, and nothing more. The app refuses an origin with a path,

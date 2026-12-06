@@ -16,30 +16,32 @@ A build is split by CPU type, so one APK carries only the native libraries a pho
 
 ## Pair by scanning the desktop's code
 
-The desktop's **Share → Pair with phone** card draws a QR code of `makia://pair?o=<https origin>&t=<token>` (the
-**Android app** tab). Turn on the three variables the desktop needs first — `VIDEOSTUDIO_REMOTE_PORT`,
-`VIDEOSTUDIO_REMOTE_TOKEN_FILE` and `VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN` — and the card draws the code instead of telling
-you which one is missing.
+The desktop's **Share → Pair with phone** card is the simple-user path. Press **New code** once; the desktop creates and
+keeps a random pairing token, opens its own HTTPS listener on the home network, and draws
+`makia://pair?o=<https origin>&t=<token>&f=<certificate pin>`. The `f` value pins that one desktop certificate, so a
+domain or public certificate is not required for a same-Wi-Fi pairing.
 
-On the phone, point the camera at the code and open the link: Android hands it to this app (the `makia` scheme is declared
-in `AndroidManifest.xml`), which fills the connect form with the origin and the token and opens it, ready for
-**Connect**. The token is never logged. After a verified pairing it is remembered on the phone AES-GCM-encrypted
-with an Android Keystore key (only ciphertext lives in preferences), so reopening the app reconnects without
-re-typing it; **Forget computer** in the connect dialog erases the remembered pairing.
+On the phone, tap **Connect your computer → Scan QR code** inside Makia Auto Video Mobile. The scanner is built into the
+app; no separate camera app or Google Lens is needed. It validates the HTTPS address, token, and certificate pin,
+fills the connection form, and uses the same **Connect** action as manual pairing. The token and pin are never logged.
+After a verified pairing they are remembered encrypted with an Android Keystore key, so reopening the app reconnects
+without re-typing anything. **Forget computer** erases the saved pairing.
 
-If the camera app will not hand a custom scheme over (some do not), type the same two values into the form; the card
-shows the origin, and the token is in the file named by `VIDEOSTUDIO_REMOTE_TOKEN_FILE`.
+Both devices must be on the same Wi-Fi. The desktop listener uses a port near `8443`; its port and current LAN address
+are already in the QR code. A firewall may need to allow that private-network port. Do not forward it from the router.
+
+For an existing public Studio deployment, the QR can omit `f`: the app then uses Android's normal public-certificate trust
+for the HTTPS domain. A public deployment still needs the existing `VIDEOSTUDIO_REMOTE_PORT`,
+`VIDEOSTUDIO_REMOTE_TOKEN_FILE`, and `VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN` settings.
 
 ## Choose a render node
 
-You need a **Makia Studio server with authenticated remote editing API v1**, not an AI inference provider key or an arbitrary VPS address. Provider, VPS, and Home are three labeled address slots for that same compatible service. The existing Video-Editor owner/admin port is not a compatible public mobile endpoint. Do not expose it.
+You need a **Makia Studio server with authenticated remote editing API v1**, not an AI inference provider key or an arbitrary VPS address. Provider and VPS are public deployment slots; Home laptop is handled automatically by the desktop QR flow above.
 
-- **Provider:** Enter the HTTPS origin your provider gives you for a compatible Studio deployment, and the Studio pairing token.
-- **VPS:** Run Studio’s separate remote editing listener behind your TLS reverse proxy and pair the proxy’s HTTPS origin and Studio token. Keep the owner/admin listener unreachable from the public network.
-- **Home laptop:** Run the same separate ingress on your laptop. Use a DNS name you control (for example, `studio.example.net`), an HTTPS certificate that Android trusts, and local DNS mapping that hostname to the laptop’s LAN address. A DNS-01 certificate challenge can issue a publicly trusted certificate without opening HTTP, HTTPS, or Studio ports to the internet. Bind the reverse proxy to the laptop’s private interface and allow TCP 443 only from your LAN in its firewall; leave the origin services on loopback and do not add router port forwards. Verify the phone resolves the name to your laptop on that Wi-Fi. A private VPN with a trusted HTTPS name is an alternative. A raw LAN HTTP URL or untrusted self-signed certificate is not supported.
+- **Provider/VPS:** Enter the HTTPS origin your provider gives you for a compatible Studio deployment, and its pairing token. Keep the owner/admin listener unreachable from the public network.
+- **Domain deployment:** Use a DNS name you control, a publicly trusted HTTPS certificate, and local DNS/VPN routing to the Studio listener. The QR may omit `f` in this case; Android uses normal certificate validation. Never expose the owner/admin port or add router port forwards.
 
-Enter **only the HTTPS origin**, with no URL path or prefix. The app remembers addresses by slot and, after a
-verified pairing, the encrypted token described above. TLS verification is Android’s normal validation. Redirects are blocked so the token and media cannot be forwarded to a different origin. Source media is uploaded only when you tap **Render MP4**, not when you import or preview it.
+Enter only the HTTPS origin, with no URL path or prefix. Redirects are blocked so the token and media cannot be forwarded to a different origin. Source media is uploaded only when you tap **Render MP4**, not when you import or preview it.
 
 ## No pairing needed: shared links and the browser studio
 

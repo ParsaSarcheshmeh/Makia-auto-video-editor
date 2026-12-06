@@ -28,11 +28,12 @@ interface PairingState {
   code_ttl: number
 }
 
-/** `GET /api/pair/app`: the Android app's route in — an HTTPS origin and the token it authenticates with. */
+/** `GET /api/pair/app`: the Android app's HTTPS origin, token, and optional pinned certificate hash. */
 export interface AppCode {
   available: boolean
   origin?: string
   token?: string
+  pin?: string
   payload?: string
   full_ui?: boolean
   reason?: string
@@ -104,6 +105,7 @@ export const PairPhone: React.FC<PairPhoneProps> = ({ owner, onOpenInEditor }) =
       startedAt.current = Date.now()
       setLeft(fresh.expires_in * 1000)
       setError(null)
+      getJSON<AppCode>('/api/pair/app').then(setApp).catch(() => undefined)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -335,13 +337,19 @@ export const PairPhone: React.FC<PairPhoneProps> = ({ owner, onOpenInEditor }) =
                     {app.origin?.replace(/^https?:\/\//, '')}
                   </p>
                   <p className="text-[10px] text-ink-500 leading-snug">
-                    Point the phone's camera at the code: Makia Auto Video Mobile opens with the server and token filled in.
-                    {app.full_ui ? ' The full editor is enabled on this server too.' : ' Turn on VIDEOSTUDIO_REMOTE_FULL_UI=1 to offer every studio feature on the phone.'}
+                    Open Makia Auto Video Mobile and tap <b className="text-ink-300">Scan QR code</b>. It fills the secure
+                    server, pairing token, and certificate trust automatically.
+                    {app.full_ui ? ' The full editor is enabled on this computer too.' : ' The native AI editor is ready on this computer.'}
                   </p>
+                  {app.pin && (
+                    <p className="text-[9px] text-ink-600 font-mono truncate" title={app.pin}>
+                      certificate pin {app.pin.slice(0, 12)}…
+                    </p>
+                  )}
                 </div>
                 <p className="text-[9px] text-ink-600 text-center flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3 text-emerald-400/70" />
-                  The token travels in the code, nowhere else.
+                  Secure HTTPS pairing; the token and certificate pin are only in this QR.
                 </p>
               </>
             ) : (

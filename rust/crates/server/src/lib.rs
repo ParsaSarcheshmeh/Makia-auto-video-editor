@@ -45,6 +45,7 @@ pub mod presets;
 pub mod preview_proxy;
 pub mod progress;
 pub mod quality;
+mod app_lan;
 mod remote;
 mod remote_compression;
 mod remote_control;
@@ -81,9 +82,11 @@ pub struct AppState {
     pub settings: sharing::Settings,
     /// The QR codes on the Share tab and the phones that scanned them.
     pub pairing: pairing::Pairing,
-    /// The Android app's route in, when `VIDEOSTUDIO_REMOTE_PORT` is set: the origin the phone calls and the token it
-    /// authenticates with. Only the owner (this computer) may ask for it, and only to draw a QR code.
+    /// The Android app's route in: configured deployments use the public origin; desktop sharing uses the local TLS
+    /// listener and a certificate pin from `.pairing/`.
     pub app_pair: Option<pairing::AppPair>,
+    /// Material and the port of the desktop-only HTTPS listener.
+    pub app_lan: app_lan::LanState,
     pub presets: presets::Presets,
     pub memory: learn::Memory,
     pub music_cache: music::SearchCache,
@@ -293,8 +296,34 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
     let remote_settings = remote::Settings::from_env(cfg.listen)?;
     let mut shutdown = Box::pin(shutdown);
     let Some(listener) = bind_when_free(cfg.listen, &mut shutdown).await? else { return Ok(()) };
-    let app_pair =
-        remote_settings.as_ref().map(|s| pairing::AppPair { origin: s.origin.clone(), token: s.token.clone(), full_ui: s.full_ui });
+    let app_pair = remote_settings.as_ref().map(|s| pairing::AppPair {
+        origin: s.origin.clone(),
+        token: s.token.clone(),
+        full_ui: s.full_ui,
+        pin: None,
+    });
+    let local_material = if remote_settings.is_none() {
+        match app_lan::prepare(&cfg) {
+            Ok(material) => Some(material),
+            Err(error) => {
+                eprintln!("videostudio: phone pairing unavailable: {error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let app_pair = match (app_pair, local_material.as_ref()) {
+        (Some(pair), _) => Some(pair),
+        (None, Some(material)) => Some(pairing::AppPair {
+            origin: None,
+            token: material.token.clone(),
+            full_ui: true,
+            pin: Some(material.pin.clone()),
+        }),
+        (None, None) => None,
+    };
+    let app_lan = local_material.map(app_lan::LanState::with).unwrap_or_default();
     // The phone listener is bound here, but its Router waits for the helper: the control room answers from it.
     let remote_socket = if let Some(settings) = remote_settings {
         let addr = settings.listen;
@@ -324,6 +353,7 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
         settings: Default::default(),
         pairing: Default::default(),
         app_pair,
+        app_lan,
         presets: Default::default(),
         memory: Default::default(),
         music_cache: Default::default(),

@@ -64,11 +64,11 @@ Press **Phone** in the header. One card, one QR code, one scan.
 The card offers two phones:
 
 - **Android app** — [Makia Auto Video Mobile](android/README.md) renders the heavy work on the studio and previews on the
-  phone. Scanning the code opens the app with the server and its 64-character token already filled in, instead of typing
-  both. This needs the separate mobile editing listener and the HTTPS name your phone calls (`VIDEOSTUDIO_REMOTE_PORT`,
-  `VIDEOSTUDIO_REMOTE_TOKEN_FILE`, `VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN`); the card says exactly what is missing when it is
-  off. The token travels inside the code and nowhere else. With `VIDEOSTUDIO_REMOTE_FULL_UI=1` the app also has
-  **Open the full studio**: the whole editor, every tab, on the phone (the session cookie lasts twelve hours).
+  phone. Press **Scan QR code** inside the app; the desktop opens a small HTTPS listener on the home network, creates a
+  persistent pairing token, and includes its certificate pin in the QR code, so a normal home laptop needs no domain or
+  manual token entry. For a public deployment, set `VIDEOSTUDIO_REMOTE_PORT`, `VIDEOSTUDIO_REMOTE_TOKEN_FILE`, and
+  `VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN=https://...` behind a real TLS proxy; that QR uses ordinary public HTTPS trust.
+  With `VIDEOSTUDIO_REMOTE_FULL_UI=1` the app also has **Open the full studio**: the whole editor, every tab, on the phone.
 - **Browser** — nothing to install. The code opens the studio on the phone, already signed in, and the same card lists the
   phones that scanned, shows which one is on right now, and signs them all out in one press.
 

@@ -46,6 +46,7 @@ ai_settings.local.json
 
 # Runtime settings written by the studio (holds the LAN secret)
 settings.json
+.pairing/
 
 # Local working notes
 /notes/

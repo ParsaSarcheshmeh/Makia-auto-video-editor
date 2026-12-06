@@ -328,20 +328,23 @@ Two phones can join, and neither one types a long secret. **Phone** in the heade
 
 ### The Android app (Makia Auto Video Mobile)
 
-The app renders on the studio and previews on the phone. It needs three things on the studio side, all off by default:
+The app renders on the studio and previews on the phone. For a normal home laptop, pressing **Pair with phone** opens
+an HTTPS listener on the private network, creates a persistent token, and puts the token plus the self-signed
+certificate pin into the QR code. In the app, press **Scan QR code**; do not use Google Lens and do not type the token.
+The app pins that certificate for this pairing, so the local HTTPS connection is authenticated without a public domain.
+
+For a public deployment, put the listener behind a real TLS proxy and set:
 
 ```bash
-export VIDEOSTUDIO_REMOTE_PORT=8790                        # the mobile editing listener (loopback, behind your TLS proxy)
-export VIDEOSTUDIO_REMOTE_TOKEN_FILE=~/.config/videostudio/remote.token   # 64 hex chars, file mode 0600
-export VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN=https://studio.example.net        # the HTTPS name the phone calls
+export VIDEOSTUDIO_REMOTE_PORT=8790
+export VIDEOSTUDIO_REMOTE_TOKEN_FILE=~/.config/videostudio/remote.token
+export VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN=https://studio.example.net
 ```
 
-With those set, **Pair with phone → Android app** draws a QR code of
-`makia://pair?o=<https origin>&t=<token>`: the phone's camera opens it, the app fills in the server and the token, and
-taps **Verify pairing**. The token is the same one you would otherwise type, so it travels inside the code and nowhere
-else — and the code is only ever drawn for the owner on this computer. Without the three variables the card says which
-one is missing instead of drawing a code that cannot work; [android/README.md](../android/README.md) covers the proxy,
-the certificate and the app itself.
+The public QR omits the local certificate pin and uses Android's normal public HTTPS trust. `VIDEOSTUDIO_REMOTE_FULL_UI=1`
+also gives the app **Open the full studio**, with every editor tab in the WebView. The desktop card shows a clear reason
+instead of drawing a code when a public deployment is incomplete; [android/README.md](../android/README.md) covers the
+proxy and firewall details.
 
 ### Any phone's browser
 

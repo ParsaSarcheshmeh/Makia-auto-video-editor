@@ -16,10 +16,16 @@ final class StudioApi {
 
     private final Endpoint endpoint;
     private final String token;
+    private final String pin;
     private volatile HttpURLConnection connection;
     private volatile boolean cancelled;
 
-    StudioApi(Endpoint endpoint, String token) { this.endpoint = endpoint; this.token = token; }
+    StudioApi(Endpoint endpoint, String token) { this(endpoint, token, ""); }
+    StudioApi(Endpoint endpoint, String token, String pin) {
+        this.endpoint = endpoint;
+        this.token = token;
+        this.pin = pin == null ? "" : pin;
+    }
 
     void cancel() {
         cancelled = true;
@@ -294,6 +300,10 @@ final class StudioApi {
     private HttpURLConnection open(String method, String path) throws Exception {
         if (cancelled) throw new IOException("Operation stopped.");
         HttpURLConnection c = (HttpURLConnection) endpoint.request(path).toURL().openConnection();
+        if (c instanceof javax.net.ssl.HttpsURLConnection https && !pin.isEmpty()) {
+            https.setSSLSocketFactory(PinnedTls.socketFactory(pin));
+            https.setHostnameVerifier(PinnedTls.hostnameVerifier(pin));
+        }
         connection = c;
         if (cancelled) {
             close(c);

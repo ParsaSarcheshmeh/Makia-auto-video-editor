@@ -12,8 +12,10 @@ import android.window.OnBackInvokedDispatcher;
 import android.webkit.PermissionRequest;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
+import android.net.http.SslError;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -29,11 +31,12 @@ import android.widget.Toast;
 public final class WebActivity extends Activity {
     public static final String ORIGIN = "origin";
     public static final String COOKIE = "cookie";
+    public static final String PIN = "pin";
     private static final int PICK_FILE = 73;
     private static final int WEB_PERMISSION = 74;
 
     private WebView web;
-    private String origin;
+    private String origin, pin;
     private ValueCallback<Uri[]> fileResult;
     private PermissionRequest webPermission;
 
@@ -41,6 +44,8 @@ public final class WebActivity extends Activity {
         super.onCreate(bundle);
         String given = getIntent().getStringExtra(ORIGIN);
         String session = getIntent().getStringExtra(COOKIE);
+        pin = getIntent().getStringExtra(PIN);
+        if (pin == null) pin = "";
         if (given == null || session == null) { finish(); return; }
         origin = given.replaceAll("/+$", "");
         if (!origin.startsWith("https://")) { finish(); return; }
@@ -69,6 +74,10 @@ public final class WebActivity extends Activity {
                     catch (Exception ignored) { /* No app handles this link; stay in the studio. */ }
                 }
                 return true;
+            }
+            @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                if (!pin.isEmpty() && PinnedTls.matches(error.getCertificate(), pin)) handler.proceed();
+                else handler.cancel();
             }
         });
         web.setWebChromeClient(new WebChromeClient() {

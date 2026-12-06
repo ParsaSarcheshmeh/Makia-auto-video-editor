@@ -43,23 +43,27 @@ const ONLINE_FOR: f64 = 90.0;
 const MAX_PHONES: usize = 20;
 const MAX_OPENS: u8 = 5;
 
-/// What the Android app needs to pair: the HTTPS origin it calls, and the token it authenticates with. Present only when
-/// the separate mobile editing listener is on (`VIDEOSTUDIO_REMOTE_PORT`), never for a plain desktop install.
+/// What the Android app needs to pair: the HTTPS origin, token, and optional certificate pin. A public domain uses
+/// ordinary system trust (`pin = None`); a desktop LAN listener uses the SHA-256 certificate pin from its QR code.
 #[derive(Clone)]
 pub struct AppPair {
     pub origin: Option<String>,
     pub token: String,
-    /// True when the phone can also open the whole studio, not just the small native cut editor.
     pub full_ui: bool,
+    pub pin: Option<String>,
 }
 
 /// The URI the app understands, in one line small enough for a QR code:
-/// `makia://pair?o=https%3A%2F%2Fstudio.example.net&t=<64 hex>`.
-pub fn app_payload(origin: &str, token: &str) -> String {
+/// `makia://pair?o=https%3A%2F%2Fstudio.example.net&t=<64 hex>&f=<64 hex when self-signed>`.
+pub fn app_payload(origin: &str, token: &str, pin: Option<&str>) -> String {
     const KEEP: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
     let origin = percent_encoding::utf8_percent_encode(origin, KEEP);
-    format!("makia://pair?o={origin}&t={token}")
+    match pin {
+        Some(pin) => format!("makia://pair?o={origin}&t={token}&f={pin}"),
+        None => format!("makia://pair?o={origin}&t={token}"),
+    }
 }
+
 
 /// The codes waiting to be scanned. Kept in memory: a code is good for minutes, and a restart simply means "make a new
 /// one", which the Share tab does by itself.
@@ -210,11 +214,12 @@ fn online(phone: &Value) -> bool {
 /// same router, and the same gate in front of it — a guest is still refused while sharing is off. Returns true when at
 /// least one of those addresses now answers (or the studio was already listening on all of them).
 pub(crate) async fn open_lan(st: &Arc<AppState>) -> bool {
+    let app_open = crate::app_lan::open(st).await.is_some();
     if st.cfg.listen.ip().is_unspecified() {
-        return true; // started with --host 0.0.0.0: the home network is already covered
+        return app_open; // started with --host 0.0.0.0: the home network is already covered
     }
     if st.pairing.lan_open.load(Ordering::Relaxed) {
-        return true;
+        return app_open;
     }
     let port = st.cfg.listen.port();
     let mut opened = false;
@@ -316,27 +321,25 @@ pub async fn app_code(State(st): State<Arc<AppState>>, req: Request) -> Response
         return ApiError::new(StatusCode::FORBIDDEN, "Only the laptop owner can pair the app").into_response();
     }
     let Some(pair) = st.app_pair.as_ref() else {
-        return Json(json!({
-            "available": false,
-            "reason": "The mobile editing API is off. Start the studio with VIDEOSTUDIO_REMOTE_PORT and \
-                       VIDEOSTUDIO_REMOTE_TOKEN_FILE set (see android/README.md).",
-        }))
-        .into_response();
+        return Json(json!({"available": false, "reason": "Phone pairing is unavailable on this studio."})).into_response();
     };
-    let Some(origin) = pair.origin.as_ref() else {
-        return Json(json!({
-            "available": false,
-            "reason": "Set VIDEOSTUDIO_REMOTE_PUBLIC_ORIGIN to the HTTPS name the phone calls, for example \
-                       https://studio.example.net.",
-        }))
-        .into_response();
+    let origin = match pair.origin.clone().or_else(|| st.app_lan.origin()) {
+        Some(origin) => origin,
+        None => {
+            return Json(json!({
+                "available": false,
+                "reason": "Press New code to open the secure phone listener on this computer.",
+            }))
+            .into_response();
+        }
     };
     Json(json!({
         "available": true,
         "origin": origin,
         "token": pair.token,
+        "pin": pair.pin,
         "full_ui": pair.full_ui,
-        "payload": app_payload(origin, &pair.token),
+        "payload": app_payload(&origin, &pair.token, pair.pin.as_deref()),
     }))
     .into_response()
 }

@@ -40,6 +40,8 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 import android.widget.Toast;
 import android.widget.VideoView;
 
@@ -104,9 +106,9 @@ public final class MainActivity extends Activity {
     private long resume;
     private boolean mute;
     private Uri mediaUri;
-    private String fileName, uploadedPath, outputPath, outputName, address = "", token = "";
-    /** What a scanned QR code carried, until the pairing form has been filled in with it. */
-    private String scannedAddress, scannedToken;
+    private String fileName, uploadedPath, outputPath, outputName, address = "", token = "", pin = "";
+    /** What a scanned QR code carried, until the pairing form has been filled in. */
+    private String scannedAddress, scannedToken, scannedPin;
     private StudioApi working;
     private java.util.concurrent.Future<?> localWork;
     private PendingLocal pendingLocal;
@@ -373,17 +375,13 @@ public final class MainActivity extends Activity {
     private void fromPairLink(android.content.Intent intent) {
         android.net.Uri link = intent == null ? null : intent.getData();
         if (link == null || !"makia".equals(link.getScheme()) || !"pair".equals(link.getHost())) return;
-        String origin = link.getQueryParameter("o");
-        String secret = link.getQueryParameter("t");
-        if (origin == null || secret == null) {
-            toast("That code is incomplete. Scan the QR code again.");
-            return;
-        }
         try {
-            scannedAddress = new Endpoint(origin).toString();
-            scannedToken = Endpoint.validateToken(secret);
+            PairLink code = PairLink.parse(link.toString());
+            scannedAddress = code.origin;
+            scannedToken = code.token;
+            scannedPin = code.pin;
         } catch (IllegalArgumentException bad) {
-            toast("That code is not a Studio pairing code.");
+            toast(bad.getMessage());
             return;
         }
         pair();
@@ -391,11 +389,12 @@ public final class MainActivity extends Activity {
 
     /** Opens the desktop editor in a WebView, using a one-time session cookie instead of keeping the token in the page. */
     /** One place where a verified pairing becomes the live connection: the pair dialog and the launch restore. */
-    private void applyPaired(int pairedMode, String pairedAddress, String pairedToken,
+    private void applyPaired(int pairedMode, String pairedAddress, String pairedToken, String pairedPin,
                              long max, boolean full, StudioApi.Control control) {
         mode = Math.max(0, Math.min(MODES.length - 1, pairedMode));
         address = pairedAddress;
         token = pairedToken;
+        pin = pairedPin == null ? "" : pairedPin;
         uploadLimit = max > 0 ? Math.min(max, MAX_UPLOAD) : MAX_UPLOAD;
         connected = true;
         hostEpoch++;
@@ -419,19 +418,21 @@ public final class MainActivity extends Activity {
         final int restoreMode = Math.max(0, Math.min(MODES.length - 1, savedMode));
         final String restoreAddress = saved[0];
         final String restoreToken = saved[1];
+        final String restorePin = saved.length > 3 ? saved[3] : "";
         address = restoreAddress;
         token = restoreToken;
+        pin = restorePin;
         mode = restoreMode;
         io.execute(() -> {
             try {
-                StudioApi api = new StudioApi(new Endpoint(restoreAddress), restoreToken);
+                StudioApi api = new StudioApi(new Endpoint(restoreAddress), restoreToken, restorePin);
                 JSONObject health = api.health();
                 long max = health.optLong("max_upload_bytes", MAX_UPLOAD);
                 boolean full = health.optBoolean("full_ui", false);
                 StudioApi.Control control = StudioApi.Control.from(health);
                 ui.post(() -> {
                     if (destroyed || !restoreAddress.equals(address) || !restoreToken.equals(token)) return;
-                    applyPaired(restoreMode, restoreAddress, restoreToken, max, full, control);
+                    applyPaired(restoreMode, restoreAddress, restoreToken, restorePin, max, full, control);
                     updateConnection();
                 });
             } catch (Exception ignored) {
@@ -531,7 +532,7 @@ public final class MainActivity extends Activity {
 
     private void openFullStudio() {
         if (!connected || !fullUi || busy || saving) return;
-        StudioApi api = new StudioApi(new Endpoint(address), token);
+        StudioApi api = new StudioApi(new Endpoint(address), token, pin);
         toast("Opening the studio…");
         io.execute(() -> {
             try {
@@ -541,6 +542,7 @@ public final class MainActivity extends Activity {
                     Intent intent = new Intent(this, WebActivity.class);
                     intent.putExtra(WebActivity.ORIGIN, address);
                     intent.putExtra(WebActivity.COOKIE, cookie);
+                    intent.putExtra(WebActivity.PIN, pin);
                     startActivity(intent);
                 });
             } catch (Exception failure) {
@@ -602,7 +604,7 @@ public final class MainActivity extends Activity {
     ExecutorService phoneExecutor() { return phoneIo; }
     StudioApi.Control hostControl() { return remoteControl; }
     StudioApi.Control controlOffline() { return new StudioApi.Control(false, false, false, false, false, false, false); }
-    StudioApi controlClient() { return new StudioApi(new Endpoint(address), token); }
+    StudioApi controlClient() { return new StudioApi(new Endpoint(address), token, pin); }
     ExecutorService controlExecutor() { return controlIo; }
     void updateReadiness(StudioApi.Control state) { remoteControl = state; refreshControls(); }
     void hostInstalling(boolean value) { hostInstalling = value; refreshControls(); }
@@ -667,6 +669,7 @@ public final class MainActivity extends Activity {
         EditText key = edit("Studio pairing token", true);
         url.setText(typedUrl[mode]);
         key.setText(typedKey[mode]);
+        Button scan = button("Scan QR code", false);
         int[] slots = {2, 1, 0};
         for (int position = 0; position < slots.length; position++) {
             int i = slots[position];
@@ -682,7 +685,7 @@ public final class MainActivity extends Activity {
             });
             tool(modes, item, position > 0);
         }
-        add(form, modes, 14); add(form, url, 12); add(form, key, 8);
+        add(form, scan, 10); add(form, modes, 14); add(form, url, 12); add(form, key, 8);
         TextView notice = text("Only connect over HTTPS to a computer you trust. The code is remembered on this phone, encrypted.", 12, SOFT, false);
         add(form, notice, 11);
         AlertDialog.Builder builder = new AlertDialog.Builder(dialogContext()).setTitle("Connect your computer").setView(form)
@@ -690,21 +693,31 @@ public final class MainActivity extends Activity {
         if (connected || (pairVault != null && pairVault.hasSaved())) {
             builder.setNeutralButton("Forget computer", (dialog, which) -> {
                 pairVault.clear();
-                connected = false; address = ""; token = ""; remoteControl = null; fullUi = false;
-                resetRemote(); updateConnection(); toast("Forgotten. Pair again any time from here.");
+                connected = false; address = ""; token = ""; pin = ""; remoteControl = null; fullUi = false;
             });
         }
         AlertDialog box = builder.create();
         box.show();
+        scan.setOnClickListener(v -> {
+            box.dismiss();
+            new IntentIntegrator(this)
+                    .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                    .setPrompt("Scan the QR code shown in Makia on your computer")
+                    .setBeepEnabled(false)
+                    .setOrientationLocked(false)
+                    .initiateScan();
+        });
         box.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             Endpoint e; String t;
             try { e = new Endpoint(url.getText().toString()); t = Endpoint.validateToken(key.getText().toString()); }
             catch (IllegalArgumentException invalid) { notice.setText(invalid.getMessage()); notice.setTextColor(errorColor()); return; }
             int proposed = pick[0];
+            String p = scannedAddress != null && scannedToken != null &&
+                    scannedAddress.equals(e.toString()) && scannedToken.equals(t) ? scannedPin : "";
             Button submit = (Button) v;
             if (!submit.isEnabled()) return;
             submit.setEnabled(false); notice.setText(R.string.check_pairing); notice.setTextColor(color(SOFT));
-            StudioApi api = new StudioApi(e, t);
+            StudioApi api = new StudioApi(e, t, p);
             box.setOnDismissListener(ignored -> api.cancel());
             io.execute(() -> {
                 try {
@@ -713,15 +726,11 @@ public final class MainActivity extends Activity {
                     fullUi = health.optBoolean("full_ui", false);
                     StudioApi.Control nextControl = StudioApi.Control.from(health);
                     ui.post(() -> {
-                        if (!box.isShowing() || destroyed) {
-                            return;
-                        }
-                        if (!address.equals(e.toString()) || !token.equals(t)) {
-                            resetRemote();
-                        }
-                        scannedAddress = null; scannedToken = null;
-                        applyPaired(proposed, e.toString(), t, max, fullUi, nextControl);
-                        pairVault.save(address, token, mode);
+                        if (!box.isShowing() || destroyed) return;
+                        if (!address.equals(e.toString()) || !token.equals(t)) resetRemote();
+                        scannedAddress = null; scannedToken = null; scannedPin = null;
+                        applyPaired(proposed, e.toString(), t, p, max, fullUi, nextControl);
+                        pairVault.save(address, token, pin, mode);
                         updateConnection(); box.dismiss(); toast("Computer connected");
                     });
                 } catch (Exception failure) {
@@ -755,6 +764,21 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        IntentResult scan = IntentIntegrator.parseActivityResult(request, result, data);
+        if (scan != null) {
+            String contents = scan.getContents();
+            if (contents == null) return;
+            try {
+                PairLink code = PairLink.parse(contents);
+                scannedAddress = code.origin;
+                scannedToken = code.token;
+                scannedPin = code.pin;
+                pair();
+            } catch (IllegalArgumentException bad) {
+                toast(bad.getMessage());
+            }
+            return;
+        }
         if (request == AUTO_SAVE) {
             AutoSave previous = autoSave; autoSave = null;
             if (previous != null && result == RESULT_OK && data != null && data.getData() != null &&
@@ -959,7 +983,7 @@ public final class MainActivity extends Activity {
         boolean silent = mute;
         float speed = SPEEDS[speedIndex]; int turn = rotation;
         String compression = remoteControl.compression() ? COMPRESSION[qualityIndex] : "";
-        StudioApi api = new StudioApi(new Endpoint(address), token);
+        StudioApi api = new StudioApi(new Endpoint(address), token, pin);
         working = api;
         outputPath = null; outputName = null; outputSize = -1;
         refreshControls(); showProgress(prior == null ? "Uploading source to your render node…" : "Starting remote render…", -1);
@@ -1124,7 +1148,7 @@ public final class MainActivity extends Activity {
         int id = generation;
         String path = outputPath;
         long size = outputSize;
-        StudioApi api = new StudioApi(new Endpoint(address), token);
+        StudioApi api = new StudioApi(new Endpoint(address), token, pin);
         busy = true; saving = true; working = api;
         refreshControls(); showProgress("Saving MP4 to this phone…", -1);
         io.execute(() -> {

@@ -19,6 +19,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query", "json", "ws", "multipart"] }
+axum-server = { version = "0.8", features = ["tls-rustls"] }
 bytes = "1"
 http-body = "1"
 http-body-util = "0.1"
@@ -32,6 +33,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha1 = "0.10"
 sha2 = "0.10"
+rcgen = "0.13"
 unicode-normalization = "0.1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "process", "signal", "sync", "time", "fs", "io-util"] }
 tower = { version = "0.5", default-features = false, features = ["util"] }

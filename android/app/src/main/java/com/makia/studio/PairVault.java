@@ -41,10 +41,14 @@ final class PairVault {
     }
 
     void save(String address, String token, int mode) {
+        save(address, token, "", mode);
+    }
+
+    void save(String address, String token, String pin, int mode) {
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, keys.key());
-            byte[] encrypted = cipher.doFinal(token.getBytes(StandardCharsets.UTF_8));
+            byte[] encrypted = cipher.doFinal((token + "\n" + pin).getBytes(StandardCharsets.UTF_8));
             prefs.edit()
                     .putString("address", address)
                     .putInt("mode", mode)
@@ -56,7 +60,7 @@ final class PairVault {
         }
     }
 
-    /** {address, token, mode} or null when nothing usable is stored. */
+    /** {address, token, mode, pin} or null when nothing usable is stored. */
     String[] load() {
         try {
             String address = prefs.getString("address", "");
@@ -66,8 +70,12 @@ final class PairVault {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, keys.key(),
                     new GCMParameterSpec(GCM_BITS, Base64.getDecoder().decode(iv)));
-            String token = new String(cipher.doFinal(Base64.getDecoder().decode(ciphertext)), StandardCharsets.UTF_8);
-            return new String[]{address, Endpoint.validateToken(token), String.valueOf(prefs.getInt("mode", 2))};
+            String secret = new String(cipher.doFinal(Base64.getDecoder().decode(ciphertext)), StandardCharsets.UTF_8);
+            int separator = secret.indexOf('\n');
+            String token = separator < 0 ? secret : secret.substring(0, separator);
+            String pin = separator < 0 ? "" : secret.substring(separator + 1);
+            if (!pin.isEmpty() && !pin.matches("[0-9a-f]{64}")) return null;
+            return new String[]{address, Endpoint.validateToken(token), String.valueOf(prefs.getInt("mode", 2)), pin};
         } catch (Exception ignored) {
             return null;
         }
