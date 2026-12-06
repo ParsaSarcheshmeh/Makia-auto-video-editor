@@ -1,7 +1,6 @@
 //! One opt-in model installation job, pinned to official immutable model metadata.
 use std::io;
 use std::path::{Path, PathBuf};
-use std::os::unix::fs::MetadataExt;
 use std::io::Read;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -43,9 +42,37 @@ struct Identity([u64; 7]);
 
 impl Identity {
     fn of(meta: std::fs::Metadata) -> Self {
-        Self([meta.dev(), meta.ino(), meta.len(), meta.mtime() as u64, meta.mtime_nsec() as u64,
-            meta.ctime() as u64, meta.ctime_nsec() as u64])
+        Self(identity_slots(&meta))
     }
+}
+
+/// Unix tells a file apart by its device, inode and change time, so a model rewritten underneath a finished check is
+/// never mistaken for the one that was verified. Windows has none of those fields: the size plus the modified and
+/// created stamps stand in, and the two slots left over stay zero.
+#[cfg(unix)]
+fn identity_slots(meta: &std::fs::Metadata) -> [u64; 7] {
+    use std::os::unix::fs::MetadataExt;
+    [
+        meta.dev(),
+        meta.ino(),
+        meta.len(),
+        meta.mtime() as u64,
+        meta.mtime_nsec() as u64,
+        meta.ctime() as u64,
+        meta.ctime_nsec() as u64,
+    ]
+}
+
+#[cfg(not(unix))]
+fn identity_slots(meta: &std::fs::Metadata) -> [u64; 7] {
+    let stamp = |time: io::Result<std::time::SystemTime>| {
+        time.ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or((0, 0), |d| (d.as_secs(), u64::from(d.subsec_nanos())))
+    };
+    let (mtime, mtime_nanos) = stamp(meta.modified());
+    let (ctime, ctime_nanos) = stamp(meta.created());
+    [meta.len(), mtime, mtime_nanos, ctime, ctime_nanos, 0, 0]
 }
 
 struct Verification {
@@ -203,7 +230,12 @@ async fn one(client: &reqwest::Client, dir: &Path, artifact: &Artifact, base: u6
         return Ok(());
     }
     let path = dir.join(format!(".mobile-{}.part", crate::random_hex(16)?));
-    let mut file = tokio::fs::OpenOptions::new().create_new(true).write(true).mode(0o600).open(&path).await?;
+    let mut options = tokio::fs::OpenOptions::new();
+    options.create_new(true).write(true);
+    // Unix keeps the half-written model readable only by this user; Windows inherits the folder's ACLs instead.
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options.open(&path).await?;
     let temp = Temporary(path);
     let mut response = client.get(format!("{BASE}/{}", artifact.remote)).send().await.map_err(io::Error::other)?;
     if !response.status().is_success() || response.content_length().is_some_and(|n| n != artifact.size) {
@@ -250,6 +282,7 @@ mod tests {
         assert!(identity(&path, &artifact).is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn pinned_installer_refuses_symlinked_model_directories() {
         let dir = tempfile::tempdir().unwrap();

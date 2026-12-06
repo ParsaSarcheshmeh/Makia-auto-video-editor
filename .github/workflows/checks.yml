@@ -115,6 +115,30 @@ jobs:
             dist/VideoStudio-Setup.run
             dist/VideoStudio-Setup.run.sha256
           if-no-files-found: error
+  windows-cross:
+    # The desktop bundle builds the server without OpenCV on Windows, and no other job builds that target: the Ubuntu
+    # job is Linux and `desktop.yml` only runs on a tag or by hand. Type-checking the Windows target here means a
+    # Unix-only call fails a pull request instead of a release.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install the Windows C toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+      - name: Type-check the server for Windows
+        run: >
+          cargo check --locked --manifest-path rust/Cargo.toml -p videostudio
+          --target x86_64-pc-windows-gnu --no-default-features --all-targets
   windows-launcher:
     runs-on: windows-2025
     steps:
