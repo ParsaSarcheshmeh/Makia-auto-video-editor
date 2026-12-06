@@ -106,7 +106,9 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
     void refresh()
   }, [refresh])
 
-  const base = status?.urls[0] || window.location.origin
+  // Reuse the address this page was opened at when it is one of the studio's LAN addresses (a link copied on
+  // the laptop must open on a phone); otherwise take the first advertised one.
+  const base = status?.urls.find((u) => u.includes(window.location.hostname)) || status?.urls[0] || window.location.origin
   const watchUrl = (token: string) => `${base}/watch/${token}`
 
   const saveSettings = async (body: Record<string, unknown>, msg: string) => {
@@ -128,6 +130,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
     try {
       const res = await postJSON<{ token: string }>('/api/share/create', { path: f.path, title: f.name })
       setOutputs((list) => list.map((x) => (x.path === f.path ? { ...x, share_token: res.token } : x)))
+      if (status && !status.lan_enabled) toast.info('Home Wi-Fi sharing is off — turn it on above so other devices can open this link')
       return watchUrl(res.token)
     } catch (err) {
       toast.error(`${err instanceof Error ? err.message : err}`)
@@ -140,7 +143,11 @@ export const SharePanel: React.FC<SharePanelProps> = ({ onOpenInEditor }) => {
   const removeLink = async (f: OutputFile) => {
     if (!f.share_token) return
     try {
-      await fetch(`/api/share/${f.share_token}`, { method: 'DELETE' })
+      const res = await fetch(`/api/share/${f.share_token}`, { method: 'DELETE' })
+      if (!res.ok) {
+        toast.error('Could not remove the link — it is still live')
+        return
+      }
       setOutputs((list) => list.map((x) => (x.path === f.path ? { ...x, share_token: null } : x)))
       toast.info('Share link removed')
     } catch {

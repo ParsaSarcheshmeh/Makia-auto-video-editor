@@ -112,10 +112,12 @@ public final class MainActivity extends Activity {
     private PendingLocal pendingLocal;
     private record PendingLocal(Uri clip, EditSnapshot edit, LocalTrimExporter.Plan plan) {}
     private SharedPreferences prefs;
+    private PairVault pairVault;
 
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         prefs = getSharedPreferences("studio_endpoint_addresses", MODE_PRIVATE);
+        pairVault = new PairVault(getSharedPreferences("studio_pairing", MODE_PRIVATE));
         draftPrefs = getSharedPreferences(LocalDraft.PREFS, MODE_PRIVATE);
         var appearancePrefs = getSharedPreferences("studio_appearance", MODE_PRIVATE);
         appearance = StudioAppearance.Mode.read(appearancePrefs.getString("mode", "SYSTEM"));
@@ -158,6 +160,7 @@ public final class MainActivity extends Activity {
         build();
         if (mediaUri != null) loadPreview(true);
         updateConnection(); refreshDraftState();
+        restorePairing();
         controlIo.execute(this::pruneAutoPreviews);
     }
 
@@ -207,11 +210,11 @@ public final class MainActivity extends Activity {
         brand.addView(kicker, label);
         markWords.addView(brand); markWords.addView(title);
         mast.addView(markWords, new LinearLayout.LayoutParams(0, -2, 1));
-        Button link = button("Connection", false);
-        link.setContentDescription("Set up Studio connection"); link.setOnClickListener(v -> pair());
+        Button link = button("Connect computer", false);
+        link.setContentDescription("Connect your computer"); link.setOnClickListener(v -> pair());
         mast.addView(link, new LinearLayout.LayoutParams(-2, dp(48)));
         add(content, mast, 0);
-        add(content, text("Edit on your phone. Render on your own machine.", 13, SOFT, false), 2);
+        add(content, text("Watch a shared video, trim a clip, or let Auto Edit do it all.", 13, SOFT, false), 2);
         LinearLayout look = row();
         appearanceButton = button(getString(R.string.studio_appearance), false);
         appearanceButton.setOnClickListener(v -> showAppearance());
@@ -222,19 +225,32 @@ public final class MainActivity extends Activity {
         roomSpace.setMarginStart(dp(8)); look.addView(roomButton, roomSpace);
         add(content, look, 5);
 
+        // The simple-user front door: both of these work without pairing a token. Pairing (the card below) is
+        // only needed to render from this screen's trim tools; anything can always be opened in a browser.
+        LinearLayout startHere = card(14);
+        startHere.addView(text("START HERE — NO PAIRING NEEDED", 11, VIOLET, true));
+        add(startHere, text("Watch a video someone shared, or open the full editor in your browser.", 13, SOFT, false), 5);
+        Button watchShared = button("▶  Watch a shared video", true);
+        watchShared.setOnClickListener(v -> openSharedLink());
+        add(startHere, watchShared, 10, dp(54));
+        Button openBrowser = button("Open Makia in my browser", false);
+        openBrowser.setOnClickListener(v -> openBrowserStudio());
+        add(startHere, openBrowser, 8, dp(54));
+        add(content, startHere, 14);
+
         LinearLayout node = card(14);
         LinearLayout labels = row();
-        nodeName = text("01  /  RENDER NODE", 11, VIOLET, true);
+        nodeName = text("YOUR COMPUTER — OPTIONAL", 11, VIOLET, true);
         state = text("●  NOT PAIRED", 10, SOFT, true);
         labels.addView(nodeName, new LinearLayout.LayoutParams(0, -2, 1)); labels.addView(state);
         node.addView(labels);
-        nodeDetail = text("Provider   ·   VPS   ·   Home laptop", 14, INK, false);
+        nodeDetail = text("Not connected — tap to scan the QR code on your computer", 14, INK, false);
         add(node, nodeDetail, 5); add(content, node, 17);
         fullButton = button("Open the full studio ↗", false);
         fullButton.setOnClickListener(v -> openFullStudio());
         fullButton.setVisibility(View.GONE);
         add(content, fullButton, 0);
-        node.setContentDescription("Choose a rendering server"); node.setOnClickListener(v -> pair());
+        node.setContentDescription("Connect your computer"); node.setOnClickListener(v -> pair());
         node.setFocusable(true);
 
         engineGate = text("", 12, VIOLET, true);
@@ -253,9 +269,9 @@ public final class MainActivity extends Activity {
         empty.setPadding(dp(18), dp(12), dp(16), dp(12));
         artwork = new MotionArtwork(this);
         stage.addView(artwork, new FrameLayout.LayoutParams(-1, -1));
-        empty.addView(text("02   /   SOURCE", 10, VIOLET, true));
-        add(empty, text("Every frame\nstarts here.", 27, INK, true), 5);
-        add(empty, text("Import a clip to start your cut.", 12, SOFT, false), 7);
+        empty.addView(text("YOUR VIDEO", 10, VIOLET, true));
+        add(empty, text("Pick a video to trim", 27, INK, true), 5);
+        add(empty, text("Tap Import video below. Nothing is uploaded until you render.", 12, SOFT, false), 7);
         stage.addView(empty, new FrameLayout.LayoutParams(-1, -1));
 
         video = new VideoView(this);
@@ -295,7 +311,7 @@ public final class MainActivity extends Activity {
 
         editor = card(13);
         LinearLayout trackTitle = row();
-        clipName = text("02  /  CUT ROOM", 11, VIOLET, true);
+        clipName = text("TRIM YOUR VIDEO", 11, VIOLET, true);
         range = text("00:00 — 00:00", 11, LIME, true); range.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         trackTitle.addView(clipName, new LinearLayout.LayoutParams(0, -2, 1)); trackTitle.addView(range);
         editor.addView(trackTitle);
@@ -321,8 +337,8 @@ public final class MainActivity extends Activity {
         add(content, editor, 12); editor.setVisibility(View.GONE);
 
         output = card(14);
-        output.addView(text("03  /  REMOTE EXPORT", 11, VIOLET, true));
-        progressLabel = text("Pair a render node, then send your cut.", 13, SOFT, false);
+        output.addView(text("FINISH", 11, VIOLET, true));
+        progressLabel = text("Connect your computer above, then render your cut here.", 13, SOFT, false);
         add(output, progressLabel, 5);
         qualityButton = button("Output quality · Original size", false);
         qualityButton.setOnClickListener(v -> pickQuality());
@@ -359,7 +375,10 @@ public final class MainActivity extends Activity {
         if (link == null || !"makia".equals(link.getScheme()) || !"pair".equals(link.getHost())) return;
         String origin = link.getQueryParameter("o");
         String secret = link.getQueryParameter("t");
-        if (origin == null || secret == null) return;
+        if (origin == null || secret == null) {
+            toast("That code is incomplete. Scan the QR code again.");
+            return;
+        }
         try {
             scannedAddress = new Endpoint(origin).toString();
             scannedToken = Endpoint.validateToken(secret);
@@ -371,6 +390,145 @@ public final class MainActivity extends Activity {
     }
 
     /** Opens the desktop editor in a WebView, using a one-time session cookie instead of keeping the token in the page. */
+    /** One place where a verified pairing becomes the live connection: the pair dialog and the launch restore. */
+    private void applyPaired(int pairedMode, String pairedAddress, String pairedToken,
+                             long max, boolean full, StudioApi.Control control) {
+        mode = Math.max(0, Math.min(MODES.length - 1, pairedMode));
+        address = pairedAddress;
+        token = pairedToken;
+        uploadLimit = max > 0 ? Math.min(max, MAX_UPLOAD) : MAX_UPLOAD;
+        connected = true;
+        hostEpoch++;
+        hostInstalling = false;
+        qualityIndex = 0;
+        remoteControl = control;
+        fullUi = full;
+        prefs.edit().putString("address_" + mode, address).apply();
+    }
+
+    /** Reconnect to the remembered computer so Android killing the app does not force re-typing the token. */
+    private void restorePairing() {
+        if (pairVault == null) return;
+        String[] saved = pairVault.load();
+        if (saved == null) return;
+        int savedMode = 2;
+        try {
+            savedMode = Integer.parseInt(saved[2]);
+        } catch (RuntimeException ignored) {
+        }
+        final int restoreMode = Math.max(0, Math.min(MODES.length - 1, savedMode));
+        final String restoreAddress = saved[0];
+        final String restoreToken = saved[1];
+        address = restoreAddress;
+        token = restoreToken;
+        mode = restoreMode;
+        io.execute(() -> {
+            try {
+                StudioApi api = new StudioApi(new Endpoint(restoreAddress), restoreToken);
+                JSONObject health = api.health();
+                long max = health.optLong("max_upload_bytes", MAX_UPLOAD);
+                boolean full = health.optBoolean("full_ui", false);
+                StudioApi.Control control = StudioApi.Control.from(health);
+                ui.post(() -> {
+                    if (destroyed || !restoreAddress.equals(address) || !restoreToken.equals(token)) return;
+                    applyPaired(restoreMode, restoreAddress, restoreToken, max, full, control);
+                    updateConnection();
+                });
+            } catch (Exception ignored) {
+                // Unreachable or no longer trusted: stay unconnected, keep the address for the form.
+            }
+        });
+    }
+
+    /** Opens a URL in the phone's own browser — how the studio is meant to be used without this app. */
+    private void openExternal(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException unsupported) {
+            toast("No browser found on this device.");
+        }
+    }
+
+    /**
+     * A pasted studio or share address, made openable: a bare `192.168.1.5:8000` gets http:// in front of it,
+     * http/https and a real host are required, and anything else is refused in plain words. This path never
+     * carries the pairing token — it is for browsers, which is why plain http on the home network is fine here
+     * while the token API above stays https-only.
+     */
+    static String browserUrl(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty()) throw new IllegalArgumentException("Paste a link first.");
+        if (!value.contains("://")) value = "http://" + value;
+        java.net.URI uri;
+        try {
+            uri = java.net.URI.create(value);
+        } catch (IllegalArgumentException bad) {
+            throw new IllegalArgumentException("That does not look like a link. Paste the whole address, e.g. http://192.168.1.5:8000");
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) || uri.getHost() == null)
+            throw new IllegalArgumentException("That does not look like a link. Paste the whole address, e.g. http://192.168.1.5:8000");
+        return value;
+    }
+
+    private void openSharedLink() {
+        if (busy || saving) { toast("Finish or stop the current transfer first."); return; }
+        LinearLayout form = column(); form.setPadding(dp(18), dp(8), dp(18), 0);
+        form.addView(text("Paste a link someone sent you — a shared video, or the studio address. It opens in your browser: no pairing, no account.", 13, SOFT, false));
+        EditText link = edit("http://192.168.1.5:8000/watch/…", false);
+        add(form, link, 12);
+        TextView notice = text("The link works on the same Wi-Fi as the computer that made it.", 12, SOFT, false);
+        add(form, notice, 11);
+        AlertDialog box = new AlertDialog.Builder(dialogContext()).setTitle("Watch a shared video").setView(form)
+                .setNegativeButton("Cancel", null).setPositiveButton("Open in browser", null).create();
+        box.show();
+        box.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                String url = browserUrl(link.getText().toString());
+                box.dismiss();
+                openExternal(url);
+            } catch (IllegalArgumentException invalid) {
+                notice.setText(invalid.getMessage());
+                notice.setTextColor(errorColor());
+            }
+        });
+    }
+
+    private void openBrowserStudio() {
+        if (busy || saving) { toast("Finish or stop the current transfer first."); return; }
+        LinearLayout form = column(); form.setPadding(dp(18), dp(8), dp(18), 0);
+        form.addView(text("Open the full Makia editor in your phone's browser. The address is on your computer under Share → Home Wi-Fi.", 13, SOFT, false));
+        EditText addressField = edit("http://192.168.1.5:8000", false);
+        addressField.setText(prefs.getString("browser_address", ""));
+        add(form, addressField, 12);
+        TextView notice = text("No pairing code needed. On home Wi-Fi the studio may ask for the family PIN.", 12, SOFT, false);
+        add(form, notice, 11);
+        AlertDialog box = new AlertDialog.Builder(dialogContext()).setTitle("Makia in my browser").setView(form)
+                .setNegativeButton("Cancel", null).setPositiveButton("Open in browser", null).create();
+        box.show();
+        box.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                String url = browserUrl(addressField.getText().toString());
+                prefs.edit().putString("browser_address", url).apply();
+                box.dismiss();
+                openExternal(url);
+            } catch (IllegalArgumentException invalid) {
+                notice.setText(invalid.getMessage());
+                notice.setTextColor(errorColor());
+            }
+        });
+    }
+
+    private int errorColor() {
+        return colors.dark() ? 0xFFF87171 : 0xFFB91C1C;
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        fromPairLink(intent);
+    }
+
     private void openFullStudio() {
         if (!connected || !fullUi || busy || saving) return;
         StudioApi api = new StudioApi(new Endpoint(address), token);
@@ -450,12 +608,12 @@ public final class MainActivity extends Activity {
     void hostInstalling(boolean value) { hostInstalling = value; refreshControls(); }
     boolean editingReady() { return phoneSelected ? phoneReady : connected && remoteControl != null && remoteControl.ready(); }
     String controlStatus() {
-        if (phoneSelected) return phoneReady ? "ON PHONE  ·  Model ready" : "ON PHONE  ·  Install the model to edit";
-        if (!connected) return "HOST  ·  Pair your laptop or VPS to start";
+        if (phoneSelected) return phoneReady ? "On this phone · ready" : "On this phone · download the small model first (in Advanced tools)";
+        if (!connected) return "Tap here to connect your computer";
         if (remoteControl == null || (!remoteControl.assistant() && !remoteControl.models()))
-            return "HOST  ·  Enable or upgrade the host control API";
-        return remoteControl.ready() ? "HOST  ·  Editing model ready" :
-                hostInstalling ? "HOST  ·  Model downloading" : "HOST  ·  Install or start a compatible model to edit";
+            return "Connected, but this Makia version is too old for phone control — update the computer app";
+        return remoteControl.ready() ? "Computer connected · ready to render" :
+                hostInstalling ? "Computer connected · preparing…" : "Computer connected · still preparing";
     }
 
     record EditSnapshot(int source, int host, long duration, StudioApi.Edit current) {}
@@ -480,48 +638,68 @@ public final class MainActivity extends Activity {
     }
 
     private void updateConnection() {
-        fullButton.setVisibility(connected && fullUi ? View.VISIBLE : View.GONE);
-        state.setText(connected ? "●  READY" : "●  NOT PAIRED");
+        fullButton.setVisibility(connected ? View.VISIBLE : View.GONE);
+        state.setText(connected ? "●  CONNECTED" : "●  NOT CONNECTED");
+        fullButton.setText(connected && !fullUi ? "Full studio isn't enabled on this computer" : "Open the full studio ↗");
+        fullButton.setEnabled(connected && fullUi);
         state.setTextColor(color(connected ? LIME : SOFT));
-        nodeDetail.setText(connected ? MODES[mode] + "   ·   " + Uri.parse(address).getAuthority() : "Provider   ·   VPS   ·   Home laptop");
+        nodeDetail.setText(connected ? MODES[mode] + "   ·   " + Uri.parse(address).getAuthority() : "Not connected — tap to scan the QR code on your computer");
         refreshControls();
     }
 
     void pair() {
         if (busy || saving) { toast("Finish or stop the current transfer first."); return; }
         LinearLayout form = column(); form.setPadding(dp(18), dp(8), dp(18), 0);
-        TextView info = text("Pair to a running Makia Studio instance. Home laptops use the same HTTPS and token protection as hosted servers.", 13, SOFT, false);
+        TextView info = text("Scan the QR code on your computer (Makia → Share → Pair with phone), or paste its address and pairing code here. Your clips leave this phone only when you render.", 13, SOFT, false);
         form.addView(info);
         LinearLayout modes = row();
         Button[] options = new Button[MODES.length]; int[] pick = {mode};
+        // What was typed stays per slot: tapping another slot to compare must not wipe a pasted 64-character code.
+        String[] typedUrl = new String[MODES.length]; String[] typedKey = new String[MODES.length];
+        for (int i = 0; i < MODES.length; i++) {
+            typedUrl[i] = prefs.getString("address_" + i, "");
+            typedKey[i] = "";
+        }
+        typedUrl[mode] = !address.isEmpty() ? address : scannedAddress != null ? scannedAddress : typedUrl[mode];
+        if (!token.isEmpty()) typedKey[mode] = token;
+        else if (scannedToken != null) typedKey[mode] = scannedToken;
         EditText url = edit("https://studio.example.com", false);
         EditText key = edit("Studio pairing token", true);
-        url.setText(connected ? address : scannedAddress != null ? scannedAddress : prefs.getString("address_" + mode, ""));
-        if (connected) key.setText(token);
-        else if (scannedToken != null) key.setText(scannedToken);
+        url.setText(typedUrl[mode]);
+        key.setText(typedKey[mode]);
         int[] slots = {2, 1, 0};
         for (int position = 0; position < slots.length; position++) {
             int i = slots[position];
             int j = i; Button item = button(MODES[i], i == pick[0]); options[i] = item;
             item.setTextSize(12);
             item.setOnClickListener(v -> {
+                typedUrl[pick[0]] = url.getText().toString();
+                typedKey[pick[0]] = key.getText().toString();
                 pick[0] = j;
                 for (int k = 0; k < options.length; k++) style(options[k], k == j);
-                url.setText(prefs.getString("address_" + j, ""));
-                key.setText(j == mode && connected ? token : "");
+                url.setText(typedUrl[j]);
+                key.setText(typedKey[j]);
             });
             tool(modes, item, position > 0);
         }
         add(form, modes, 14); add(form, url, 12); add(form, key, 8);
-        TextView notice = text("Use a hostname your phone trusts. Clips leave this phone only when you render.", 12, SOFT, false);
+        TextView notice = text("Only connect over HTTPS to a computer you trust. The code is remembered on this phone, encrypted.", 12, SOFT, false);
         add(form, notice, 11);
-        AlertDialog box = new AlertDialog.Builder(dialogContext()).setTitle("Render node").setView(form)
-                .setNegativeButton("Cancel", null).setPositiveButton("Verify pairing", null).create();
+        AlertDialog.Builder builder = new AlertDialog.Builder(dialogContext()).setTitle("Connect your computer").setView(form)
+                .setNegativeButton("Cancel", null).setPositiveButton("Connect", null);
+        if (connected || (pairVault != null && pairVault.hasSaved())) {
+            builder.setNeutralButton("Forget computer", (dialog, which) -> {
+                pairVault.clear();
+                connected = false; address = ""; token = ""; remoteControl = null; fullUi = false;
+                resetRemote(); updateConnection(); toast("Forgotten. Pair again any time from here.");
+            });
+        }
+        AlertDialog box = builder.create();
         box.show();
         box.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             Endpoint e; String t;
             try { e = new Endpoint(url.getText().toString()); t = Endpoint.validateToken(key.getText().toString()); }
-            catch (IllegalArgumentException invalid) { notice.setText(invalid.getMessage()); notice.setTextColor(color(LIME)); return; }
+            catch (IllegalArgumentException invalid) { notice.setText(invalid.getMessage()); notice.setTextColor(errorColor()); return; }
             int proposed = pick[0];
             Button submit = (Button) v;
             if (!submit.isEnabled()) return;
@@ -541,16 +719,14 @@ public final class MainActivity extends Activity {
                         if (!address.equals(e.toString()) || !token.equals(t)) {
                             resetRemote();
                         }
-                        mode = proposed; address = e.toString(); token = t;
                         scannedAddress = null; scannedToken = null;
-                        uploadLimit = max > 0 ? Math.min(max, MAX_UPLOAD) : MAX_UPLOAD;
-                        connected = true; hostEpoch++; hostInstalling = false; qualityIndex = 0; remoteControl = nextControl;
-                        prefs.edit().putString("address_" + mode, address).apply();
-                        updateConnection(); box.dismiss(); toast("Studio paired");
+                        applyPaired(proposed, e.toString(), t, max, fullUi, nextControl);
+                        pairVault.save(address, token, mode);
+                        updateConnection(); box.dismiss(); toast("Computer connected");
                     });
                 } catch (Exception failure) {
                     ui.post(() -> { if (box.isShowing() && !destroyed) {
-                        notice.setText(problem(failure)); notice.setTextColor(color(LIME)); submit.setEnabled(true);
+                        notice.setText(problem(failure)); notice.setTextColor(errorColor()); submit.setEnabled(true);
                     } });
                 }
             });
@@ -572,7 +748,9 @@ public final class MainActivity extends Activity {
     void pick() {
         if (busy || saving) return;
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION); startActivityForResult(i, PICK);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(i, PICK); }
+        catch (android.content.ActivityNotFoundException unsupported) { toast("No video picker found on this device."); }
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -681,7 +859,7 @@ public final class MainActivity extends Activity {
         if (duration == 0) showProgress(trimOut > trimIn
                 ? "Local duration is unavailable. The saved trim will be sent to the server."
                 : "Could not read local duration. Render the whole clip remotely.", -2);
-        else showProgress(connected ? "Ready to upload and render this cut." : "Pair a render node, then send your cut.", -2);
+        else showProgress(connected ? "Ready to upload and render this cut." : "Connect your computer above, then render your cut here.", -2);
         scheduleDraft();
         animateIn(editor, 15); animateIn(output, 40);
     }
@@ -694,13 +872,14 @@ public final class MainActivity extends Activity {
                 if (user && !syncing && duration > 0) changeTime(duration * progress / 1000, handle);
             }
             @Override public void onStartTrackingTouch(SeekBar v) {}
-            @Override public void onStopTrackingTouch(SeekBar v) {}
+            @Override public void onStopTrackingTouch(SeekBar v) { persistDraft(); }
         });
         return bar;
     }
 
     private void changeTime(long mark, int handle) {
-        if (duration <= 0 || busy || saving || (handle != 0 && !editingReady())) return;
+        // Trimming previews locally, so it works before any model is ready; rendering is gated at export.
+        if (duration <= 0 || busy || saving) return;
         if (handle == 1) trimIn = Math.min(Math.max(0, mark), Math.max(0, trimOut - MIN_SPAN));
         if (handle == 2) trimOut = Math.max(Math.min(duration, mark), Math.min(duration, trimIn + MIN_SPAN));
         long position = handle == 1 ? trimIn : handle == 2 ? trimOut : mark;
@@ -767,7 +946,7 @@ public final class MainActivity extends Activity {
     }
 
     private void export() {
-        if (!editingReady()) { openControlRoom(); return; }
+        if (!editingReady()) { if (hostSelected()) pair(); else openControlRoom(); return; }
         if (mediaUri == null || busy || saving) return;
         if (!hostSelected()) { planLocal(); return; }
         if (uploadedSize > uploadLimit) { showProgress("This clip exceeds the server’s upload limit.", -2); return; }
@@ -935,7 +1114,9 @@ public final class MainActivity extends Activity {
             return;
         }
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/mp4");
-        i.putExtra(Intent.EXTRA_TITLE, outputName); startActivityForResult(i, SAVE);
+        i.putExtra(Intent.EXTRA_TITLE, outputName);
+        try { startActivityForResult(i, SAVE); }
+        catch (android.content.ActivityNotFoundException unsupported) { toast("No file picker found on this device."); }
     }
 
     private void download(Uri target) {
@@ -1082,8 +1263,10 @@ public final class MainActivity extends Activity {
         pick.setEnabled(!busy && !saving);
         if (clearDraftButton != null) clearDraftButton.setEnabled(!busy && !saving);
         boolean canEdit = editingReady() && !busy;
-        export.setEnabled(canEdit && mediaUri != null);
-        export.setText(!canEdit ? "Model required to render" : hostSelected() ? "Render MP4  ↗" : "Save local trim");
+        // Trimming is local preview work and stays available unpaired; only rendering needs a ready model.
+        // The finish button therefore stays tappable and routes to the setup it needs, instead of going dead.
+        export.setEnabled(mediaUri != null && !busy && !saving);
+        export.setText(!canEdit ? (hostSelected() ? "Connect your computer to render" : "Set up on-phone editing") : hostSelected() ? "Render MP4  ↗" : "Save local trim");
         qualityButton.setVisibility(hostSelected() && remoteControl != null && remoteControl.compression() ? View.VISIBLE : View.GONE);
         qualityButton.setEnabled(canEdit);
         qualityButton.setText("Output quality · " + QUALITIES[qualityIndex]);
@@ -1091,8 +1274,9 @@ public final class MainActivity extends Activity {
         save.setVisibility(outputPath != null && !busy ? View.VISIBLE : View.GONE);
         resultInfo.setVisibility(outputPath != null && !busy ? View.VISIBLE : View.GONE);
         if (outputPath != null) resultInfo.setText(outputSize > 0 ? getString(R.string.name_with_detail, outputName, bytes(outputSize)) : outputName);
-        inBar.setEnabled(duration > 0 && canEdit); outBar.setEnabled(duration > 0 && canEdit);
-        timeline.setEnabled(canEdit);
+        boolean canTrim = duration > 0 && !busy && !saving;
+        inBar.setEnabled(canTrim); outBar.setEnabled(canTrim);
+        timeline.setEnabled(canTrim);
         muteButton.setEnabled(canEdit); speedButton.setEnabled(canEdit); turnButton.setEnabled(canEdit);
         if (engineGate != null) engineGate.setText(controlStatus());
     }
@@ -1138,6 +1322,8 @@ public final class MainActivity extends Activity {
             return "The server hostname could not be resolved on this network.";
         if (e instanceof java.net.SocketTimeoutException)
             return "The server did not respond in time.";
+        if (e instanceof java.net.ConnectException)
+            return "Could not reach the studio. Check the address, and that Makia is running there.";
         String s = e.getMessage();
         if (s != null && (s.startsWith("Studio returned") || s.startsWith("The server") || s.startsWith("This server") ||
                 s.startsWith("The clip") || s.startsWith("Transfer exceeded") || s.startsWith("Redirect blocked") ||

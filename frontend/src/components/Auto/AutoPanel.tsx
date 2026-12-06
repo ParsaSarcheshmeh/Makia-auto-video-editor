@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle, Brain, Captions, CheckCircle2, Circle, ClipboardCheck, Download, Film, Image as ImageIcon, ListPlus, Loader2, Music, Play, Sparkles, Square, Trash2, Volume2, Wand2,
+  AlertTriangle, Brain, Captions, CheckCircle2, Circle, ClipboardCheck, Download, Film, Image as ImageIcon, Link2, ListPlus, Loader2, Music, Play, Sparkles, Square, Trash2, Volume2, Wand2,
 } from 'lucide-react'
 import { Badge, Bar, Card } from '../AI/aiUi'
 import { useAi } from '../../lib/aiContext'
@@ -14,6 +14,7 @@ import {
 } from '../../lib/auto'
 import type { AutoJobRow, AutoMemory, AutoOptions, AutoReport, AutoStatus } from '../../lib/auto'
 import { toast } from '../../lib/toast'
+import { copyPlain } from '../../lib/links'
 import type { SubtitlePreset } from '../../types'
 import { Select } from '../Select'
 
@@ -95,7 +96,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
   const [memory, setMemory] = useState<AutoMemory | null>(null)
   const [adding, setAdding] = useState('')
   const manyInput = useRef<HTMLInputElement>(null)
-  const { job, error: jobError } = useAutoJob(jobId)
+  const { job, error: jobError, reload: reloadJob } = useAutoJob(jobId)
 
   const loadMemory = useCallback(async () => {
     try {
@@ -123,7 +124,8 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
         return { ...s.defaults, ...saved, language }
       })
       return true
-    } catch {
+    } catch (e) {
+      setStudioError(e instanceof Error ? e.message : 'Could not reach the studio')
       return false
     }
   }, [language])
@@ -137,6 +139,9 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
   }, [])
 
   const [waitingForStudio, setWaitingForStudio] = useState(false)
+  const [studioError, setStudioError] = useState('')
+  const [gaveUp, setGaveUp] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
   useEffect(() => {
     let stopped = false
     let timer = 0
@@ -146,6 +151,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
       if (stopped) return
       setWaitingForStudio(!ok)
       if (!ok && ++tries < 60) timer = window.setTimeout(() => void go(), 2000)
+      else if (!ok) setGaveUp(true)
     }
     void go()
     void loadHistory()
@@ -154,7 +160,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
       stopped = true
       window.clearTimeout(timer)
     }
-  }, [loadStatus, loadHistory, loadMemory])
+  }, [loadStatus, loadHistory, loadMemory, retryTick])
 
   // While videos wait in line, the list is kept up to date and the view moves on to the job that is running.
   const waiting = history.filter((h) => h.status === 'queued' || h.status === 'running')
@@ -260,7 +266,51 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
 
   const downloadOf = (id: string) => ai?.models.find((m) => m.id === id)?.download
 
+  /** Make (or reuse) a watch link for a finished video and copy it: anyone on the Wi-Fi opens it in a browser, no app. */
+  const copyShareLink = async (path: string | undefined) => {
+    if (!path) return
+    try {
+      const res = await postJSON<{ token: string }>('/api/share/create', { path, title: fileName(path) })
+      let base = window.location.origin
+      let lanOn = true
+      try {
+        const s = await getJSON<{ urls?: string[]; lan_enabled?: boolean }>('/api/share/status')
+        base = s.urls?.find((u) => u.includes(window.location.hostname)) || s.urls?.[0] || base
+        lanOn = s.lan_enabled !== false
+      } catch {
+        /* keep this page's own address */
+      }
+      const link = `${base.replace(/\/+$/, '')}/watch/${res.token}`
+      if (!(await copyPlain(link))) {
+        toast.error('Could not copy automatically — create the link in the Share tab instead')
+      } else if (lanOn) {
+        toast.success('Share link copied — anyone on your Wi-Fi can open it in a browser, no app needed')
+      } else {
+        toast.info('Link copied, but home Wi-Fi sharing is off in the Share tab, so other devices cannot open it yet')
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not make a share link')
+    }
+  }
+
   if (!options || !status) {
+    if (gaveUp) {
+      return (
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-sm text-center space-y-3">
+            <AlertTriangle className="w-8 h-8 mx-auto text-amber-400" />
+            <p className="text-sm text-ink-100">The studio did not answer after two minutes of trying.</p>
+            {studioError && <p className="text-xs text-rose-300 break-words">{studioError}</p>}
+            <p className="text-[12px] text-ink-400 leading-relaxed">
+              It may still be starting, the network may have dropped, or your family login may have expired.
+              Open this studio in a browser tab, sign in there if it asks, then try again — anything already
+              editing keeps working on the studio either way.
+            </p>
+            <button onClick={() => { setGaveUp(false); setRetryTick((n) => n + 1) }} className="px-4 py-2 rounded-lg cta text-sm font-bold inline-flex items-center gap-2"><Play className="w-4 h-4" /> Try again</button>
+          </div>
+        </div>
+      )
+    }
     return <div className="flex-1 flex items-center justify-center text-ink-500 text-sm"><Loader2 className="w-4 h-4 animate-spin mr-2" /> {waitingForStudio ? 'Waiting for the studio to finish starting…' : 'Loading Auto Edit…'}</div>
   }
 
@@ -337,6 +387,14 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
             )}
           </Card>
 
+          {jobError && !job && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-[12px] text-rose-200 flex items-center gap-3" role="alert">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span className="flex-1 min-w-0">This job could not be read ({jobError}). The studio may be restarting — editing keeps working without this page.</span>
+              <button onClick={() => void reloadJob()} className="px-2.5 py-1.5 rounded-md bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 font-semibold shrink-0">Reconnect</button>
+            </div>
+          )}
+
           {job && (
             <Card
               title={<>{job.status === 'done' ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : job.status === 'error' || job.status === 'cancelled' ? <AlertTriangle className="w-4 h-4 text-amber-400" /> : <Loader2 className="w-4 h-4 animate-spin text-signal-400" />}
@@ -392,6 +450,7 @@ export const AutoPanel: React.FC<Props> = ({ currentVideo, language, presets, jo
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => onReview(job.id)} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-signal-600 hover:bg-signal-500 text-white text-xs font-bold"><ClipboardCheck className="w-4 h-4" /> Review & edit {report && report.flags.length > 0 ? `(${report.flags.length} to check)` : ''}</button>
                     {job.outputs.video && <a className="flex items-center gap-2 px-3 py-2 rounded-lg border border-ink-700 text-ink-200 text-xs hover:bg-ink-800" href={streamUrl(job.outputs.video)} download={fileName(job.outputs.video)}><Download className="w-4 h-4" /> Download</a>}
+                    {job.outputs.video && <button onClick={() => void copyShareLink(job.outputs.video)} className="flex items-center gap-2 px-3 py-2 rounded-lg border border-ink-700 text-ink-200 text-xs hover:bg-ink-800" title="A link anyone on your Wi-Fi can open in a browser — no app needed"><Link2 className="w-4 h-4" /> Copy share link</button>}
                   </div>
                 </div>
               )}

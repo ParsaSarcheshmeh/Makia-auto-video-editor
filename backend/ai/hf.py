@@ -44,7 +44,13 @@ _CACHE_TTL = 900.0
 _cache: Dict[str, Tuple[float, Any]] = {}
 _cache_lock = threading.Lock()
 
-_client = httpx.Client(timeout=httpx.Timeout(20.0, read=60.0), follow_redirects=True, trust_env=True)
+# trust_env=True reads the shell's *_proxy variables, and a malformed one (an empty port, say) raises at client
+# construction — which would take this whole module, and every import of it, down with it. Fall back to a direct
+# client rather than failing to start.
+try:
+    _client = httpx.Client(timeout=httpx.Timeout(20.0, read=60.0), follow_redirects=True, trust_env=True)
+except Exception:
+    _client = httpx.Client(timeout=httpx.Timeout(20.0, read=60.0), follow_redirects=True, trust_env=False)
 
 
 def _cached(key: str, fetch) -> Any:

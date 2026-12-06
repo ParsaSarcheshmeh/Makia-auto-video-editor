@@ -278,7 +278,7 @@ export const STAGE_HINT: Record<AutoStageId, string> = {
   verify: 'Looks at frames of the finished video',
 }
 
-/** A poll that fails (the studio restarting, the network dropping for a moment) is tried again this often, up to this many times in a row. */
+/** A poll that fails (the studio restarting, the network dropping for a moment) is tried again this often at first. */
 const POLL_RETRY_MS = 2500
 const POLL_RETRIES = 40
 
@@ -311,7 +311,10 @@ export function useAutoJob(jobId: string | null) {
       if (stopped) return
       failures = data ? 0 : failures + 1
       if (data && (data.status === 'queued' || data.status === 'running')) timer.current = window.setTimeout(tick, 1000)
-      else if (!data && failures <= POLL_RETRIES) timer.current = window.setTimeout(tick, POLL_RETRY_MS)
+      // A failed poll never stops the watching: the studio may restart mid-job, and giving up after ~100s left
+      // the page frozen on a job that was still running. Back off to a slow retry instead; the error stays
+      // visible in the panel until a poll lands again.
+      else if (!data) timer.current = window.setTimeout(tick, failures <= POLL_RETRIES ? POLL_RETRY_MS : 10000)
     }
     void tick()
     return () => {

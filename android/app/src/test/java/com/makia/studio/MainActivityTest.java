@@ -32,7 +32,7 @@ public class MainActivityTest {
             android.widget.ImageView mark = root.findViewById(R.id.studio_brand_mark);
             assertNotNull(mark.getDrawable());
             assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, mark.getImportantForAccessibility());
-            assertNotNull(text(root, "●  NOT PAIRED"));
+            assertNotNull(text(root, "●  NOT CONNECTED"));
             View importButton = text(root, screen.getString(R.string.studio_import_video));
             assertTrue(importButton instanceof Button);
             importButton.performClick();
@@ -48,7 +48,7 @@ public class MainActivityTest {
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity screen = controller.get();
             View root = screen.findViewById(android.R.id.content);
-            text(root, "Connection").performClick();
+            text(root, "Connect computer").performClick();
             AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
             assertNotNull(dialog);
             View form = dialog.getWindow().getDecorView();
@@ -156,6 +156,54 @@ public class MainActivityTest {
         }
     }
 
+
+    @Test public void browserUrlAcceptsLanBareAndSharedAddresses() {
+        assertEquals("http://192.168.1.5:8000", MainActivity.browserUrl("192.168.1.5:8000"));
+        assertEquals("http://192.168.1.5:8000/watch/abc", MainActivity.browserUrl(" http://192.168.1.5:8000/watch/abc "));
+        assertEquals("https://studio.example.com", MainActivity.browserUrl("https://studio.example.com"));
+        for (String bad : new String[]{"", "  ", "ftp://x.test/v", "javascript:alert(1)", "://no-host"}) {
+            try {
+                MainActivity.browserUrl(bad);
+                fail("accepted " + bad);
+            } catch (IllegalArgumentException expected) { }
+        }
+    }
+
+    @Test public void sharedLinkOpensInThePhoneBrowserWithoutPairing() {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity screen = controller.get();
+            View root = screen.findViewById(android.R.id.content);
+            text(root, "▶  Watch a shared video").performClick();
+            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull(dialog);
+            View form = dialog.getWindow().getDecorView();
+            input(form, "http://192.168.1.5:8000/watch/…").setText("http://192.168.1.5:8000/watch/abc123");
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            Intent opened = shadowOf(screen).getNextStartedActivity();
+            assertEquals(Intent.ACTION_VIEW, opened.getAction());
+            assertEquals("http://192.168.1.5:8000/watch/abc123", opened.getDataString());
+            assertTrue(screen.getSharedPreferences("studio_endpoint_addresses", 0).getAll().isEmpty());
+        }
+    }
+
+    @Test public void studioInBrowserRemembersTheAddressAndOpensIt() {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity screen = controller.get();
+            View root = screen.findViewById(android.R.id.content);
+            text(root, "Open Makia in my browser").performClick();
+            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull(dialog);
+            View form = dialog.getWindow().getDecorView();
+            input(form, "http://192.168.1.5:8000").setText("192.168.1.5:8000");
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            Intent opened = shadowOf(screen).getNextStartedActivity();
+            assertEquals(Intent.ACTION_VIEW, opened.getAction());
+            assertEquals("http://192.168.1.5:8000", opened.getDataString());
+            assertEquals("http://192.168.1.5:8000",
+                    screen.getSharedPreferences("studio_endpoint_addresses", 0).getString("browser_address", ""));
+        }
+    }
+
     private static void choose(View button, int item) {
         button.performClick();
         shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(item);
@@ -212,6 +260,8 @@ public class MainActivityTest {
             assertNotNull(text(root, "Clear draft"));
             assertEquals(750L, LocalDraft.read(prefs).start());
             assertEquals(5300L, LocalDraft.read(prefs).end());
+            // A restored clip can be trimmed and its finish button routes to connecting — it is never dead.
+            assertTrue(text(root, "Connect your computer to render").isEnabled());
             text(root, "Clear draft").performClick();
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             shadowOf(android.os.Looper.getMainLooper()).idle();
@@ -232,7 +282,7 @@ public class MainActivityTest {
             MainActivity screen = controller.get();
             View root = screen.findViewById(android.R.id.content);
             assertNotNull(text(root, "The draft clip is unavailable. Import it again to start a new cut."));
-            assertFalse(text(root, "Model required to render").isEnabled());
+            assertFalse(text(root, "Connect your computer to render").isEnabled());
             assertNull(LocalDraft.source("file:///etc/passwd"));
             assertNull(LocalDraft.source("https://example.test/clip.mp4"));
             assertEquals(java.util.Set.of("source", "start", "end", "playhead", "mute", "speed", "rotation"), prefs.getAll().keySet());
@@ -246,8 +296,8 @@ public class MainActivityTest {
             var screen = controller.get();
             var root = screen.findViewById(android.R.id.content);
             assertFalse(screen.editingReady());
-            assertNotNull(text(root, "HOST  ·  Pair your laptop or VPS to start"));
-            assertFalse(text(root, "Model required to render").isEnabled());
+            assertNotNull(text(root, "Tap here to connect your computer"));
+            assertFalse(text(root, "Connect your computer to render").isEnabled());
             text(root, "Control room").performClick();
             var panel = ShadowAlertDialog.getLatestAlertDialog();
             assertNotNull(panel);

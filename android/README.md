@@ -22,9 +22,10 @@ The desktop's **Share → Pair with phone** card draws a QR code of `makia://pai
 you which one is missing.
 
 On the phone, point the camera at the code and open the link: Android hands it to this app (the `makia` scheme is declared
-in `AndroidManifest.xml`), which fills the render-node form with the origin and the token and opens it, ready for
-**Verify pairing**. The token is not logged, is never written to preferences, and is gone when the process ends — the same
-rule as typing it by hand.
+in `AndroidManifest.xml`), which fills the connect form with the origin and the token and opens it, ready for
+**Connect**. The token is never logged. After a verified pairing it is remembered on the phone AES-GCM-encrypted
+with an Android Keystore key (only ciphertext lives in preferences), so reopening the app reconnects without
+re-typing it; **Forget computer** in the connect dialog erases the remembered pairing.
 
 If the camera app will not hand a custom scheme over (some do not), type the same two values into the form; the card
 shows the origin, and the token is in the file named by `VIDEOSTUDIO_REMOTE_TOKEN_FILE`.
@@ -37,7 +38,21 @@ You need a **Makia Studio server with authenticated remote editing API v1**, not
 - **VPS:** Run Studio’s separate remote editing listener behind your TLS reverse proxy and pair the proxy’s HTTPS origin and Studio token. Keep the owner/admin listener unreachable from the public network.
 - **Home laptop:** Run the same separate ingress on your laptop. Use a DNS name you control (for example, `studio.example.net`), an HTTPS certificate that Android trusts, and local DNS mapping that hostname to the laptop’s LAN address. A DNS-01 certificate challenge can issue a publicly trusted certificate without opening HTTP, HTTPS, or Studio ports to the internet. Bind the reverse proxy to the laptop’s private interface and allow TCP 443 only from your LAN in its firewall; leave the origin services on loopback and do not add router port forwards. Verify the phone resolves the name to your laptop on that Wi-Fi. A private VPN with a trusted HTTPS name is an alternative. A raw LAN HTTP URL or untrusted self-signed certificate is not supported.
 
-Enter **only the HTTPS origin**, with no URL path or prefix. The app remembers addresses by slot but never saves the pairing token; pair again after a process restart. TLS verification is Android’s normal validation. Redirects are blocked so the token and media cannot be forwarded to a different origin. Source media is uploaded only when you tap **Render MP4**, not when you import or preview it.
+Enter **only the HTTPS origin**, with no URL path or prefix. The app remembers addresses by slot and, after a
+verified pairing, the encrypted token described above. TLS verification is Android’s normal validation. Redirects are blocked so the token and media cannot be forwarded to a different origin. Source media is uploaded only when you tap **Render MP4**, not when you import or preview it.
+
+## No pairing needed: shared links and the browser studio
+
+The home screen starts with two buttons that need no pairing at all:
+
+- **Watch a shared video** — paste a link someone sent you (a `/watch/…` share link or any studio address) and it
+  opens in the phone's browser. This is the same link any browser can open without the app.
+- **Open Makia in my browser** — paste the studio address shown on the computer's Share tab (for example
+  `http://192.168.1.5:8000` on home Wi-Fi) and the full editor opens in the phone's browser, remembering the
+  address for next time.
+
+These browser paths accept plain http on the home network because they never carry the pairing token. The
+native pairing/API path above is unchanged: HTTPS-only, token-authenticated, redirects blocked.
 
 ## Scope
 

@@ -17,6 +17,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 /**
  * The whole studio, opened from the paired phone after the native app has exchanged its token for a session cookie.
@@ -97,7 +98,9 @@ public final class WebActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
-        web.loadUrl(origin + "/");
+        // A killed-and-restored studio keeps its place instead of restarting at the home page.
+        if (bundle != null) web.restoreState(bundle);
+        else web.loadUrl(origin + "/");
     }
 
     /** Back leaves the studio one page at a time, and closes it from its first page. */
@@ -136,7 +139,10 @@ public final class WebActivity extends Activity {
         boolean granted = grantResults.length > 0;
         for (int result : grantResults) granted &= result == PackageManager.PERMISSION_GRANTED;
         if (granted && !isFinishing()) pending.grant(pending.getResources());
-        else pending.deny();
+        else {
+            pending.deny();
+            if (!isFinishing()) Toast.makeText(this, "Camera/microphone access is off, so the studio cannot use it here. Allow it in Android Settings → Apps → Makia → Permissions.", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -154,6 +160,11 @@ public final class WebActivity extends Activity {
         goBack();
     }
 
+    @Override protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (web != null) web.saveState(outState);
+    }
+
     @Override protected void onDestroy() {
         if (fileResult != null) fileResult.onReceiveValue(null);
         if (webPermission != null) webPermission.deny();
@@ -162,7 +173,16 @@ public final class WebActivity extends Activity {
         if (origin != null && web != null) {
             CookieManager.getInstance().setCookie(origin, "vs_remote=; Max-Age=0; Path=/");
         }
-        web = null;
+        if (web != null) {
+            // Destroy the WebView itself: dropping the reference leaves its renderer (and anything it holds,
+            // camera, microphone, audio) alive past this activity.
+            web.stopLoading();
+            web.loadUrl("about:blank");
+            if (web.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) web.getParent()).removeView(web);
+            web.removeAllViews();
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 }

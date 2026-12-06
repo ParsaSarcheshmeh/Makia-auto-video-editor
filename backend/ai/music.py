@@ -120,12 +120,20 @@ def _audio_parts(content_type: str, body: bytes) -> List[tuple[str, bytes]]:
 
 
 def _probe_seconds(path: Path) -> float:
-    try:
-        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-                             capture_output=True, text=True, timeout=20)
-        return round(float(out.stdout.strip()), 2)
-    except Exception:
-        return 0.0
+    # One retry: a probe that fails once (the file is still being written by the loop encode, or ffprobe is
+    # starved under load) must not read as a zero-length track — zero makes callers treat real audio as empty.
+    for attempt in range(2):
+        try:
+            out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                                 capture_output=True, text=True, timeout=20)
+            seconds = round(float(out.stdout.strip()), 2)
+            if seconds > 0:
+                return seconds
+        except Exception:
+            pass
+        if attempt == 0:
+            time.sleep(0.3)
+    return 0.0
 
 
 def _render(conn: clients.Conn, request: Dict[str, Any], variations: int, progress: Progress) -> List[tuple[str, bytes, Dict[str, Any]]]:

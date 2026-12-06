@@ -206,37 +206,64 @@ fn deny(path: &str, websocket: bool, code: StatusCode, page: &'static str, messa
 pub fn lan_addresses() -> Vec<String> {
     let out = std::process::Command::new("ip").args(["-j", "-4", "addr"]).output().ok();
     let list: Value = out.and_then(|o| serde_json::from_slice(&o.stdout).ok()).unwrap_or(json!([]));
-    let skip = ["docker", "br-", "veth", "virbr", "tun", "wg", "zeronet", "tailscale"];
-    let mut found = Vec::new();
+    // A TUN/proxy adapter (sing-box, WARP, a VPN) carries a private address too, and kernels happily route via
+    // it — its address must never be advertised as the studio's, because no phone can reach it. The match is a
+    // substring, not a prefix: this machine's adapter is `singbox_tun`, which a `tun` prefix check sails past.
+    let skip = ["docker", "br-", "veth", "virbr", "tun", "wg", "zeronet", "tailscale", "singbox", "warp", "vpn"];
+    let mut found: Vec<(String, String)> = Vec::new();
     for iface in list.as_array().into_iter().flatten() {
         let name = iface.get("ifname").and_then(Value::as_str).unwrap_or("");
-        if name == "lo" || skip.iter().any(|s| name.starts_with(s)) {
+        if name == "lo" || skip.iter().any(|s| name.contains(s)) {
             continue;
         }
         for addr in iface.get("addr_info").and_then(Value::as_array).into_iter().flatten() {
             if let Some(ip) = addr.get("local").and_then(Value::as_str)
                 && ip.parse::<std::net::Ipv4Addr>().is_ok_and(|a| a.is_private())
             {
-                found.push(ip.to_owned());
+                found.push((name.to_owned(), ip.to_owned()));
             }
         }
     }
-    if found.is_empty() {
-        // No `ip` tool: the address the system would use to reach the home router.
+    let mut ips = order_lan(found, default_route_iface());
+    if ips.is_empty() {
+        // No usable `ip` listing: the address the system would use to reach the home router.
         if let Some(ip) = default_route_ip() {
-            found.push(ip);
+            ips.push(ip);
         }
     }
-    // The network this computer is really on comes first. A laptop carries several private addresses at once (Wi-Fi, a
-    // phone hotspot, a Docker bridge, a VPN's tun): the phone scanning a code is on the Wi-Fi, and only the address of
-    // the default route is guaranteed to be that one — a hotspot's 10.42.42.1 or docker0's 172.17.0.1 leads nowhere.
-    if let Some(preferred) = default_route_ip()
-        && let Some(at) = found.iter().position(|ip| *ip == preferred)
-    {
-        let ip = found.remove(at);
-        found.insert(0, ip);
+    ips
+}
+
+/// The interface the default route leaves by (`ip -4 route get 1.1.1.1` → `... dev wlp18s0 ...`). A laptop
+/// carries several private addresses at once (Wi-Fi, a phone hotspot): the phone scanning a code is on the
+/// Wi-Fi, and only the default route's interface is guaranteed to be that one. The UDP-connect trick in
+/// `default_route_ip` cannot say which interface that is — on a proxy-TUN machine it names the TUN instead.
+fn default_route_iface() -> Option<String> {
+    let out = std::process::Command::new("ip").args(["-4", "route", "get", "1.1.1.1"]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut words = text.split_whitespace();
+    while let Some(word) = words.next() {
+        if word == "dev" {
+            return words.next().map(str::to_owned);
+        }
     }
-    found
+    None
+}
+
+/// The preferred interface's first address goes first; every other address keeps its enumeration order.
+/// When the default route leaves by an adapter that was filtered out (a TUN/proxy adapter owns this machine's
+/// default route), there is no preferred interface to find — fall back to the Wi-Fi adapter, which is the
+/// network a phone that just scanned the code is on.
+fn order_lan(found: Vec<(String, String)>, preferred: Option<String>) -> Vec<String> {
+    let mut found = found;
+    let at = preferred
+        .and_then(|want| found.iter().position(|(iface, _)| *iface == want))
+        .or_else(|| found.iter().position(|(iface, _)| iface.starts_with("wl")));
+    if let Some(at) = at {
+        let front = found.remove(at);
+        found.insert(0, front);
+    }
+    found.into_iter().map(|(_, ip)| ip).collect()
 }
 
 /// The address packets to the internet leave from: a UDP `connect` sends nothing, it only asks the kernel which route
@@ -331,6 +358,11 @@ pub async fn post_settings(State(st): State<Arc<AppState>>, req: Request) -> Res
         st.settings.get(&path);
         if let Some(on) = v.get("lan_enabled").and_then(Value::as_bool) {
             st.settings.update(&path, |d| d["lan_enabled"] = json!(on));
+            if on {
+                // Open the home-network listeners now: turning this on in the Share tab must make the
+                // advertised links reachable without a restart or a pairing round-trip.
+                crate::pairing::open_lan(&st).await;
+            }
         }
         let clear = v.get("clear_pin").and_then(Value::as_bool).unwrap_or(false);
         let pin = v.get("pin").and_then(Value::as_str).unwrap_or("");
@@ -659,4 +691,16 @@ mod tests {
         assert_eq!(content_disposition("lesson.mp4"), "attachment; filename=\"lesson.mp4\"");
         assert_eq!(content_disposition("درس.mp4").to_str().unwrap(), "attachment; filename*=utf-8''%D8%AF%D8%B1%D8%B3.mp4");
     }
+    #[test]
+    fn lan_order_prefers_default_route_adapter() {
+        let found = vec![
+            ("enp12s0".to_owned(), "10.42.42.1".to_owned()),
+            ("wlp18s0".to_owned(), "192.168.70.189".to_owned()),
+        ];
+        assert_eq!(order_lan(found.clone(), Some("wlp18s0".into())), vec!["192.168.70.189".to_owned(), "10.42.42.1".to_owned()]);
+        // No usable default-route interface (it leaves by the filtered TUN): the Wi-Fi adapter goes first.
+        assert_eq!(order_lan(found.clone(), None), vec!["192.168.70.189".to_owned(), "10.42.42.1".to_owned()]);
+        assert_eq!(order_lan(found, Some("singbox_tun".into())), vec!["192.168.70.189".to_owned(), "10.42.42.1".to_owned()]);
+    }
+
 }

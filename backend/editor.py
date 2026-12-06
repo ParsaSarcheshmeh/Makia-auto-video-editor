@@ -1150,6 +1150,9 @@ def export_edit(
             output_path.unlink(missing_ok=True)
             done, why = encode(software=True)
         if not done:
+            # A failed encode leaves a partial file at the final path (ffmpeg writes it in place); nobody should
+            # be handed that as a finished video, and the next export's size check would read it as real.
+            output_path.unlink(missing_ok=True)
             raise RuntimeError("Edit export failed:\n" + why)
         if not output_path.is_file() or output_path.stat().st_size < 512:
             raise RuntimeError("Edit export produced an empty file:\n" + why)

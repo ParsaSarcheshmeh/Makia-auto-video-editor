@@ -329,6 +329,11 @@ pub async fn serve(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'sta
         music_cache: Default::default(),
     });
     learn::repair(&state);
+    // Sharing was left on last run: put the studio on the home network now, not only when Pair-with-phone is
+    // pressed — otherwise the Share tab advertises LAN links (watch links included) that no phone can reach.
+    if state.settings.get(&sharing::path_of(&state)).get("lan_enabled").and_then(serde_json::Value::as_bool).unwrap_or(false) {
+        pairing::open_lan(&state).await;
+    }
     // Models other programs keep on this computer: searched once at start, in the background, so the AI tab has them ready.
     let scan_cfg = state.cfg.clone();
     tokio::task::spawn_blocking(move || {

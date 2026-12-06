@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { copyPlain } from '../lib/links'
 import {
   Camera,
+  Check,
   CheckCircle2,
   Download,
   Film,
@@ -8,6 +10,7 @@ import {
   Loader2,
   Play,
   RefreshCw,
+  Share2,
   Smartphone,
   Unplug,
   UploadCloud,
@@ -92,6 +95,8 @@ export const PhoneApp: React.FC = () => {
   const [sent, setSent] = useState<Sent[]>([])
   const [playing, setPlaying] = useState<OutputFile | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [outputsError, setOutputsError] = useState('')
+  const [linkCopied, setLinkCopied] = useState(false)
   const [welcome, setWelcome] = useState(() => new URLSearchParams(window.location.search).has('pair'))
   const [dragging, setDragging] = useState(false)
   const previews = useRef<string[]>([])
@@ -100,10 +105,18 @@ export const PhoneApp: React.FC = () => {
 
   const loadOutputs = useCallback(async () => {
     try {
-      const list = await (await fetch('/api/outputs')).json()
-      if (Array.isArray(list)) setOutputs(list)
+      const res = await fetch('/api/outputs')
+      if (!res.ok) {
+        setOutputsError('The studio answered instead of the video list. Sign in again or try once more below.')
+        return
+      }
+      const list = await res.json()
+      if (Array.isArray(list)) {
+        setOutputs(list)
+        setOutputsError('')
+      }
     } catch {
-      /* the studio is busy or the Wi-Fi blinked: the page keeps what it had */
+      setOutputsError("Couldn't reach the studio just now. The list below may be out of date.")
     }
   }, [])
 
@@ -155,6 +168,32 @@ export const PhoneApp: React.FC = () => {
       }
     }
     void loadOutputs()
+  }
+
+  /** Copy a watch link for this file (minting it first when the studio has not shared it yet). */
+  const copyShareLink = async (file: OutputFile) => {
+    try {
+      let token = file.share_token
+      if (!token) {
+        const res = await fetch('/api/share/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: file.path, title: file.name }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Could not make a share link')
+        token = data.token as string
+        setOutputs((list) => list.map((x) => (x.path === file.path ? { ...x, share_token: token } : x)))
+        if (playing && playing.path === file.path) setPlaying({ ...file, share_token: token })
+      }
+      const link = `${window.location.origin}/watch/${token}`
+      if (await copyPlain(link)) {
+        setLinkCopied(true)
+        window.setTimeout(() => setLinkCopied(false), 2000)
+      }
+    } catch {
+      setOutputsError('Could not copy a share link just now.')
+    }
   }
 
   const leave = async () => {
@@ -211,7 +250,10 @@ export const PhoneApp: React.FC = () => {
             >
               <RefreshCw className="w-4 h-4" /> Check again
             </button>
-            <p className="text-[11px] text-ink-600">Both devices need the same Wi-Fi.</p>
+            <a href="/" className="w-full h-11 rounded-xl bg-ink-900 hover:bg-ink-850 ring-1 ring-ink-800 text-ink-100 text-sm font-semibold flex items-center justify-center">
+              Open the full editor in this browser
+            </a>
+            <p className="text-[11px] text-ink-600 leading-relaxed">No pairing needed to look around — the studio may ask for the family PIN. Both devices need the same Wi-Fi.</p>
           </div>
         </div>
       </Shell>
@@ -362,7 +404,14 @@ export const PhoneApp: React.FC = () => {
             </button>
           </div>
 
-          {shown.length === 0 ? (
+          {shown.length === 0 && outputsError ? (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-4 text-center space-y-2">
+              <p className="text-[11px] text-rose-200">{outputsError}</p>
+              <button onClick={() => void loadOutputs()} className="px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 text-[11px] font-semibold inline-flex items-center gap-1.5">
+                <RefreshCw className="w-3.5 h-3.5" /> Try again
+              </button>
+            </div>
+          ) : shown.length === 0 ? (
             <p className="rounded-xl border border-dashed border-ink-800 px-3 py-6 text-center text-[11px] text-ink-500">
               Nothing exported yet. Renders you make on the computer show up here.
             </p>
@@ -428,6 +477,9 @@ export const PhoneApp: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/95 flex flex-col">
           <div className="flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <p className="text-[11px] text-ink-300 truncate flex-1">{playing.name}</p>
+            <button onClick={() => void copyShareLink(playing)} className="p-2 text-ink-300 hover:text-white" aria-label={linkCopied ? 'Share link copied' : 'Copy share link'} title={linkCopied ? 'Copied' : 'Copy a link anyone on this Wi-Fi can open'}>
+              {linkCopied ? <Check className="w-4 h-4 text-emerald-300" /> : <Share2 className="w-4 h-4" />}
+            </button>
             <a href={`${playing.url}?download=1`} download={playing.name} className="p-2 text-ink-300 hover:text-white" aria-label="Download">
               <Download className="w-4 h-4" />
             </a>
