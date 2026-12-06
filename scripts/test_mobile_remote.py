@@ -23,7 +23,7 @@ def choose_port():
         return sock.getsockname()[1]
 
 
-def run(binary, work):
+def run(binary, work, *, control_test=None):
     root = work / "studio"
     (root / "backend").mkdir(parents=True)
     (root / "backend" / "worker.py").touch()
@@ -40,6 +40,8 @@ def run(binary, work):
         "PORT": str(owner),
         "VIDEOSTUDIO_REMOTE_PORT": str(mobile),
         "VIDEOSTUDIO_REMOTE_TOKEN_FILE": str(key),
+        "VIDEOSTUDIO_REMOTE_CONTROL": "1" if control_test else "0",
+        "VIDEOSTUDIO_REMOTE_MODEL_INSTALL": "0",
     }
 
     class Proxy(http.server.BaseHTTPRequestHandler):
@@ -149,6 +151,10 @@ def run(binary, work):
         req("GET", "/api/share/settings", expect=404)
         req("GET", "/api/ai/models", expect=404)
         req("GET", "/api/tasks/unknown", expect=404)
+        if control_test is not None:
+            control_test(req, post, multipart, fixture, json.loads(health))
+            return
+        req("GET", "/api/mobile/v1/models", expect=404)
         req("GET", "/api/media/stream?path=/etc/passwd", expect=403)
         post("/api/media/info", {"path": str(fixture)}, expect=403)
         body, headers = multipart("fake.mp4", b"not a video")
@@ -171,8 +177,9 @@ def run(binary, work):
         assert info["width"] == 320 and info["height"] == 240 and info["has_audio"]
         post("/api/edit/export", {"video_path": ref, "rotate": 42}, expect=422)
         post("/api/edit/export", {"video_path": ref, "task_id": "provided-by-client"}, expect=422)
+        post("/api/edit/export", {"video_path": ref, "compression": "lossless"}, expect=422)
         job = post("/api/edit/export", {"video_path": ref, "trim_start": .2, "trim_end": 1.4,
-                                        "rotate": 90, "speed": 1.5, "mute": True})
+                                        "rotate": 90, "speed": 1.5, "mute": True, "compression": "compact"})
         for _ in range(100):
             result = json.loads(req("GET", "/api/tasks/" + job["task_id"])[1])
             if result["done"]:

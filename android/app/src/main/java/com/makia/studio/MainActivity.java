@@ -52,21 +52,31 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    private static final int INK = 0, SOFT = 1, LIME = 2, VIOLET = 3;
+    static final int INK = 0, SOFT = 1, LIME = 2, VIOLET = 3;
     private static final int[] APPEARANCE_LABELS = {R.string.studio_system, R.string.studio_light, R.string.studio_dark};
     private StudioAppearance.Mode appearance;
     private boolean wallpaperColors;
     private StudioAppearance.Colors colors;
     private FrameLayout frame;
     private MotionArtwork artwork;
-    private Button appearanceButton, clearDraftButton;
+    private Button appearanceButton, clearDraftButton, roomButton, qualityButton;
+    private int qualityIndex;
+    private static final String[] QUALITIES = {"Original size", "Balanced", "Compact"};
+    private static final String[] COMPRESSION = {"", "balanced", "compact"};
+    private StudioApi.Control remoteControl;
+    private ControlRoom controlRoom;
+    private final ExecutorService controlIo = Executors.newSingleThreadExecutor();
+    private final ExecutorService phoneIo = Executors.newSingleThreadExecutor();
+    private TextView engineGate;
+    private boolean phoneSelected, phoneReady, hostInstalling;
+    private int hostEpoch;
     private TextView draftState;
     private SharedPreferences draftPrefs;
     private Uri draftGrant;
     private boolean draftUnavailable, reopenedDraft;
     private final Runnable draftWrite = this::persistDraft;
 
-    private static final int PICK = 10, SAVE = 11;
+    private static final int PICK = 10, SAVE = 11, LOCAL_SAVE = 12;
     private static final long MAX_UPLOAD = 1024L * 1024 * 1024;
     private static final long MIN_SPAN = 50;
     private static final float[] SPEEDS = {.5f, 1f, 1.5f, 2f};
@@ -84,7 +94,7 @@ public final class MainActivity extends Activity {
     private SeekBar inBar, outBar;
     private ProgressBar meter;
     private boolean syncing, busy, connected, saving, destroyed, fullUi;
-    private int mode, generation, speedIndex = 1, rotation;
+    private int mode = 2, generation, speedIndex = 1, rotation;
     private volatile int mediaGen;
     private long duration, trimIn, trimOut, uploadedSize = -1L, outputSize = -1L, uploadLimit = MAX_UPLOAD;
     private long resume;
@@ -94,6 +104,9 @@ public final class MainActivity extends Activity {
     /** What a scanned QR code carried, until the pairing form has been filled in with it. */
     private String scannedAddress, scannedToken;
     private StudioApi working;
+    private java.util.concurrent.Future<?> localWork;
+    private PendingLocal pendingLocal;
+    private record PendingLocal(Uri clip, EditSnapshot edit, LocalTrimExporter.Plan plan) {}
     private SharedPreferences prefs;
 
     @Override public void onCreate(Bundle bundle) {
@@ -109,7 +122,7 @@ public final class MainActivity extends Activity {
             appearancePrefs.edit().putBoolean("wallpaper_colors", wallpaperColors).apply();
         colors = StudioAppearance.resolve(this, appearance, wallpaperColors);
         if (bundle != null) {
-            mode = Math.max(0, Math.min(MODES.length - 1, bundle.getInt("mode")));
+            mode = Math.max(0, Math.min(MODES.length - 1, bundle.getInt("mode", 2)));
             String previousUri = bundle.getString("clip");
             mediaUri = LocalDraft.source(previousUri);
             fileName = bundle.getString("name");
@@ -198,6 +211,10 @@ public final class MainActivity extends Activity {
         appearanceButton = button(getString(R.string.studio_appearance), false);
         appearanceButton.setOnClickListener(v -> showAppearance());
         look.addView(appearanceButton);
+        roomButton = button("Control room", false);
+        roomButton.setOnClickListener(v -> openControlRoom());
+        LinearLayout.LayoutParams roomSpace = new LinearLayout.LayoutParams(-2, -2);
+        roomSpace.setMarginStart(dp(8)); look.addView(roomButton, roomSpace);
         add(content, look, 5);
 
         LinearLayout node = card(14);
@@ -214,6 +231,12 @@ public final class MainActivity extends Activity {
         add(content, fullButton, 0);
         node.setContentDescription("Choose a rendering server"); node.setOnClickListener(v -> pair());
         node.setFocusable(true);
+
+        engineGate = text("", 12, VIOLET, true);
+        engineGate.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        engineGate.setOnClickListener(v -> openControlRoom());
+        engineGate.setFocusable(true); engineGate.setMinimumHeight(dp(32));
+        add(content, engineGate, 5);
 
         stage = new FrameLayout(this);
         stage.setBackground(shape(0xFF100F15, colors.stroke(), 20));
@@ -282,9 +305,9 @@ public final class MainActivity extends Activity {
         fine.addView(in, new LinearLayout.LayoutParams(0, -2, 1)); fine.addView(out, new LinearLayout.LayoutParams(0, -2, 1));
         add(editor, fine, 8);
         LinearLayout tools = row();
-        muteButton = button("Audio on", false); muteButton.setOnClickListener(v -> { mute = !mute; applyPreview(); updateToolLabels(); scheduleDraft(); pulse(v); });
-        speedButton = button("1× speed", false); speedButton.setOnClickListener(v -> { speedIndex = (speedIndex + 1) % SPEEDS.length; applyPreview(); updateToolLabels(); scheduleDraft(); pulse(v); });
-        turnButton = button("Rotate 0°", false); turnButton.setOnClickListener(v -> { rotation = (rotation + 90) % 360; applyPreview(); updateToolLabels(); scheduleDraft(); pulse(v); });
+        muteButton = button("Audio on", false); muteButton.setOnClickListener(v -> { if (!editingReady() || busy || saving) return; mute = !mute; applyPreview(); updateToolLabels(); scheduleDraft(); pulse(v); });
+        speedButton = button("1× speed", false); speedButton.setOnClickListener(v -> { if (!editingReady() || busy || saving) return; speedIndex = (speedIndex + 1) % SPEEDS.length; applyPreview(); updateToolLabels(); scheduleDraft(); pulse(v); });
+        turnButton = button("Rotate 0°", false); turnButton.setOnClickListener(v -> { if (!editingReady() || busy || saving) return; rotation = (rotation + 90) % 360; applyPreview(); updateToolLabels(); scheduleDraft(); pulse(v); });
         tool(tools, muteButton, false); tool(tools, speedButton, true); tool(tools, turnButton, true);
         add(editor, tools, 4);
         add(content, editor, 12); editor.setVisibility(View.GONE);
@@ -293,6 +316,9 @@ public final class MainActivity extends Activity {
         output.addView(text("03  /  REMOTE EXPORT", 11, VIOLET, true));
         progressLabel = text("Pair a render node, then send your cut.", 13, SOFT, false);
         add(output, progressLabel, 5);
+        qualityButton = button("Output quality · Original size", false);
+        qualityButton.setOnClickListener(v -> pickQuality());
+        add(output, qualityButton, 6);
         meter = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         meter.setMax(100); meter.setProgressTintList(ColorStateList.valueOf(colors.action()));
         add(output, meter, 8, dp(8)); meter.setVisibility(View.GONE);
@@ -357,6 +383,57 @@ public final class MainActivity extends Activity {
         });
     }
 
+    void openControlRoom() {
+        if (controlRoom != null) controlRoom.close();
+        controlRoom = new ControlRoom(this); controlRoom.show();
+    }
+
+    boolean hasHost() { return connected; }
+    boolean hostSelected() { return !phoneSelected; }
+    void selectPhone(boolean enabled) { if (!busy && !saving) { phoneSelected = enabled && supportsPhone(); refreshControls(); } }
+    boolean engineSwitchAllowed() { return !busy && !saving; }
+    boolean supportsPhone() { return Build.VERSION.SDK_INT >= 27; }
+    boolean phoneReady() { return phoneReady; }
+    void setPhoneReady(boolean ready) { phoneReady = ready; refreshControls(); }
+    Uri activeClip() { return mediaUri; }
+    ExecutorService phoneExecutor() { return phoneIo; }
+    StudioApi.Control hostControl() { return remoteControl; }
+    StudioApi.Control controlOffline() { return new StudioApi.Control(false, false, false, false, false); }
+    StudioApi controlClient() { return new StudioApi(new Endpoint(address), token); }
+    ExecutorService controlExecutor() { return controlIo; }
+    void updateReadiness(StudioApi.Control state) { remoteControl = state; refreshControls(); }
+    void hostInstalling(boolean value) { hostInstalling = value; refreshControls(); }
+    boolean editingReady() { return phoneSelected ? phoneReady : connected && remoteControl != null && remoteControl.ready(); }
+    String controlStatus() {
+        if (phoneSelected) return phoneReady ? "ON PHONE  ·  Model ready" : "ON PHONE  ·  Install the model to edit";
+        if (!connected) return "HOST  ·  Pair your laptop or VPS to start";
+        if (remoteControl == null || (!remoteControl.assistant() && !remoteControl.models()))
+            return "HOST  ·  Enable or upgrade the host control API";
+        return remoteControl.ready() ? "HOST  ·  Editing model ready" :
+                hostInstalling ? "HOST  ·  Model downloading" : "HOST  ·  Install or start a compatible model to edit";
+    }
+
+    record EditSnapshot(int source, int host, long duration, StudioApi.Edit current) {}
+    EditSnapshot editSnapshot() {
+        long known = mediaUri == null ? 0 : duration;
+        return new EditSnapshot(mediaGen, hostEpoch, known, new StudioApi.Edit(
+                known > 0 ? trimIn : 0, known > 0 ? trimOut : 0, SPEEDS[speedIndex], rotation, mute));
+    }
+
+    boolean applyProposal(EditSnapshot expected, StudioApi.Edit edit, boolean remote) {
+        if (busy || saving || mediaUri == null || duration <= 0 || !editingReady() ||
+                hostSelected() != remote || !expected.equals(editSnapshot()) ||
+                edit.start() < 0 || edit.end() > duration || edit.end() - edit.start() < Math.min(MIN_SPAN, duration)) return false;
+        int accepted = -1;
+        for (int i = 0; i < SPEEDS.length; i++) if (SPEEDS[i] == edit.speed()) accepted = i;
+        if (accepted < 0 || (edit.rotate() != 0 && edit.rotate() != 90 && edit.rotate() != 180 && edit.rotate() != 270)) return false;
+        trimIn = edit.start(); trimOut = edit.end(); mute = edit.mute(); rotation = edit.rotate(); speedIndex = accepted;
+        resume = trimIn; timeline.playhead = trimIn;
+        if (player != null) video.seekTo((int) trimIn);
+        applyPreview(); updateToolLabels(); updateRange(); scheduleDraft();
+        return true;
+    }
+
     private void updateConnection() {
         fullButton.setVisibility(connected && fullUi ? View.VISIBLE : View.GONE);
         state.setText(connected ? "●  READY" : "●  NOT PAIRED");
@@ -365,7 +442,7 @@ public final class MainActivity extends Activity {
         refreshControls();
     }
 
-    private void pair() {
+    void pair() {
         if (busy || saving) { toast("Finish or stop the current transfer first."); return; }
         LinearLayout form = column(); form.setPadding(dp(18), dp(8), dp(18), 0);
         TextView info = text("Pair to a running Makia Studio instance. Home laptops use the same HTTPS and token protection as hosted servers.", 13, SOFT, false);
@@ -377,7 +454,9 @@ public final class MainActivity extends Activity {
         url.setText(connected ? address : scannedAddress != null ? scannedAddress : prefs.getString("address_" + mode, ""));
         if (connected) key.setText(token);
         else if (scannedToken != null) key.setText(scannedToken);
-        for (int i = 0; i < MODES.length; i++) {
+        int[] slots = {2, 1, 0};
+        for (int position = 0; position < slots.length; position++) {
+            int i = slots[position];
             int j = i; Button item = button(MODES[i], i == pick[0]); options[i] = item;
             item.setTextSize(12);
             item.setOnClickListener(v -> {
@@ -386,7 +465,7 @@ public final class MainActivity extends Activity {
                 url.setText(prefs.getString("address_" + j, ""));
                 key.setText(j == mode && connected ? token : "");
             });
-            tool(modes, item, i > 0);
+            tool(modes, item, position > 0);
         }
         add(form, modes, 14); add(form, url, 12); add(form, key, 8);
         TextView notice = text("Use a hostname your phone trusts. Clips leave this phone only when you render.", 12, SOFT, false);
@@ -406,16 +485,21 @@ public final class MainActivity extends Activity {
             box.setOnDismissListener(ignored -> api.cancel());
             io.execute(() -> {
                 try {
-                    JSONObject offered = api.health();
-                    long max = offered.optLong("max_upload_bytes", MAX_UPLOAD);
-                    fullUi = offered.optBoolean("full_ui", false);
+                    JSONObject health = api.health();
+                    long max = health.optLong("max_upload_bytes", MAX_UPLOAD);
+                    fullUi = health.optBoolean("full_ui", false);
+                    StudioApi.Control nextControl = StudioApi.Control.from(health);
                     ui.post(() -> {
-                        if (!box.isShowing() || destroyed) return;
-                        if (!address.equals(e.toString()) || !token.equals(t)) resetRemote();
+                        if (!box.isShowing() || destroyed) {
+                            return;
+                        }
+                        if (!address.equals(e.toString()) || !token.equals(t)) {
+                            resetRemote();
+                        }
                         mode = proposed; address = e.toString(); token = t;
                         scannedAddress = null; scannedToken = null;
                         uploadLimit = max > 0 ? Math.min(max, MAX_UPLOAD) : MAX_UPLOAD;
-                        connected = true;
+                        connected = true; hostEpoch++; hostInstalling = false; qualityIndex = 0; remoteControl = nextControl;
                         prefs.edit().putString("address_" + mode, address).apply();
                         updateConnection(); box.dismiss(); toast("Studio paired");
                     });
@@ -428,11 +512,15 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private EditText edit(String hint, boolean secret) {
+    EditText edit(String hint, boolean secret) {
         EditText e = new EditText(this); e.setHint(hint); e.setTextColor(colors.ink()); e.setHintTextColor(colors.muted());
         e.setSingleLine(true); e.setTextSize(15);
         e.setInputType(InputType.TYPE_CLASS_TEXT | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI));
         e.setImportantForAutofill(secret ? View.IMPORTANT_FOR_AUTOFILL_NO : View.IMPORTANT_FOR_AUTOFILL_AUTO);
+        if (secret) {
+            e.setSaveEnabled(false);
+            e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        }
         e.setPadding(dp(12), dp(9), dp(12), dp(9)); e.setBackground(shape(colors.panel(), colors.stroke(), 10)); return e;
     }
 
@@ -444,6 +532,12 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == LOCAL_SAVE) {
+            PendingLocal pending = pendingLocal; pendingLocal = null;
+            if (result == RESULT_OK && pending != null && data != null && data.getData() != null)
+                writeLocal(pending, data.getData());
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         if (request == PICK) {
             if (busy || saving) return;
@@ -549,7 +643,7 @@ public final class MainActivity extends Activity {
     }
 
     private void changeTime(long mark, int handle) {
-        if (duration <= 0 || busy || saving) return;
+        if (duration <= 0 || busy || saving || (handle != 0 && !editingReady())) return;
         if (handle == 1) trimIn = Math.min(Math.max(0, mark), Math.max(0, trimOut - MIN_SPAN));
         if (handle == 2) trimOut = Math.max(Math.min(duration, mark), Math.min(duration, trimIn + MIN_SPAN));
         long position = handle == 1 ? trimIn : handle == 2 ? trimOut : mark;
@@ -607,9 +701,18 @@ public final class MainActivity extends Activity {
     };
     private void updatePlay() { toggle.setText(video.isPlaying() ? "Ⅱ  Pause" : "▶  Play"); }
 
+    private void pickQuality() {
+        if (busy || !hostSelected() || !editingReady() || !remoteControl.compression()) return;
+        new AlertDialog.Builder(dialogContext()).setTitle("Output size")
+                .setSingleChoiceItems(QUALITIES, qualityIndex, (choice, position) -> {
+                    qualityIndex = position; refreshControls(); choice.dismiss();
+                }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
     private void export() {
-        if (!connected) { pair(); return; }
+        if (!editingReady()) { openControlRoom(); return; }
         if (mediaUri == null || busy || saving) return;
+        if (!hostSelected()) { planLocal(); return; }
         if (uploadedSize > uploadLimit) { showProgress("This clip exceeds the server’s upload limit.", -2); return; }
         busy = true; saving = false; generation++;
         int id = generation;
@@ -619,38 +722,49 @@ public final class MainActivity extends Activity {
         long size = uploadedSize, start = trimIn, end = trimOut, limit = uploadLimit;
         boolean silent = mute;
         float speed = SPEEDS[speedIndex]; int turn = rotation;
+        String compression = remoteControl.compression() ? COMPRESSION[qualityIndex] : "";
         StudioApi api = new StudioApi(new Endpoint(address), token);
         working = api;
         outputPath = null; outputName = null; outputSize = -1;
         refreshControls(); showProgress(prior == null ? "Uploading source to your render node…" : "Starting remote render…", -1);
         io.execute(() -> {
             try {
+                StudioApi.Control latest = StudioApi.Control.from(api.health());
+                if (!latest.ready() || (!compression.isEmpty() && !latest.compression())) {
+                    post(id, () -> updateReadiness(latest));
+                    throw new IOException(latest.ready() ? "This server no longer supports the selected output quality."
+                            : "This server has no compatible ready editing model.");
+                }
                 String source = prior;
                 if (source == null) {
                     try (InputStream in = getContentResolver().openInputStream(from)) {
                         if (in == null) throw new IOException("The selected clip is no longer accessible.");
                         String ext = sourceExtension(name, getContentResolver().getType(from));
-                        source = api.upload(in, ext, size, limit, sent -> post(id, () ->
-                                showProgress("Uploading  ·  " + bytes(sent), percent(sent, size)))).getString("file_path");
+                        source = StudioApi.mediaHandle(api.upload(in, ext, size, limit, sent -> post(id, () ->
+                                showProgress("Uploading  ·  " + bytes(sent), percent(sent, size)))).optString("file_path"));
                     }
                     String stored = source;
                     post(id, () -> uploadedPath = stored);
                 }
                 post(id, () -> showProgress("Rendering on your server…", -1));
-                String task = api.export(source, start, end, silent, speed, turn).getString("task_id");
+                String task = api.export(source, start, end, silent, speed, turn, compression).getString("task_id");
                 long deadline = android.os.SystemClock.elapsedRealtime() + 30 * 60_000L;
                 for (long delay = 250L; android.os.SystemClock.elapsedRealtime() < deadline; delay = Math.min(1800, delay + 190)) {
                     JSONObject j = api.task(task);
                     if (j.optBoolean("done")) {
                         if (!j.isNull("error") && !j.optString("error", "").isEmpty())
                             throw new IOException("The server could not render this cut. Check formats or server logs.");
-                        String path = j.optString("output_path");
-                        if (path.isEmpty()) throw new IOException("The server finished without returning an output file.");
+                        String path = StudioApi.mediaHandle(j.optString("output_path"));
                         String suggested = j.optString("output_name", "Makia-cut.mp4");
                         long written = j.optLong("size_bytes", -1);
                         post(id, () -> {
-                            busy = false; working = null; outputPath = path; outputName = safeName(suggested); outputSize = written;
-                            showProgress("Render complete.", 100); refreshControls();
+                            busy = false;
+                            working = null;
+                            outputPath = path;
+                            outputName = safeName(suggested);
+                            outputSize = written;
+                            showProgress("Render complete.", 100);
+                            refreshControls();
                         });
                         return;
                     }
@@ -660,6 +774,100 @@ public final class MainActivity extends Activity {
                 }
                 throw new IOException("Stopped waiting after 30 minutes. The server may still be rendering.");
             } catch (Exception failure) { fail(id, failure); }
+        });
+    }
+
+    private void planLocal() {
+        if (duration <= 0 || trimOut <= trimIn) {
+            showProgress("Local export needs a readable video timeline.", -2); return;
+        }
+        if (mute || rotation != 0 || SPEEDS[speedIndex] != 1f) {
+            showProgress("On-phone export supports trim only. Switch to Studio for audio, speed or rotation changes.", -2); return;
+        }
+        EditSnapshot target = editSnapshot();
+        Uri clip = mediaUri;
+        busy = true;
+        generation++;
+        int id = generation;
+        refreshControls();
+        showProgress("Checking on-phone trim boundaries…", -1);
+        localWork = phoneIo.submit(() -> {
+            try {
+                requirePhoneModel(id);
+                LocalTrimExporter.Plan plan = new LocalTrimExporter(getApplicationContext())
+                        .plan(clip, target.current().start(), target.current().end());
+                post(id, () -> {
+                    localWork = null; busy = false; refreshControls();
+                    showProgress("Review the local trim before choosing a destination.", -2);
+                    if (!hostSelected() && target.equals(editSnapshot())) reviewLocal(new PendingLocal(clip, target, plan));
+                });
+            } catch (Exception | LinkageError failure) { localFailed(id, failure); }
+        });
+    }
+
+    private void requirePhoneModel(int id) throws IOException {
+        if (new LocalAutoEditEngine(getApplicationContext()).hasModel()) return;
+        post(id, () -> setPhoneReady(false));
+        throw new IOException("Download the verified on-phone model before editing or exporting.");
+    }
+
+    private void reviewLocal(PendingLocal pending) {
+        String summary = String.format(Locale.ROOT,
+                "Requested: %.3f–%.3f s%nActual MP4: %.3f–%.3f s%n%nOn-phone export follows video keyframes and preserves compatible audio. Makia does not upload this clip; choose a local destination to keep the file on your phone.",
+                pending.edit().current().start() / 1000d, pending.edit().current().end() / 1000d,
+                pending.plan().startMs() / 1000d, pending.plan().endMs() / 1000d);
+        new AlertDialog.Builder(dialogContext()).setTitle("Review local MP4")
+                .setMessage(summary).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Choose destination", (d, which) -> {
+                    if (busy || hostSelected() || !editingReady() || !pending.edit().equals(editSnapshot())) return;
+                    pendingLocal = pending;
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("video/mp4").putExtra(Intent.EXTRA_TITLE, "Makia-local-cut.mp4");
+                    try { startActivityForResult(i, LOCAL_SAVE); }
+                    catch (android.content.ActivityNotFoundException unsupported) {
+                        pendingLocal = null; showProgress("Android has no file picker for saving the local MP4.", -2);
+                    }
+                }).show();
+    }
+
+    private void writeLocal(PendingLocal pending, Uri returned) {
+        Uri target = LocalDraft.source(returned.toString());
+        if (target == null || pending.clip().equals(target) || busy || hostSelected() || !editingReady() ||
+                !pending.edit().equals(editSnapshot())) {
+            showProgress("The draft or destination changed. No video was written.", -2); return;
+        }
+        busy = saving = true;
+        generation++;
+        int id = generation;
+        refreshControls();
+        showProgress("Writing MP4 on this phone…", -1);
+        localWork = phoneIo.submit(() -> {
+            try {
+                requirePhoneModel(id);
+                LocalTrimExporter exporter = new LocalTrimExporter(getApplicationContext());
+                StudioApi.Edit edit = pending.edit().current();
+                LocalTrimExporter.Plan current = exporter.plan(pending.clip(), edit.start(), edit.end());
+                if (!current.equals(pending.plan())) throw new IOException("The source changed. Review the trim again.");
+                if (Thread.currentThread().isInterrupted()) throw new IOException("Local export was stopped.");
+                exporter.export(pending.clip(), target, edit.start(), edit.end());
+                if (Thread.currentThread().isInterrupted()) throw new IOException("Local export was stopped.");
+                post(id, () -> {
+                    localWork = null; busy = saving = false;
+                    showProgress("MP4 saved on this phone. No clip uploaded.", 100); refreshControls();
+                });
+            } catch (Exception | LinkageError failure) {
+                // A document provider can alias an existing file. Never delete it automatically.
+                localFailed(id, failure);
+            }
+        });
+    }
+
+    private void localFailed(int id, Throwable error) {
+        post(id, () -> {
+            localWork = null; busy = saving = false;
+            String message = error instanceof IOException ? error.getMessage() : null;
+            showProgress(message == null ? "Could not export this clip on the phone." : message, -2);
+            refreshControls();
         });
     }
 
@@ -797,6 +1005,13 @@ public final class MainActivity extends Activity {
 
     private void cancelWork() {
         StudioApi api = working;
+        if (localWork != null) {
+            ++generation;
+            boolean writing = saving;
+            localWork.cancel(true); localWork = null; busy = saving = false;
+            showProgress(writing ? "Local export stopped. Check the destination for an incomplete copy."
+                    : "Local trim planning stopped.", -2); refreshControls(); return;
+        }
         if (api == null) return;
         generation++; working = null; api.cancel();
         boolean wasSaving = saving;
@@ -809,15 +1024,20 @@ public final class MainActivity extends Activity {
         if (pick == null || export == null) return;
         pick.setEnabled(!busy && !saving);
         if (clearDraftButton != null) clearDraftButton.setEnabled(!busy && !saving);
-        export.setEnabled(!busy && mediaUri != null);
-        export.setText(connected ? "Render MP4  ↗" : "Pair to render  ↗");
+        boolean canEdit = editingReady() && !busy;
+        export.setEnabled(canEdit && mediaUri != null);
+        export.setText(!canEdit ? "Model required to render" : hostSelected() ? "Render MP4  ↗" : "Save local trim");
+        qualityButton.setVisibility(hostSelected() && remoteControl != null && remoteControl.compression() ? View.VISIBLE : View.GONE);
+        qualityButton.setEnabled(canEdit);
+        qualityButton.setText("Output quality · " + QUALITIES[qualityIndex]);
         stop.setVisibility(busy ? View.VISIBLE : View.GONE);
         save.setVisibility(outputPath != null && !busy ? View.VISIBLE : View.GONE);
         resultInfo.setVisibility(outputPath != null && !busy ? View.VISIBLE : View.GONE);
         if (outputPath != null) resultInfo.setText(outputSize > 0 ? getString(R.string.name_with_detail, outputName, bytes(outputSize)) : outputName);
-        inBar.setEnabled(duration > 0 && !busy); outBar.setEnabled(duration > 0 && !busy);
-        timeline.setEnabled(!busy);
-        muteButton.setEnabled(!busy); speedButton.setEnabled(!busy); turnButton.setEnabled(!busy);
+        inBar.setEnabled(duration > 0 && canEdit); outBar.setEnabled(duration > 0 && canEdit);
+        timeline.setEnabled(canEdit);
+        muteButton.setEnabled(canEdit); speedButton.setEnabled(canEdit); turnButton.setEnabled(canEdit);
+        if (engineGate != null) engineGate.setText(controlStatus());
     }
 
     private void showProgress(String label, int percent) {
@@ -835,6 +1055,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        if (controlRoom != null) controlRoom.close();
         if (player != null) {
             resume = video.getCurrentPosition();
             if (video.isPlaying()) { video.pause(); updatePlay(); }
@@ -846,12 +1067,13 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         destroyed = true; mediaGen++; generation++;
         if (working != null) working.cancel();
-        previews.shutdownNow(); io.shutdownNow(); ui.removeCallbacksAndMessages(null);
+        if (localWork != null) localWork.cancel(true);
+        previews.shutdownNow(); io.shutdownNow(); controlIo.shutdownNow(); phoneIo.shutdownNow(); ui.removeCallbacksAndMessages(null);
         if (video != null) video.stopPlayback();
         super.onDestroy();
     }
 
-    private static String problem(Exception e) {
+    static String problem(Exception e) {
         if (e instanceof javax.net.ssl.SSLException)
             return "TLS verification failed. Use a valid certificate trusted by the phone.";
         if (e instanceof java.net.UnknownHostException)
@@ -896,23 +1118,23 @@ public final class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable(); d.setColor(fill); d.setCornerRadius(dp(radius));
         if (stroke != 0) d.setStroke(dp(1), stroke); return d;
     }
-    private LinearLayout row() { LinearLayout l = new LinearLayout(this); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
-    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
-    private LinearLayout card(int pad) {
+    LinearLayout row() { LinearLayout l = new LinearLayout(this); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
+    LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    LinearLayout card(int pad) {
         LinearLayout l = column(); l.setPadding(dp(pad), dp(pad), dp(pad), dp(pad));
         l.setTag(R.id.studio_panel_role, Boolean.TRUE); l.setBackground(glass(false, 19)); return l;
     }
-    private TextView text(String text, int size, int color, boolean bold) {
+    TextView text(String text, int size, int color, boolean bold) {
         TextView v = new TextView(this); v.setText(text); v.setTextSize(size); v.setTag(R.id.studio_text_role, color); v.setTextColor(color(color));
         v.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL)); return v;
     }
-    private Button button(String label, boolean primary) {
+    Button button(String label, boolean primary) {
         Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(14); b.setMinWidth(dp(48)); b.setMinHeight(dp(48));
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setPadding(dp(10), 0, dp(10), 0); b.setElevation(0); b.setStateListAnimator(null);
         style(b, primary); return b;
     }
-    private void style(Button b, boolean primary) {
+    void style(Button b, boolean primary) {
         b.setTag(R.id.studio_button_role, primary);
         int normal = primary ? colors.actionInk() : colors.ink();
         b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
@@ -940,7 +1162,7 @@ public final class MainActivity extends Activity {
         };
     }
 
-    private android.content.Context dialogContext() {
+    android.content.Context dialogContext() {
         return new ContextThemeWrapper(this, colors.dark()
                 ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert);
     }
@@ -1024,15 +1246,15 @@ public final class MainActivity extends Activity {
         view.animate().scaleX(1f).scaleY(1f).setDuration(145)
                 .setInterpolator(new DecelerateInterpolator(1.7f)).start();
     }
-    private void tool(LinearLayout l, Button button, boolean gap) {
+    void tool(LinearLayout l, Button button, boolean gap) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
         if (gap) p.leftMargin = dp(5); l.addView(button, p);
     }
-    private void add(LinearLayout parent, View v, int margin) { add(parent, v, margin, -2); }
-    private void add(LinearLayout parent, View v, int margin, int height) {
+    void add(LinearLayout parent, View v, int margin) { add(parent, v, margin, -2); }
+    void add(LinearLayout parent, View v, int margin, int height) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, height); p.topMargin = dp(margin); parent.addView(v, p);
     }
-    private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+    int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
     private void animateIn(View v, long offset) {
         if (!ValueAnimator.areAnimatorsEnabled()) return;

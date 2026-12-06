@@ -282,17 +282,31 @@ impl Worker {
     /// A request from this server itself to an `/internal/...` route of the helper: `(status, body)`, or None when the
     /// helper is not running or does not answer within `timeout`.
     pub async fn call(&self, method: &str, path: &str, timeout: Duration) -> Option<(u16, Vec<u8>)> {
+        self.call_inner(method, path, None, timeout, usize::MAX).await
+    }
+
+    /// Small, trusted JSON RPC from the front door. It never forwards caller headers or an arbitrary URL.
+    pub(crate) async fn call_json(&self, path: &str, value: &Value, timeout: Duration) -> Option<(u16, Vec<u8>)> {
+        let body = serde_json::to_vec(value).ok()?;
+        if body.len() > 8192 { return None; }
+        self.call_inner("POST", path, Some(body), timeout, 32 * 1024).await
+    }
+
+    async fn call_inner(&self, method: &str, path: &str, data: Option<Vec<u8>>, timeout: Duration, max_body: usize) -> Option<(u16, Vec<u8>)> {
         if !self.inner.enabled || !*self.inner.ready.borrow() {
             return None;
         }
         let head = json!({
             "method": method, "path": path, "raw_path": path, "query": "",
-            "headers": [["host", "127.0.0.1"], ["x-videostudio-key", self.inner.key]],
+            "headers": [["host", "127.0.0.1"], ["x-videostudio-key", self.inner.key], ["content-type", "application/json"]],
             "client": ["127.0.0.1", 0],
             "server": [self.inner.listen.ip().to_string(), self.inner.listen.port()],
         });
         let (id, tx, mut events) = self.open(&head).await?;
         let mut guard = Guard { worker: self.clone(), id, ended: false };
+        if let Some(data) = data {
+            tx.send(frame(BODY, id, &data)).await.ok()?;
+        }
         tx.send(frame(END, id, &[])).await.ok()?;
         let read = async {
             let mut status = 0;
@@ -300,7 +314,10 @@ impl Worker {
             while let Some(e) = events.recv().await {
                 match e {
                     Event::Head(s, _) => status = s,
-                    Event::Body(b) => body.extend_from_slice(&b),
+                    Event::Body(b) => {
+                        if body.len().saturating_add(b.len()) > max_body { return None; }
+                        body.extend_from_slice(&b);
+                    }
                     Event::End => return Some((status, body)),
                 }
             }
